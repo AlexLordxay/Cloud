@@ -1,0 +1,15 @@
+{
+  "title": "Бетельгейзе вибухне",
+  "duration": 50.0,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "audio": {
+    "music": "cinematic"
+  },
+  "narration": {
+    "file": "voice_raw.mp3",
+    "level": 1.0,
+    "parts": [[0.0, 42.62, 0.15], [42.85, 44.93, 44.425]]
+  }
+}
