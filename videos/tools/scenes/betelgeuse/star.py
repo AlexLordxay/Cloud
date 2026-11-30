@@ -298,6 +298,41 @@ def render(cam, fw, rt, up, fov, W, H, ss, P, out, alpha):
                                     if tr < 0.02: break
                                 r = r * tr + sr * P[1]; g = g * tr + sg * P[1]; bl = bl * tr + sb * P[1]
                                 opa = max(opa, 1.0 - tr)
+                    # ---- the 2019 surface mass ejection: hot gas rising off the surface (P[11] phase 0..0.5),
+                    #      cooling into a dark dust cloud in front of the southern part of the disc (0.4..1)
+                    if P.shape[0] > 14 and P[11] > 0:
+                        ph = P[11]
+                        cr0 = R0 * (1.0 + 0.5 * ph)
+                        Cx = P[12] * cr0; Cy = P[13] * cr0; Cz = P[14] * cr0
+                        rb = R0 * (0.30 + 0.42 * ph)
+                        fx = ox - Cx; fy = oy - Cy; fz = oz - Cz
+                        b2 = fx * dx + fy * dy + fz * dz; c2 = fx * fx + fy * fy + fz * fz - rb * rb
+                        disc = b2 * b2 - c2
+                        if disc > 0:
+                            sq = math.sqrt(disc); t0 = max(-b2 - sq, 0.0); t1 = min(-b2 + sq, thit)
+                            if t1 > t0:
+                                n = 40; dt = (t1 - t0) / n; tr = 1.0; er = 0.0; eg = 0.0; eb = 0.0
+                                hotk = max(0.0, 1.0 - ph * 1.9)
+                                dk = min(1.0, max(0.0, (ph - 0.30) / 0.5)); dk = dk * dk * (3 - 2 * dk)
+                                for k in range(n):
+                                    t = t0 + (k + h3(px_, py_, k, 7.0)) * dt
+                                    x = ox + dx * t; y = oy + dy * t; z = oz + dz * t
+                                    q = ((x - Cx) ** 2 + (y - Cy) ** 2 + (z - Cz) ** 2) / (rb * rb)
+                                    if q > 1.0: continue
+                                    nn = fbm(x / R0 * 3.0 + ph * 0.7, y / R0 * 3.0, z / R0 * 3.0, 5, 101.0)
+                                    dens = max(0.0, (1.0 - q) ** 1.3 * (nn - 0.33) * 3.2)
+                                    if dens <= 0: continue
+                                    a = 1.0 - math.exp(-dens * dt / R0 * (1.5 + 14.0 * dk))
+                                    rr2 = math.sqrt(x * x + y * y + z * z) / R0
+                                    lit = 0.35 / (rr2 * rr2)
+                                    em = hotk * dens * 2.2 * dt / R0
+                                    er += tr * (a * dk * lit * 0.60 + em * 1.00)
+                                    eg += tr * (a * dk * lit * 0.34 + em * 0.62)
+                                    eb += tr * (a * dk * lit * 0.18 + em * 0.28)
+                                    tr *= 1.0 - a
+                                    if tr < 0.02: break
+                                r = r * tr + er * P[1]; g = g * tr + eg * P[1]; bl = bl * tr + eb * P[1]
+                                opa = max(opa, 1.0 - tr)
                     # ---- background stars
                     if opa < 1.0 and P[7] > 0:
                         lon = math.atan2(dy, dx); lat = math.asin(max(-1.0, min(1.0, dz)))
@@ -396,5 +431,68 @@ def ejecta(cam, fw, rt, up, fov, W, H, E, out):
                             if q < 9.0:
                                 m = (0.02 + h3(i, j, 0, 44.0)) ** -1.2 * 0.012
                                 k_ = m * math.exp(-q) * E[3] * tr; tt = h3(i, j, 0, 45.0)
+                                r += k_ * (0.8 + 0.4 * tt); g += k_ * 0.9; bl += k_ * (1.2 - 0.4 * tt)
+            out[py_, px_, 0] = r; out[py_, px_, 1] = g; out[py_, px_, 2] = bl
+
+@njit(parallel=True, fastmath=True, cache=True, error_model='numpy')
+def nebula(cam, fw, rt, up, fov, W, H, N, out):
+    # a young supernova remnant (centuries old, like the Crab Nebula): a shell of thin glowing filaments (hydrogen
+    # red, with orange and pink), a soft blue glow inside (synchrotron light powered by the pulsar). N: [0] shell
+    # radius, [1] brightness, [2] noise phase, [3] stars gain
+    Rs = N[0]
+    f = (H / 2) / math.tan(fov / 2)
+    st = 1
+    for c in (37, 41, 43, 47, 53, 59, 61, 67):
+        if H % c != 0:
+            st = c; break
+    for ii in prange(H):
+        py_ = (ii * st) % H
+        for px_ in range(W):
+            sx = (px_ + 0.5 - W / 2) / f; sy = -(py_ + 0.5 - H / 2) / f
+            dx = fw[0] + rt[0] * sx + up[0] * sy; dy = fw[1] + rt[1] * sx + up[1] * sy; dz = fw[2] + rt[2] * sx + up[2] * sy
+            nl = math.sqrt(dx * dx + dy * dy + dz * dz); dx /= nl; dy /= nl; dz /= nl
+            ox = cam[0]; oy = cam[1]; oz = cam[2]
+            b = ox * dx + oy * dy + oz * dz; c0 = ox * ox + oy * oy + oz * oz
+            tca = -b; d2 = c0 - b * b
+            r = 0.0; g = 0.0; bl = 0.0
+            R2 = (Rs * 1.35) ** 2
+            if tca > 0 and d2 < R2:
+                sq = math.sqrt(R2 - d2); t0 = max(tca - sq, 0.0); t1 = tca + sq
+                n = 80; dt = (t1 - t0) / n
+                jit = h3(px_, py_, 1, 9.0)
+                for k in range(n):
+                    t = t0 + (k + jit) * dt
+                    x = ox + dx * t; y = oy + dy * t; z = oz + dz * t
+                    rr = math.sqrt(x * x + y * y + z * z) / Rs
+                    if rr > 1.35: continue
+                    # filaments: ridged noise, sharpened; mostly in a thick shell
+                    wq = fbm(x / Rs * 1.5, y / Rs * 1.5 + N[2], z / Rs * 1.5, 3, 117.0) - 0.5
+                    q = fbm(x / Rs * 4.2 + wq * 1.2 + N[2], y / Rs * 4.2 - wq, z / Rs * 4.2 + wq, 5, 111.0)
+                    rid = 1.0 - abs(2.0 * q - 1.0)
+                    fil = rid ** 14
+                    q2 = fbm(x / Rs * 6.0, y / Rs * 6.0 + N[2], z / Rs * 6.0, 3, 113.0)
+                    shell = math.exp(-((rr - 0.88) / 0.20) ** 2)
+                    e_f = fil * shell * (0.6 + 0.8 * q2) * 14.0
+                    # colours: red H-alpha, some orange/pink
+                    cr = 1.0; cg = 0.16 + 0.30 * q2; cb = 0.10 + 0.22 * (1.0 - q2)
+                    # the inner blue synchrotron glow
+                    e_s = math.exp(-rr * rr * 3.0) * 0.5 * (0.7 + 0.6 * q)
+                    r += (e_f * cr + e_s * 0.35) * dt / Rs; g += (e_f * cg + e_s * 0.55) * dt / Rs; bl += (e_f * cb + e_s * 1.0) * dt / Rs
+            r *= N[1]; g *= N[1]; bl *= N[1]
+            if N[3] > 0:
+                lon = math.atan2(dy, dx); lat = math.asin(max(-1.0, min(1.0, dz)))
+                cs = 0.6 * math.pi / 180 * fov
+                ci = math.floor(lon / cs); cj = math.floor(lat / cs)
+                pix = 1.0 / f
+                for oj in range(-1, 2):
+                    for oi in range(-1, 2):
+                        i = ci + oi; j = cj + oj
+                        if h3(i, j, 0, 41.0) < 0.35:
+                            sl = (i + h3(i, j, 0, 42.0)) * cs; sb_ = (j + h3(i, j, 0, 43.0)) * cs
+                            dl = (lon - sl) * math.cos(lat); db = lat - sb_
+                            q = (dl * dl + db * db) / (pix * pix * 0.6)
+                            if q < 9.0:
+                                m = (0.02 + h3(i, j, 0, 44.0)) ** -1.2 * 0.012
+                                k_ = m * math.exp(-q) * N[3]; tt = h3(i, j, 0, 45.0)
                                 r += k_ * (0.8 + 0.4 * tt); g += k_ * 0.9; bl += k_ * (1.2 - 0.4 * tt)
             out[py_, px_, 0] = r; out[py_, px_, 1] = g; out[py_, px_, 2] = bl

@@ -36,7 +36,7 @@ def warp(arr, Mx):
     return cv2.warpAffine(arr, Mx, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
 
 def ground(name, zoom=1.0, cx=0.5, cy=0.5, I=0.0, Im=0.0, expo=1.4, stars=1.0, betel='normal', orion=0.0,
-           marker=0.0, shoulder_gone=0.0, glare_k=1.0, label_key=None, sat=1.0):
+           marker=0.0, shoulder_gone=0.0, glare_k=1.0, label_key=None, sat=1.0, bmag=None):
     """a frame from a plate: zoom about (cx, cy) (fractions of the plate), supernova intensity I (0 = Betelgeuse as
     it is now), Moon light Im; betel: 'normal' | 'sn' | 'gone'; orion: alpha of the constellation figure"""
     p = plate(name); Wp, Hp = p['Wp'], p['Hp']
@@ -57,7 +57,7 @@ def ground(name, zoom=1.0, cx=0.5, cy=0.5, I=0.0, Im=0.0, expo=1.4, stars=1.0, b
         sky_b = I + 0.8 * Im
         lim = 6.6 - 2.2 * min(1.0, sky_b ** 0.5)
         hide = (BETEL,) if betel != 'normal' else ()
-        star_layer(img, mask, M, to_out, gain=9.0 * stars * (zoom ** 0.3), lim=lim, faint=sky_b < 0.15, hide=hide,
+        star_layer(img, mask, M, to_out, gain=9.0 * stars * (zoom ** 0.3), lim=lim, faint=sky_b < 0.15, hide=hide, bmag=bmag,
                    bfade=1.0 - shoulder_gone)
     # the constellation figure
     if orion > 0: orion_figure(img, mask, M, to_out, orion, shoulder_gone)
@@ -80,13 +80,14 @@ def ground(name, zoom=1.0, cx=0.5, cy=0.5, I=0.0, Im=0.0, expo=1.4, stars=1.0, b
     out = tonemap(img, expo=expo, sat=sat)
     return out, (bx, by), to_out
 
-def star_layer(img, mask, M, to_out, gain, lim, faint, hide, bfade=1.0):
+def star_layer(img, mask, M, to_out, gain, lim, faint, hide, bfade=1.0, bmag=None):
     for V, mag, col, isf in ((STAR_V, STAR_M, STAR_C, False), (FAINT_V, FAINT_M, FAINT_C, True)):
         if isf and not faint: continue
         E = V @ M.T
         alt = E[:, 2]
         X = 1.0 / np.maximum(alt + 0.025 * np.exp(-alt / 0.04), 0.02)
         m = mag + 0.22 * (X - 1)
+        if bmag is not None and not isf: m = m.copy(); m[BETEL] = bmag + 0.22 * (X[BETEL] - 1)
         fl = gain * 10 ** (-0.4 * (m - 1.0)) * np.clip((lim - m) / 0.8, 0, 1)
         if not isf:
             for i in hide: fl[i] = 0.0
@@ -275,8 +276,8 @@ def star_cam(d, az, el, tgt=(0, 0, 0)):
 
 STAR_ART = 2.0
 STAR_EXPO = 0.55
-def star_img(cam, fw, rt, up, fov, R, tm, flash=0.0, grow=0.0, bright=1.0, stars=1.0, dust=0.0, ss=1):
-    P = np.array([R, bright, dust, 4.0, tm, flash, grow, stars, 1.0, 1.0, STAR_ART])
+def star_img(cam, fw, rt, up, fov, R, tm, flash=0.0, grow=0.0, bright=1.0, stars=1.0, dust=0.0, ss=1, sme=0.0, sme_dir=(0, 0, 1)):
+    P = np.array([R, bright, dust, 4.0, tm, flash, grow, stars, 1.0, 1.0, STAR_ART, sme, sme_dir[0], sme_dir[1], sme_dir[2]])
     out = np.zeros((H, W, 3), np.float32); al = np.zeros((H, W), np.float32)
     ST.render(cam, fw, rt, up, math.radians(fov), W, H, ss, P, out, al)
     # crisper surface detail (a gentle unsharp mask on the disc)
@@ -428,19 +429,49 @@ def shot_far(t):
                                    'zone': [float(bx[0]), float(by[0] - rpx), a_z], 'dist': [float(mx[0]), float(my[0]), la]}
     return tonemap(img, expo=1.6, presat=1.2)
 
-# ------------------------------------------------------------------ the timeline
-SHOTS = [(0.0, 2.45, shot_hook), (2.45, 4.9, shot_day), (4.9, 7.85, shot_orion), (7.85, 13.3, shot_size),
-         (13.3, 16.3, shot_boom), (16.3, 18.65, shot_moon), (18.65, 21.0, shot_day2), (21.0, 24.0, shot_shadows),
-         (24.0, 28.2, shot_fade), (28.2, 32.6, shot_far), (32.6, 36.6, shot_alive), (36.6, 43.6, shot_now),
-         (43.6, 50.0, shot_flare)]
+# ------------------------------------------------------------------ the timeline (long version, 82.55 s)
+# Voice blocks (build_voice.py): 0.15 hook · 5.26 Betelgeuse, size · 13.68 the Great Dimming · 28.14 the companion ·
+# 32.50 collapse, flash · 37.84 neutrinos · 44.08 by day, shadows, fades · 53.68 neutron star · 61.06 safe, when,
+# this winter · 77.24 question.  Old (short-version) shots are reused with a time shift.
+class Sh:
+    # a shot from the short version, shifted by dt seconds; its labels are re-keyed to the new frame
+    def __init__(s, fn, dt=0.0): s.fn, s.dt = fn, dt
+    def __call__(s, t):
+        global LABELS
+        saved = LABELS; LABELS = {}
+        try:
+            y = s.fn(t - s.dt)
+        finally:
+            tmp = LABELS; LABELS = saved
+        for v in tmp.values(): LABELS[str(round(t * FPS))] = v
+        return y
+
+def _late(name):
+    # shots defined in shots2.py (imported lazily to avoid a cycle)
+    def f(t):
+        import shots2
+        return getattr(shots2, name)(t)
+    return f
+
+DUR = 82.55
+SHOTS = [(0.0, 2.45, Sh(shot_hook)), (2.45, 5.0, Sh(shot_day)), (5.0, 8.03, Sh(shot_orion, 0.18)),
+         (8.03, 13.5, Sh(shot_size, 0.18)),
+         (13.5, 20.9, Sh(_late('shot_dim_sky'))), (20.9, 27.9, Sh(_late('shot_dim_star'))),
+         (27.9, 32.27, Sh(_late('shot_companion'))),
+         (32.27, 35.27, Sh(shot_boom, 18.97)), (35.27, 37.7, Sh(shot_moon, 18.97)),
+         (37.7, 43.94, Sh(_late('shot_neutrino'))),
+         (43.94, 46.29, Sh(shot_day2, 25.29)), (46.29, 49.29, Sh(shot_shadows, 25.29)), (49.29, 53.49, Sh(shot_fade, 25.29)),
+         (53.49, 60.9, Sh(_late('shot_neutron'))),
+         (60.9, 65.3, Sh(shot_far, 32.70)), (65.3, 69.3, Sh(shot_alive, 32.70)), (69.3, 76.3, Sh(shot_now, 32.70)),
+         (76.3, DUR, Sh(shot_flare, 32.70))]
 XF = 0.25          # crossfade at most cuts
+NO_XF = {7}        # not out of the explosion
 
 def frame_at(t):
     for i, (a, b, fn) in enumerate(SHOTS):
         if a <= t < b:
             y = fn(t)
-            # crossfade into the next shot over the last XF seconds (not into/out of the explosion's flash)
-            if i + 1 < len(SHOTS) and t > b - XF and fn is not shot_boom:
+            if i + 1 < len(SHOTS) and t > b - XF and i not in NO_XF:
                 nx = SHOTS[i + 1][2]
                 k = (t - (b - XF)) / XF
                 y = y * (1 - k) + nx(b + 0.001) * k
@@ -453,7 +484,7 @@ if __name__ == '__main__':
             t = float(ts); save(frame_at(t), f'{WK}/still_{ts}.jpg'); print('still', ts)
         sys.exit()
     f0 = int(sys.argv[1]) if len(sys.argv) > 1 else 0
-    f1 = int(sys.argv[2]) if len(sys.argv) > 2 else int(DUR * FPS)
+    f1 = int(sys.argv[2]) if len(sys.argv) > 2 else int(round(DUR * FPS))
     for i in range(f0, f1):
         fn = os.path.join(OUT, f'f_{i:05d}.jpg')
         if os.path.exists(fn): continue
