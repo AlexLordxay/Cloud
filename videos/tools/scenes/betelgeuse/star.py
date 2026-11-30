@@ -123,6 +123,36 @@ def palette(v):
         k = (v - 0.6) / 0.22; return 1.0, 0.395 + 0.33 * k, 0.055 + 0.20 * k
     k = min(1.0, (v - 0.82) / 0.25); return 1.0, 0.725 + 0.25 * k, 0.255 + 0.62 * k
 
+
+@njit(fastmath=True, cache=True, error_model='numpy')
+def surface_mix(nx, ny, nz, P):
+    # the real structure (a dozen giant convection cells with hot rising plumes and dark lanes, a couple of huge
+    # hot spots) with a turbulent, detailed texture on top
+    tm = P[4]
+    a = tm * 0.02; c = math.cos(a); s = math.sin(a)
+    x = nx * c + nz * s; z = -nx * s + nz * c; y = ny
+    w = fbm(x * 1.2 + tm * 0.01, y * 1.2, z * 1.2, 4, 3.0) - 0.5
+    d1, d2 = worley(x * 1.35 + w * 1.4, y * 1.35 + w * 1.4, z * 1.35 - w * 1.4 + tm * 0.004, 11.0)
+    lane = min(1.0, (d2 - d1) * 1.9); lane = lane * lane * (3 - 2 * lane)
+    plume = math.exp(-d1 * d1 * 5.0)
+    wx = fbm(x * 4.0, y * 4.0, z * 4.0 + tm * 0.02, 3, 5.0) - 0.5
+    t1 = tfbm(x * 6.0 + wx * 1.6, y * 6.0 - wx * 1.6, z * 6.0 + wx, 6, 23.0)
+    t2 = tfbm(x * 20.0 + wx * 3.0, y * 20.0, z * 20.0 - wx * 3.0 + tm * 0.05, 4, 29.0)
+    hot = max(0.0, fbm(x * 1.1 + 5.0, y * 1.1, z * 1.1, 3, 41.0) - 0.58) * 3.6
+    v = 0.12 + 0.30 * lane + 0.20 * plume + 0.16 * (1.0 - t1) + 0.09 * (1.0 - t2) + 0.45 * hot * (0.5 + 0.7 * (1.0 - t2))
+    return min(1.15, max(0.0, v))
+
+@njit(fastmath=True, cache=True, error_model='numpy')
+def palette2(v):
+    # orange: deep red-orange lanes -> orange -> yellow -> white-hot (a 3 600 K star seen up close)
+    if v < 0.35:
+        k = v / 0.35; return 0.30 + 0.62 * k, 0.04 + 0.22 * k, 0.0 + 0.03 * k
+    if v < 0.6:
+        k = (v - 0.35) / 0.25; return 0.92 + 0.08 * k, 0.26 + 0.24 * k, 0.03 + 0.09 * k
+    if v < 0.85:
+        k = (v - 0.6) / 0.25; return 1.0, 0.50 + 0.28 * k, 0.12 + 0.26 * k
+    k = min(1.0, (v - 0.85) / 0.22); return 1.0, 0.78 + 0.18 * k, 0.38 + 0.45 * k
+
 @njit(parallel=True, fastmath=True, cache=True, error_model='numpy')
 def render(cam, fw, rt, up, fov, W, H, ss, P, out, alpha):
     # P: [0] R, [1] brightness, [2] dust gain, [3] dust radius (in R), [4] time, [5] flash 0..1, [6] grow 0..,
@@ -178,7 +208,15 @@ def render(cam, fw, rt, up, fov, W, H, ss, P, out, alpha):
                         T = T * (1.0 - flash) + (13000.0 + 6000.0 * fbm(nx * 4.0, ny * 4.0, nz * 4.0, 3, 61.0)) * flash
                         cr, cg, cb = bb(T)
                         artm = P[10] > 0.5 and flash <= 0.0 and grow <= 0.0
-                        if artm:
+                        if artm and P[10] > 1.5:
+                            va = surface_mix(nx, ny, nz, P)
+                            qx = nx + ux_ * 0.009; qy = ny + uy_ * 0.009; qz = nz + uz_ * 0.009
+                            ql = math.sqrt(qx * qx + qy * qy + qz * qz)
+                            vb = surface_mix(qx / ql, qy / ql, qz / ql, P)
+                            va2 = va * (1.0 + (vb - va) * 3.0)
+                            va2 = va2 * (0.55 + 0.45 * mu ** 0.6)
+                            cr, cg, cb = palette2(va2)
+                        elif artm:
                             va = surface_art(nx, ny, nz, P)
                             qx = nx + ux_ * 0.009; qy = ny + uy_ * 0.009; qz = nz + uz_ * 0.009
                             ql = math.sqrt(qx * qx + qy * qy + qz * qz)
@@ -209,7 +247,11 @@ def render(cam, fw, rt, up, fov, W, H, ss, P, out, alpha):
                                 reach = 0.03 + 0.10 * max(0.0, wq - 0.45) * 3.0 + 0.03 * wq2
                                 wisp = math.exp(-x_ / reach) * (0.5 + 0.8 * max(0.0, wq2 - 0.4))
                                 gl = P[8] * (math.exp(-x_ / 0.02) * 0.45 + wisp * 0.45 + math.exp(-x_ / 0.16) * 0.18 + math.exp(-x_ / 0.4) * 0.03)
-                                if P[10] > 0.5:
+                                if P[10] > 1.5:
+                                    reach2 = 0.045 + 0.30 * max(0.0, wq - 0.48) ** 1.3 * 3.0 + 0.04 * wq2
+                                    plumes = math.exp(-x_ / reach2) * (0.35 + 0.9 * max(0.0, wq2 - 0.35))
+                                    gl = P[8] * (math.exp(-x_ / 0.025) * 0.55 + plumes * 0.55 + math.exp(-x_ / 0.18) * 0.20 + math.exp(-x_ / 0.5) * 0.05)
+                                elif P[10] > 0.5:
                                     # angle round the limb in the image plane
                                     ang = math.atan2(sy, sx)
                                     fur = vn3(ang * 120.0, x_ * 6.0, P[4] * 0.3, 95.0) * 0.6 + vn3(ang * 300.0, x_ * 14.0, 0.0, 96.0) * 0.4
@@ -218,7 +260,9 @@ def render(cam, fw, rt, up, fov, W, H, ss, P, out, alpha):
                                     gl = gl * 0.6 + P[8] * tongue * 0.9
                                 gl *= (1.0 + 6.0 * flash)
                                 rr = 1.0; gg = 0.35 + 0.5 * flash; bbb = 0.12 + 0.8 * flash
-                                if P[10] > 0.5 and flash <= 0.0:
+                                if P[10] > 1.5 and flash <= 0.0:
+                                    gg = 0.20 + 0.30 * min(1.0, gl / max(P[8], 1e-6)) ** 2; bbb = 0.02 + 0.12 * min(1.0, gl / max(P[8], 1e-6)) ** 3
+                                elif P[10] > 0.5 and flash <= 0.0:
                                     gg = 0.22 + 0.5 * min(1.0, gl / max(P[8], 1e-6)) ** 2; bbb = 0.03 + 0.25 * min(1.0, gl / max(P[8], 1e-6)) ** 3
                                 r += gl * rr * P[1]; g += gl * gg * P[1]; bl += gl * bbb * P[1]
                                 opa = max(opa, min(1.0, gl))

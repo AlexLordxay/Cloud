@@ -273,7 +273,7 @@ def star_cam(d, az, el, tgt=(0, 0, 0)):
     fw = nrm(np.asarray(tgt, float) - cam); rt = nrm(np.cross(fw, [0, 0, 1])); up = np.cross(rt, fw)
     return cam, fw, rt, up
 
-STAR_ART = 1.0
+STAR_ART = 2.0
 STAR_EXPO = 0.55
 def star_img(cam, fw, rt, up, fov, R, tm, flash=0.0, grow=0.0, bright=1.0, stars=1.0, dust=0.0, ss=1):
     P = np.array([R, bright, dust, 4.0, tm, flash, grow, stars, 1.0, 1.0, STAR_ART])
