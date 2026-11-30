@@ -187,7 +187,8 @@ def render(cam, fw, rt, up, fov, W, H, ss, P, out, alpha):
                         hx = ox + dx * thit; hy = oy + dy * thit; hz = oz + dz * thit
                         nx = hx / R; ny = hy / R; nz = hz / R
                         mu = max(0.0, -(nx * dx + ny * dy + nz * dz))
-                        T = surface(nx, ny, nz, P)
+                        artq = P[10] > 0.5 and flash <= 0.0 and grow <= 0.0
+                        T = 3600.0 if artq else surface(nx, ny, nz, P)
                         # relief: hot plumes bulge, lanes sink — shade by the slope of T toward a virtual light
                         ex_ = 0.012
                         tx_ = up[1] * nz - up[2] * ny; ty_ = up[2] * nx - up[0] * nz; tz_ = up[0] * ny - up[1] * nx
@@ -196,11 +197,13 @@ def render(cam, fw, rt, up, fov, W, H, ss, P, out, alpha):
                         ux_ = (-0.6 * tx_ + 0.8 * bx_); uy_ = (-0.6 * ty_ + 0.8 * by_); uz_ = (-0.6 * tz_ + 0.8 * bz_)
                         qx = nx + ux_ * ex_; qy = ny + uy_ * ex_; qz = nz + uz_ * ex_
                         ql = math.sqrt(qx * qx + qy * qy + qz * qz)
-                        T2 = surface(qx / ql, qy / ql, qz / ql, P)
-                        qx = nx + ux_ * 0.07; qy = ny + uy_ * 0.07; qz = nz + uz_ * 0.07
-                        ql = math.sqrt(qx * qx + qy * qy + qz * qz)
-                        T3 = surface(qx / ql, qy / ql, qz / ql, P)
-                        relief = max(0.45, min(1.6, 1.0 + ((T2 - T) * 6.0 + (T3 - T) * 1.4) / 3450.0 * P[9]))
+                        relief = 1.0
+                        if not artq:
+                            T2 = surface(qx / ql, qy / ql, qz / ql, P)
+                            qx = nx + ux_ * 0.07; qy = ny + uy_ * 0.07; qz = nz + uz_ * 0.07
+                            ql = math.sqrt(qx * qx + qy * qy + qz * qz)
+                            T3 = surface(qx / ql, qy / ql, qz / ql, P)
+                            relief = max(0.45, min(1.6, 1.0 + ((T2 - T) * 6.0 + (T3 - T) * 1.4) / 3450.0 * P[9]))
                         if grow > 0.0:
                             # ejecta: Rayleigh–Taylor fingers, hot, thinning as they expand
                             q = fbm(nx * 5.0 + grow, ny * 5.0, nz * 5.0 - grow, 4, 51.0)
