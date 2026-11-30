@@ -453,7 +453,10 @@ def _late(name):
         return getattr(shots2, name)(t)
     return f
 
-DUR = 82.55
+# 30.11: the neutron-star line grew by 155 frames («…Чайна ложка її речовини важила б мільярд тонн — про це в нас є
+# окреме відео»): the neutron-star shot is longer and everything after it is 5.1667 s later (frames renumbered).
+NSX = 155 / 30.0
+DUR = 82.55 + NSX
 SHOTS = [(0.0, 2.45, Sh(shot_hook)), (2.45, 5.0, Sh(shot_day)), (5.0, 8.03, Sh(shot_orion, 0.18)),
          (8.03, 13.5, Sh(shot_size, 0.18)),
          (13.5, 20.9, Sh(_late('shot_dim_sky'))), (20.9, 27.9, Sh(_late('shot_dim_star'))),
@@ -461,9 +464,9 @@ SHOTS = [(0.0, 2.45, Sh(shot_hook)), (2.45, 5.0, Sh(shot_day)), (5.0, 8.03, Sh(s
          (32.27, 35.27, Sh(shot_boom, 18.97)), (35.27, 37.7, Sh(shot_moon, 18.97)),
          (37.7, 43.94, Sh(_late('shot_neutrino'))),
          (43.94, 46.29, Sh(shot_day2, 25.29)), (46.29, 49.29, Sh(shot_shadows, 25.29)), (49.29, 53.49, Sh(shot_fade, 25.29)),
-         (53.49, 60.9, Sh(_late('shot_neutron'))),
-         (60.9, 65.3, Sh(shot_far, 32.70)), (65.3, 69.3, Sh(shot_alive, 32.70)), (69.3, 76.3, Sh(shot_now, 32.70)),
-         (76.3, DUR, Sh(shot_flare, 32.70))]
+         (53.49, 60.9 + NSX, Sh(_late('shot_neutron'))),
+         (60.9 + NSX, 65.3 + NSX, Sh(shot_far, 32.70 + NSX)), (65.3 + NSX, 69.3 + NSX, Sh(shot_alive, 32.70 + NSX)),
+         (69.3 + NSX, 76.3 + NSX, Sh(shot_now, 32.70 + NSX)), (76.3 + NSX, DUR, Sh(shot_flare, 32.70 + NSX))]
 XF = 0.25          # crossfade at most cuts
 NO_XF = {7}        # not out of the explosion
 

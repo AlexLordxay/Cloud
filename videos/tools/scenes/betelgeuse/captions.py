@@ -3,7 +3,8 @@
 import json, os
 from PIL import Image, ImageDraw, ImageFilter
 
-DURATION = 82.55
+NSX = 155 / 30.0        # the neutron-star line grew by 5.17 s (30.11): everything after 60.9 s moves
+DURATION = 82.55 + NSX
 HOOK_SIZE = 74
 HOOK_Y = 430
 
@@ -40,8 +41,6 @@ CAPTIONS = [(a if a < 0 else _sh(a), _sh(b), k, s) for a, b, k, s in _OLD_CAPS] 
     (28.14, 32.00, 'cap', 'Торік у неї знайшли маленьку\nзорю-супутницю — Сіварху'),
     (37.84, 40.30, 'cap', 'Але першими до нас долетять нейтрино —'),
     (40.45, 43.58, 'cap', 'детектори вловлять їх\nза кілька годин до спалаху'),
-    (53.68, 57.35, 'cap', 'Найімовірніше, на її місці\nзалишиться нейтронна зоря —'),
-    (57.45, 60.56, 'cap', 'завбільшки з місто,\nале важча за Сонце'),
 ]
 _OLD_NAMES = [(5.15, 7.75, 'Бетельгейзе', 'червоний надгігант · α Оріона'),
               (9.5, 13.1, '≈ 760 радіусів Сонця', 'якби вона стояла на місці Сонця'),
@@ -53,7 +52,7 @@ _NEW_NAMES = [(13.9, 20.8, 'Велике потьмяніння', 'груден�
               (21.5, 27.5, 'Викид речовини', 'у кілька разів масивніший за Місяць'),
               (28.3, 32.0, 'Сіварха', '~1,5 маси Сонця · відкрита у 2025'),
               (38.0, 43.5, 'Нейтрино', 'проходять крізь усю Землю'),
-              (53.8, 60.5, 'Нейтронна зоря', '≈ 20 км завширшки · ~1,4 маси Сонця')]
+              (53.8, 59.7, 'Нейтронна зоря', '≈ 20 км · ~1,4 маси Сонця · за більшістю моделей')]
 NAMES = [(_sh(a), _sh(b), n) for a, b, n, s in _OLD_NAMES] + [(a, b, n) for a, b, n, s in _NEW_NAMES]
 SUBS = [(_sh(a), _sh(b), s) for a, b, n, s in _OLD_NAMES] + [(a, b, s) for a, b, n, s in _NEW_NAMES]
 _OLD_CRED = [(0.2, 7.7, 'Небо — за каталогом зір (BSC/Hipparcos), центр України · художня візуалізація'),
@@ -68,12 +67,45 @@ CREDITS = [(_sh(a), _sh(b), s) for a, b, s in _OLD_CRED] + [
     (20.9, 27.8, 'Викид і пил: Dupree et al., ApJ 2022; NASA/ESA Hubble · ілюстрація'),
     (27.9, 32.2, 'Супутниця: Howell et al., Gemini North, 2025 · ілюстрація'),
     (37.8, 43.8, 'Нейтрино від наднової 1987A прийшли за ~3 год до світла · ілюстрація'),
-    (53.5, 60.8, 'Художня візуалізація')]
+    (53.5, 66.0, 'Художня візуалізація · відео «Ложка нейтронної зорі» — 25.11.2026')]
+def _L(t):
+    return t + NSX if t >= 60.85 else t
+CAPTIONS = [(_L(a) if a >= 0 else a, _L(b), k, s) for a, b, k, s in CAPTIONS]
+NAMES = [(_L(a), _L(b), n) for a, b, n in NAMES]
+SUBS = [(_L(a), _L(b), n) for a, b, n in SUBS]
+CAPTIONS += [
+    (53.68, 56.30, 'cap', "На її місці з'явиться\nнейтронна зоря —"),
+    (56.40, 59.60, 'cap', 'завбільшки з місто,\nале важча за Сонце'),
+    (59.85, 64.05, 'cap', 'Чайна ложка її речовини\nважила б мільярд тонн —'),
+    (64.15, 65.85, 'cap', 'про це в нас є окреме відео'),
+]
+# credits: one per shot, kept inside its shot (no small print running over into the next picture)
+_CUTS = [0.0, 2.45, 5.0, 8.03, 13.5, 20.9, 27.9, 32.27, 35.27, 37.7, 43.94, 46.29, 49.29, 53.49, 60.9 + NSX, 65.3 + NSX,
+         69.3 + NSX, 76.3 + NSX, 79.5 + NSX]
+_CRED = ['Небо — за каталогом зір (BSC/Hipparcos), центр України · художня візуалізація',
+         'Небо 5.03.2027, 16:00 · художня візуалізація',
+         'Небо 12.01.2027, 19:00 · зорі: BSC/Hipparcos',
+         'Розмір і стадія: Joyce et al., ApJ 2020 · художня візуалізація',
+         'Блиск 2019–2020: AAVSO · небо — каталог BSC/Hipparcos',
+         'Викид і пил: Dupree et al., ApJ 2022; NASA/ESA Hubble · ілюстрація',
+         'Супутниця: Howell et al., Gemini North, 2025 · ілюстрація',
+         'Колапс ядра й вибух — художня візуалізація',
+         'Блиск наднової ≈ −10…−12 зор. вел. (оцінка) · Місяць 16.02.2027',
+         'Нейтрино від наднової 1987A прийшли за ~3 год до світла · ілюстрація',
+         'Блиск наднової ≈ −10…−12 зор. вел. (оцінка) · ілюстрація',
+         'Блиск наднової ≈ −10…−12 зор. вел. (оцінка) · ілюстрація',
+         'Згасання: від −11 до +6 зор. вел. за кілька років (оцінка)',
+         'Художня візуалізація · відео «Ложка нейтронної зорі» — 25.11.2026',
+         'Відстань ≈ 548 св. р.: Joyce et al., 2020 · небезпечна межа ~50 св. р.',
+         '~100 тис. років до вибуху: Joyce et al., 2020 · ілюстрація',
+         'Небо 12.01.2027, 22:00 · Чумацький Шлях: ESO/S. Brunier (CC BY 4.0)',
+         'Художня візуалізація']
+CREDITS = [(_CUTS[i] + 0.15, _CUTS[i + 1] - 0.1, s) for i, s in enumerate(_CRED)]
 CUTS = []
 FADE_IN = 0
 CAP_FADE = 0.3
 SUBSCRIBE_AT = 44.3
-END_CARD = 79.5
+END_CARD = 79.5 + NSX
 END_TITLE = 'Бетельгейзе'
 NEXT_TEASE = 'Не проґав наступне відео'
 
@@ -96,8 +128,37 @@ def _text(img, xy, s, fnt, fill, anchor='mm', alpha=1.0):
     sh = sh.filter(ImageFilter.GaussianBlur(7)); img.alpha_composite(sh); img.alpha_composite(sh)
     d.text(xy, s, font=fnt, fill=fill + (int(255 * alpha),), anchor=anchor); img.alpha_composite(lay)
 
+CARD = (61.9, 66.0)
+_COVER = None
+def _card(img, t, H_):
+    global _COVER
+    a, b = CARD
+    if not (a <= t <= b): return
+    if _COVER is None:
+        cv = Image.open(os.path.join(HERE, '..', '..', '..', 'neutron_spoon_cover.jpg')).convert('RGB')
+        w = 360; h = int(cv.height * w / cv.width)
+        cv = cv.resize((w, h), Image.LANCZOS).convert('RGBA')
+        m = Image.new('L', (w, h), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, w - 1, h - 1), 28, fill=255)
+        cv.putalpha(m); _COVER = cv
+    W, H = img.size
+    k = min(1.0, (t - a) / 0.45); k = 1 - (1 - k) ** 3
+    out = min(1.0, max(0.0, (b - t) / 0.35))
+    w, h = _COVER.size
+    x = int(W - 50 - w + (1 - k) * (w + 120)); y = int(H * 0.17)
+    al = out
+    sh = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle((x + 6, y + 14, x + w + 6, y + h + 14), 28, fill=(0, 0, 0, int(170 * al)))
+    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(16)))
+    cv = _COVER.copy()
+    if al < 1: cv.putalpha(Image.eval(cv.getchannel('A'), lambda v: int(v * al)))
+    img.alpha_composite(cv, (x, y))
+    ImageDraw.Draw(img).rounded_rectangle((x, y, x + w - 1, y + h - 1), 28, outline=(255, 210, 120, int(230 * al)), width=4)
+    f = H_['font']('Commissioner.ttf', 38, 700)
+    _text(img, (x + w / 2, y + h + 46), 'Відео — у профілі', f, GOLD, anchor='mm', alpha=al)
+
 def DRAW(img, t, H_):
     W, H = img.size
+    _card(img, t, H_)
     f_lab = H_['font']('Commissioner.ttf', 36, 600)
     lab = LAB.get(str(round(t * 30)), {})
     for k, v in lab.items():

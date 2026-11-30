@@ -4,7 +4,7 @@
 import json, os, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 RAW_LEN = 44.93; OFF = RAW_LEN + 1.0          # where voice_add starts inside voice_all.mp3
-ADD_LEN = 32.37; OFF2 = OFF + ADD_LEN + 1.0   # where voice_ns starts (the neutron-star line re-recorded: «найімові́рніше»)
+ADD_LEN = 32.37; OFF2 = OFF + ADD_LEN + 1.0   # where voice_ns2 starts: «На її місці з'явиться нейтронна зоря… Чайна ложка… окреме відео»
 # (source start, source end, label); 'add' ones are offsets in voice_add.mp3
 BLOCKS = [
     ('raw', 0.0, 4.61, 'hook + удень'),
@@ -14,7 +14,7 @@ BLOCKS = [
     ('raw', 13.38, 18.22, 'колапс ядра, спалах як Місяць'),
     ('add', 18.86, 24.60, 'нейтрино'),
     ('raw', 18.64, 27.74, 'місяцями вдень, тіні; згасне, без плеча'),
-    ('ns', 0.0, 7.03, 'нейтронна зоря (перезапис, наголос)', 6.88),
+    ('ns', 0.0, 12.04, 'нейтронна зоря + ложка, окреме відео', 6.88 + 155 / 30.0),
     ('raw', 28.21, 42.39, 'безпечно 548 св. р.; коли; цієї зими'),
     ('raw', 42.96, 44.67, 'питання'),
 ]
@@ -29,7 +29,7 @@ for i, blk in enumerate(BLOCKS):
     parts.append([round(max(0.0, s0 - 0.08), 3), round(s1 + 0.12, 3), round(t - 0.08 if s0 > 0.08 else t, 3)])
     timeline.append((round(t, 2), round(t + (b - a), 2), lab))
     t += adv + GAP
-subprocess.run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-i', os.path.join(HERE, 'voice_raw.mp3'), '-i', os.path.join(HERE, 'voice_add.mp3'), '-i', os.path.join(HERE, 'voice_ns.mp3'),
+subprocess.run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-i', os.path.join(HERE, 'voice_raw.mp3'), '-i', os.path.join(HERE, 'voice_add.mp3'), '-i', os.path.join(HERE, 'voice_ns2.mp3'),
                 '-filter_complex', '[0:a]apad=pad_dur=1.0[a0];[1:a]apad=pad_dur=1.0[a1];[a0][a1][2:a]concat=n=3:v=0:a=1', '-c:a', 'libmp3lame', '-q:a', '2',
                 os.path.join(HERE, 'voice_all.mp3')], check=True)
 sc = json.load(open(os.path.join(HERE, 'scene.json')))
