@@ -273,8 +273,10 @@ def star_cam(d, az, el, tgt=(0, 0, 0)):
     fw = nrm(np.asarray(tgt, float) - cam); rt = nrm(np.cross(fw, [0, 0, 1])); up = np.cross(rt, fw)
     return cam, fw, rt, up
 
+STAR_ART = 1.0
+STAR_EXPO = 0.55
 def star_img(cam, fw, rt, up, fov, R, tm, flash=0.0, grow=0.0, bright=1.0, stars=1.0, dust=0.0, ss=1):
-    P = np.array([R, bright, dust, 4.0, tm, flash, grow, stars, 1.0, 1.0])
+    P = np.array([R, bright, dust, 4.0, tm, flash, grow, stars, 1.0, 1.0, STAR_ART])
     out = np.zeros((H, W, 3), np.float32); al = np.zeros((H, W), np.float32)
     ST.render(cam, fw, rt, up, math.radians(fov), W, H, ss, P, out, al)
     # crisper surface detail (a gentle unsharp mask on the disc)
@@ -364,8 +366,8 @@ def shot_alive(t):
     k = (t - 32.6) / 4.0
     cam, fw, rt, up = star_cam(lerp(3.4, 2.9, ease(k)), 200 + 12 * k, 14)
     img, al = star_img(cam, fw, rt, up, 50, 1.0, 80 + t * 1.2, bright=1.0, stars=0.9)
-    img = bloom(img, 0.06, (6, 24, 70))
-    return tonemap(img, expo=0.55, presat=1.6)
+    img = bloom(img, 0.10, (6, 30, 120))
+    return tonemap(img, expo=STAR_EXPO, presat=1.25)
 
 # ------------------------------------------------------------------ how far: 548 light years
 _rng = np.random.default_rng(21)

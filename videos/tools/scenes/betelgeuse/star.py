@@ -83,6 +83,46 @@ def surface(nx, ny, nz, P):
     T = 3450.0 * (0.70 + 0.21 * lane + 0.05 * lane2 + 0.18 * plume + 0.12 * (rid - 0.5) + 0.11 * (f - 0.5) + 0.11 * hot)
     return T
 
+
+@njit(fastmath=True, cache=True, error_model='numpy')
+def tfbm(x, y, z, o, s):
+    # turbulence: sum of |noise| — flame-like, wispy
+    n = 0.0; a = 0.5; t = 0.0
+    for i in range(o):
+        n += a * abs(2.0 * vn3(x, y, z, s + i * 7.0) - 1.0); t += a
+        x = x * 2.13 + 1.3; y = y * 2.13 - 0.7; z = z * 2.13 + 0.2; a *= 0.55
+    return n / t
+
+@njit(fastmath=True, cache=True, error_model='numpy')
+def surface_art(nx, ny, nz, P):
+    tm = P[4]
+    a = tm * 0.02; c = math.cos(a); s = math.sin(a)
+    x = nx * c + nz * s; z = -nx * s + nz * c; y = ny
+    w = fbm(x * 1.5, y * 1.5, z * 1.5 + tm * 0.01, 4, 3.0) - 0.5
+    d1, d2 = worley(x * 1.35 + w * 1.4, y * 1.35 + w * 1.4, z * 1.35 - w * 1.4, 11.0)
+    lane = min(1.0, (d2 - d1) * 1.7)
+    # fiery mottling: warped turbulence at several scales
+    wx = fbm(x * 4.0, y * 4.0, z * 4.0 + tm * 0.02, 3, 5.0) - 0.5
+    t1 = tfbm(x * 7.0 + wx * 1.6, y * 7.0 - wx * 1.6, z * 7.0 + wx, 6, 23.0)
+    t2 = tfbm(x * 26.0 + wx * 3.0, y * 26.0, z * 26.0 - wx * 3.0 + tm * 0.05, 4, 29.0)
+    g1, g2 = worley(x * 38.0 + wx * 4.0, y * 38.0, z * 38.0, 37.0)
+    gran = min(1.0, (g2 - g1) * 2.0)
+    hot = max(0.0, fbm(x * 1.4 + 5.0, y * 1.4, z * 1.4, 3, 41.0) - 0.60) * 4.0
+    blot = fbm(x * 2.3 + wx, y * 2.3, z * 2.3 - wx, 4, 47.0) - 0.5
+    v = 0.16 + 0.26 * (1.0 - t1) + 0.14 * (1.0 - t2) + 0.035 * gran + 0.10 * lane + 0.42 * blot + 0.55 * hot * (0.4 + 0.9 * (1.0 - t2) ** 2)
+    return min(1.15, max(0.0, v))
+
+@njit(fastmath=True, cache=True, error_model='numpy')
+def palette(v):
+    # deep red -> red-orange -> orange -> yellow -> white-hot
+    if v < 0.35:
+        k = v / 0.35; return 0.20 + 0.70 * k, 0.015 + 0.13 * k, 0.0 + 0.015 * k
+    if v < 0.6:
+        k = (v - 0.35) / 0.25; return 0.90 + 0.10 * k, 0.145 + 0.25 * k, 0.015 + 0.04 * k
+    if v < 0.82:
+        k = (v - 0.6) / 0.22; return 1.0, 0.395 + 0.33 * k, 0.055 + 0.20 * k
+    k = min(1.0, (v - 0.82) / 0.25); return 1.0, 0.725 + 0.25 * k, 0.255 + 0.62 * k
+
 @njit(parallel=True, fastmath=True, cache=True, error_model='numpy')
 def render(cam, fw, rt, up, fov, W, H, ss, P, out, alpha):
     # P: [0] R, [1] brightness, [2] dust gain, [3] dust radius (in R), [4] time, [5] flash 0..1, [6] grow 0..,
@@ -137,11 +177,24 @@ def render(cam, fw, rt, up, fov, W, H, ss, P, out, alpha):
                             T = T * (1.0 - min(1.0, grow * 3.0)) + (9000.0 + 9000.0 * q) * min(1.0, grow * 3.0)
                         T = T * (1.0 - flash) + (13000.0 + 6000.0 * fbm(nx * 4.0, ny * 4.0, nz * 4.0, 3, 61.0)) * flash
                         cr, cg, cb = bb(T)
+                        artm = P[10] > 0.5 and flash <= 0.0 and grow <= 0.0
+                        if artm:
+                            va = surface_art(nx, ny, nz, P)
+                            qx = nx + ux_ * 0.009; qy = ny + uy_ * 0.009; qz = nz + uz_ * 0.009
+                            ql = math.sqrt(qx * qx + qy * qy + qz * qz)
+                            vb = surface_art(qx / ql, qy / ql, qz / ql, P)
+                            va2 = va * (1.0 + (vb - va) * 3.5)
+                            va2 = va2 * (0.80 + 0.20 * mu ** 0.5 + 0.38 * (1.0 - mu) ** 4)
+                            cr, cg, cb = palette(va2)
                         # limb darkening (strong in red supergiants), redder toward the limb
                         ld = 0.06 + 0.94 * mu ** 1.1
                         I = P[1] * (T / 3600.0) ** 4 * ld * relief
+                        if artm:
+                            I = P[1] * (0.22 + 1.7 * va2 * va2) * (0.75 + 0.25 * relief)
                         rr = 1.0; gg = 0.42 + 0.58 * mu ** 0.8; bbb = 0.22 + 0.78 * mu ** 0.8
                         if flash > 0: gg = gg * (1 - flash) + flash; bbb = bbb * (1 - flash) + flash
+                        if artm:
+                            rr = 1.0; gg = 1.0; bbb = 1.0
                         r = cr * I * rr; g = cg * I * gg; bl = cb * I * bbb; opa = 1.0
                     # ---- the extended atmosphere (a soft reddish halo just outside the limb)
                     if tca > 0 or c0 < (2 * R) ** 2:
@@ -156,8 +209,17 @@ def render(cam, fw, rt, up, fov, W, H, ss, P, out, alpha):
                                 reach = 0.03 + 0.10 * max(0.0, wq - 0.45) * 3.0 + 0.03 * wq2
                                 wisp = math.exp(-x_ / reach) * (0.5 + 0.8 * max(0.0, wq2 - 0.4))
                                 gl = P[8] * (math.exp(-x_ / 0.02) * 0.45 + wisp * 0.45 + math.exp(-x_ / 0.16) * 0.18 + math.exp(-x_ / 0.4) * 0.03)
+                                if P[10] > 0.5:
+                                    # angle round the limb in the image plane
+                                    ang = math.atan2(sy, sx)
+                                    fur = vn3(ang * 120.0, x_ * 6.0, P[4] * 0.3, 95.0) * 0.6 + vn3(ang * 300.0, x_ * 14.0, 0.0, 96.0) * 0.4
+                                    flen = 0.014 + 0.05 * fur ** 3 + 0.13 * max(0.0, wq - 0.5) * 2.0
+                                    tongue = math.exp(-x_ / flen) * (0.4 + 1.4 * fur ** 2)
+                                    gl = gl * 0.6 + P[8] * tongue * 0.9
                                 gl *= (1.0 + 6.0 * flash)
                                 rr = 1.0; gg = 0.35 + 0.5 * flash; bbb = 0.12 + 0.8 * flash
+                                if P[10] > 0.5 and flash <= 0.0:
+                                    gg = 0.22 + 0.5 * min(1.0, gl / max(P[8], 1e-6)) ** 2; bbb = 0.03 + 0.25 * min(1.0, gl / max(P[8], 1e-6)) ** 3
                                 r += gl * rr * P[1]; g += gl * gg * P[1]; bl += gl * bbb * P[1]
                                 opa = max(opa, min(1.0, gl))
                     # ---- dust: clumps between 1.3 R and P[3] R, lit by the star (in front of the disc too)
