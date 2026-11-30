@@ -68,15 +68,19 @@ def surface(nx, ny, nz, P):
     # giant convection cells (a dozen across the disc), warped; bright rising plumes in their middles, dark lanes
     w = fbm(x * 1.2 + tm * 0.01, y * 1.2, z * 1.2, 4, 3.0) - 0.5
     d1, d2 = worley(x * 1.35 + w * 1.4, y * 1.35 + w * 1.4, z * 1.35 - w * 1.4 + tm * 0.004, 11.0)
-    lane = min(1.0, (d2 - d1) * 3.0); lane = lane * lane * (3 - 2 * lane)
+    lane = min(1.0, (d2 - d1) * 1.7); lane = lane * lane * (3 - 2 * lane)
     plume = math.exp(-d1 * d1 * 5.0)
-    # turbulent filaments and granules
-    q = fbm(x * 5.0 + w * 2.0, y * 5.0, z * 5.0 + tm * 0.02, 4, 21.0)
+    # medium cells inside the giant ones (granules), their own dark lanes
+    w2 = fbm(x * 3.0, y * 3.0 + 2.0, z * 3.0, 3, 13.0) - 0.5
+    e1, e2 = worley(x * 4.2 + w2 * 2.5, y * 4.2 - w2 * 2.5, z * 4.2 + w2 * 2.0 + tm * 0.01, 17.0)
+    lane2 = min(1.0, (e2 - e1) * 2.5); lane2 = lane2 * (2 - lane2)
+    # turbulent filaments and fine texture
+    q = fbm(x * 5.0 + w * 2.0, y * 5.0, z * 5.0 + tm * 0.02, 5, 21.0)
     rid = 1.0 - abs(2.0 * q - 1.0)
-    f = fbm(x * 15.0, y * 15.0, z * 15.0 + tm * 0.03, 3, 31.0)
+    f = fbm(x * 22.0, y * 22.0, z * 22.0 + tm * 0.03, 5, 31.0)
     # one or two huge hot spots (as seen by ALMA / VLTI)
     hot = max(0.0, fbm(x * 0.7 + 5.0, y * 0.7, z * 0.7, 2, 41.0) - 0.55) * 2.5
-    T = 3450.0 * (0.78 + 0.13 * lane + 0.13 * plume + 0.11 * (rid - 0.5) + 0.09 * (f - 0.5) + 0.10 * hot)
+    T = 3450.0 * (0.70 + 0.21 * lane + 0.05 * lane2 + 0.18 * plume + 0.12 * (rid - 0.5) + 0.11 * (f - 0.5) + 0.11 * hot)
     return T
 
 @njit(parallel=True, fastmath=True, cache=True, error_model='numpy')
@@ -114,6 +118,19 @@ def render(cam, fw, rt, up, fov, W, H, ss, P, out, alpha):
                         nx = hx / R; ny = hy / R; nz = hz / R
                         mu = max(0.0, -(nx * dx + ny * dy + nz * dz))
                         T = surface(nx, ny, nz, P)
+                        # relief: hot plumes bulge, lanes sink — shade by the slope of T toward a virtual light
+                        ex_ = 0.012
+                        tx_ = up[1] * nz - up[2] * ny; ty_ = up[2] * nx - up[0] * nz; tz_ = up[0] * ny - up[1] * nx
+                        tl_ = math.sqrt(tx_ * tx_ + ty_ * ty_ + tz_ * tz_) + 1e-9; tx_ /= tl_; ty_ /= tl_; tz_ /= tl_
+                        bx_ = ny * tz_ - nz * ty_; by_ = nz * tx_ - nx * tz_; bz_ = nx * ty_ - ny * tx_
+                        ux_ = (-0.6 * tx_ + 0.8 * bx_); uy_ = (-0.6 * ty_ + 0.8 * by_); uz_ = (-0.6 * tz_ + 0.8 * bz_)
+                        qx = nx + ux_ * ex_; qy = ny + uy_ * ex_; qz = nz + uz_ * ex_
+                        ql = math.sqrt(qx * qx + qy * qy + qz * qz)
+                        T2 = surface(qx / ql, qy / ql, qz / ql, P)
+                        qx = nx + ux_ * 0.07; qy = ny + uy_ * 0.07; qz = nz + uz_ * 0.07
+                        ql = math.sqrt(qx * qx + qy * qy + qz * qz)
+                        T3 = surface(qx / ql, qy / ql, qz / ql, P)
+                        relief = max(0.45, min(1.6, 1.0 + ((T2 - T) * 6.0 + (T3 - T) * 1.4) / 3450.0 * P[9]))
                         if grow > 0.0:
                             # ejecta: Rayleigh–Taylor fingers, hot, thinning as they expand
                             q = fbm(nx * 5.0 + grow, ny * 5.0, nz * 5.0 - grow, 4, 51.0)
@@ -121,9 +138,9 @@ def render(cam, fw, rt, up, fov, W, H, ss, P, out, alpha):
                         T = T * (1.0 - flash) + (13000.0 + 6000.0 * fbm(nx * 4.0, ny * 4.0, nz * 4.0, 3, 61.0)) * flash
                         cr, cg, cb = bb(T)
                         # limb darkening (strong in red supergiants), redder toward the limb
-                        ld = 0.12 + 0.88 * mu ** 0.9
-                        I = P[1] * (T / 3600.0) ** 4 * ld
-                        rr = 1.0; gg = 0.55 + 0.45 * mu; bbb = 0.35 + 0.65 * mu
+                        ld = 0.06 + 0.94 * mu ** 1.1
+                        I = P[1] * (T / 3600.0) ** 4 * ld * relief
+                        rr = 1.0; gg = 0.42 + 0.58 * mu ** 0.8; bbb = 0.22 + 0.78 * mu ** 0.8
                         if flash > 0: gg = gg * (1 - flash) + flash; bbb = bbb * (1 - flash) + flash
                         r = cr * I * rr; g = cg * I * gg; bl = cb * I * bbb; opa = 1.0
                     # ---- the extended atmosphere (a soft reddish halo just outside the limb)
@@ -131,7 +148,14 @@ def render(cam, fw, rt, up, fov, W, H, ss, P, out, alpha):
                         if thit > 1e29:
                             x_ = (imp - R) / R
                             if x_ > 0:
-                                gl = P[8] * (math.exp(-x_ / 0.035) * 0.55 + math.exp(-x_ / 0.16) * 0.25 + math.exp(-x_ / 0.4) * 0.035)
+                                # plasma wisps that vary round the edge: a ragged, glowing limb
+                                px0 = ox + dx * tca; py0 = oy + dy * tca; pz0 = oz + dz * tca
+                                pl0 = math.sqrt(px0 * px0 + py0 * py0 + pz0 * pz0) + 1e-9
+                                wq = fbm(px0 / pl0 * 6.0, py0 / pl0 * 6.0, pz0 / pl0 * 6.0 + P[4] * 0.01, 4, 91.0)
+                                wq2 = fbm(px0 / pl0 * 18.0, py0 / pl0 * 18.0, pz0 / pl0 * 18.0, 3, 93.0)
+                                reach = 0.03 + 0.10 * max(0.0, wq - 0.45) * 3.0 + 0.03 * wq2
+                                wisp = math.exp(-x_ / reach) * (0.5 + 0.8 * max(0.0, wq2 - 0.4))
+                                gl = P[8] * (math.exp(-x_ / 0.02) * 0.45 + wisp * 0.45 + math.exp(-x_ / 0.16) * 0.18 + math.exp(-x_ / 0.4) * 0.03)
                                 gl *= (1.0 + 6.0 * flash)
                                 rr = 1.0; gg = 0.35 + 0.5 * flash; bbb = 0.12 + 0.8 * flash
                                 r += gl * rr * P[1]; g += gl * gg * P[1]; bl += gl * bbb * P[1]

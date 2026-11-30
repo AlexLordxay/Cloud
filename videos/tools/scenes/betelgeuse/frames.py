@@ -274,10 +274,12 @@ def star_cam(d, az, el, tgt=(0, 0, 0)):
     return cam, fw, rt, up
 
 def star_img(cam, fw, rt, up, fov, R, tm, flash=0.0, grow=0.0, bright=1.0, stars=1.0, dust=0.0, ss=1):
-    P = np.array([R, bright, dust, 4.0, tm, flash, grow, stars, 1.0])
+    P = np.array([R, bright, dust, 4.0, tm, flash, grow, stars, 1.0, 1.0])
     out = np.zeros((H, W, 3), np.float32); al = np.zeros((H, W), np.float32)
     ST.render(cam, fw, rt, up, math.radians(fov), W, H, ss, P, out, al)
-    return out, al
+    # crisper surface detail (a gentle unsharp mask on the disc)
+    out = out + 0.7 * (out - cv2.GaussianBlur(out, (0, 0), 1.6)) * al[..., None]
+    return np.maximum(out, 0), al
 
 def proj3(cam, fw, rt, up, fov, P):
     d = np.atleast_2d(P) - cam; z = d @ fw
@@ -291,7 +293,7 @@ def shot_size(t):
     cam, fw, rt, up = star_cam(d, 18 + 10 * (t - 7.85) / 5.45, lerp(12, 48, ease(b)))
     fov = 50
     img, al = star_img(cam, fw, rt, up, fov, RB_AU, 10 + t * 0.6, bright=1.0, stars=0.9)
-    img = bloom(img, 0.10, (4, 16, 50))
+    img = bloom(img, 0.06, (6, 24, 70))
     # the orbits: in the ecliptic plane round the star's centre; hidden behind the star, faint (x-ray) inside it
     oa = sm((t - 9.9) / 0.8)
     lab = {}
@@ -336,7 +338,7 @@ def shot_boom(t):
         k = (t - 13.3) / 0.95
         cam, fw, rt, up = star_cam(lerp(2.6, 2.35, k), 30 + 6 * k, 10)
         img, al = star_img(cam, fw, rt, up, 50, R, 40 + t * 0.6, bright=1.0 - 0.06 * math.sin(k * 20) * k, stars=0.9)
-        img = bloom(img, 0.10, (4, 16, 50))
+        img = bloom(img, 0.06, (6, 24, 70))
         return tonemap(img, expo=0.62, presat=1.35)
     if t < 14.75:
         k = (t - 14.25) / 0.5
@@ -362,8 +364,8 @@ def shot_alive(t):
     k = (t - 32.6) / 4.0
     cam, fw, rt, up = star_cam(lerp(3.4, 2.9, ease(k)), 200 + 12 * k, 14)
     img, al = star_img(cam, fw, rt, up, 50, 1.0, 80 + t * 1.2, bright=1.0, stars=0.9)
-    img = bloom(img, 0.10, (4, 16, 50))
-    return tonemap(img, expo=0.62, presat=1.35)
+    img = bloom(img, 0.06, (6, 24, 70))
+    return tonemap(img, expo=0.55, presat=1.6)
 
 # ------------------------------------------------------------------ how far: 548 light years
 _rng = np.random.default_rng(21)
