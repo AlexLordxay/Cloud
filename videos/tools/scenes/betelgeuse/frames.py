@@ -376,8 +376,8 @@ def shot_far(t):
     # 28.2–32.6: the Sun and Betelgeuse 548 light years apart; the zone where a supernova would harm life
     # (~50 light years) is a small sphere far from us
     k = (t - 28.2) / 4.4
-    tgt = np.array([0, 0, lerp(120, 300, ease(k))])
-    cam, fw, rt, up = star_cam(lerp(380, 830, ease(k)), lerp(-30, -12, k), lerp(8, 4, k), tgt)
+    tgt = np.array([0, 0, lerp(268, 292, ease(k))])
+    cam, fw, rt, up = star_cam(lerp(700, 820, ease(k)), lerp(-26, -12, k), lerp(8, 4, k), tgt)
     fov = 55
     img = np.zeros((H, W, 3), np.float32)
     x, y, z = proj3(cam, fw, rt, up, fov, FIELD)
@@ -390,7 +390,7 @@ def shot_far(t):
     img += band[..., None] * np.array([0.8, 0.8, 1.0], np.float32)
     # the Sun
     sx, sy, sz = proj3(cam, fw, rt, up, fov, np.zeros(3))
-    glare(img, float(sx[0]), float(sy[0]), 60.0, (1.0, 0.92, 0.75), H, spikes=False, scale=0.7)
+    glare(img, float(sx[0]), float(sy[0]), 160.0, (1.0, 0.92, 0.75), H, spikes=True, scale=0.8)
     # the supernova remnant at Betelgeuse's place, and the danger sphere (50 ly)
     bx, by, bz = proj3(cam, fw, rt, up, fov, BPOS)
     f = (H / 2) / math.tan(math.radians(fov) / 2)
