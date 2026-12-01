@@ -277,34 +277,57 @@ def shot_whatif(t):
         x, y, z = proj1(c, IMP)
         e = t - T_HIT
         fl = math.exp(-e * 2.2)
-        glow_dot(img, x, y, 10 + 260 * (1 - math.exp(-e * 3.0)), (1.0, 0.9, 0.75), gain=6.0 * fl, halo=2.0)
+        glow_dot(img, x, y, 6 + 30 * (1 - math.exp(-e * 3.0)), (1.0, 0.9, 0.75), gain=6.0 * fl, halo=7.0)
+        glow_dot(img, x, y, 3.0, (1.0, 0.7, 0.4), gain=2.0 * math.exp(-e * 0.6), halo=6.0)
         img += np.array([1.0, 0.9, 0.8], np.float32) * (1.5 * fl * fl)
     return post(img, 1.0, thr=1.2, bk=0.6, grade=True), lab
 
 T_RG0, T_RG1 = 39.6, 46.0
 def shot_ringdmg(t):
-    # straight down from ~260 km: the shock front runs out to 15 km and stops; the dust cloud
+    # an oblique look from ~40 km up, 90 km off: the shock front (a low wall of dust) runs out to 15 km and stops;
+    # inside, the ground darkens; in the middle a column of dust and fire climbs
     upv = nrm(IMP); east = nrm(np.cross([0, 0, 1.0], upv)); north = np.cross(upv, east)
     k = (t - T_RG0) / (T_RG1 - T_RG0)
-    alt = lerp(300.0, 250.0, ease(k))
-    o = IMP + upv * alt - north * alt * 0.35
-    c = cam(o, IMP, north, 40.0)
+    o = IMP + upv * lerp(44.0, 38.0, k) - north * lerp(95.0, 80.0, ease(k)) + east * lerp(-18.0, -8.0, k)
+    c = cam(o, IMP + upv * 6.0, upv, 44.0)
     img = np.zeros((H, W, 3), np.float32)
-    earth_w(img, c, expo=0.12, cloud_k=0.0)
+    stars(img, c, 0.3)
+    earth_w(img, c, expo=0.11, cloud_k=0.0)
     e = t - 39.9
-    R = 15.0 * min(1.0, max(0.0, e / 4.0) ** 0.6)
+    R = 15.0 * min(1.0, max(0.0, e / 3.6) ** 0.55)
     lab = {'shot': 'ringdmg'}
+    x0, y0, z0 = proj1(c, IMP)
     if R > 0.05:
+        rng = np.random.default_rng(int(t * 30))
+        # the scorched, flattened ground inside the ring
         circ = np.array([IMP + (east * math.cos(a) + north * math.sin(a)) * R for a in np.linspace(0, 2 * math.pi, 181)])
         pts = proj_many(c, circ)
-        glow_lines(img, pts, (1.0, 0.55, 0.25), w=3.0, gain=1.2, halo=1.4)
-        # the scorched ground inside
-        x, y, z = proj1(c, IMP); rp = c[4] * R / z
-        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-        d = np.hypot(xx - x, (yy - y) / max(0.2, abs((pts[45][1] - y) / max(1.0, rp)) if np.isfinite(pts[45][1]) else 1.0))
-        img *= (1 - 0.55 * np.clip(1 - d / max(rp, 1.0), 0, 1) ** 0.6)[..., None]
-        glow_dot(img, x, y, rp * 0.18, (1.0, 0.6, 0.3), gain=0.9 * math.exp(-e * 0.4), halo=2.5)
-        lab['centre'] = [x, y]; lab['edge'] = [float(pts[0][0]), float(pts[0][1])]
+        from PIL import ImageDraw as _D
+        m = Image.new('L', (W, H), 0); _D.Draw(m).polygon([tuple(p) for p in pts if np.all(np.isfinite(p))], fill=255)
+        mk = np.asarray(m, np.float32)[..., None] / 255.0
+        img *= 1 - 0.55 * mk
+        # the dust wall along the front
+        for a in np.linspace(0, 2 * math.pi, 420, endpoint=False):
+            for hgt in (0.15, 0.6, 1.1):
+                P = IMP + (east * math.cos(a) + north * math.sin(a)) * (R + rng.normal() * 0.25) + upv * (hgt * (0.6 + 0.4 * rng.random()))
+                x, y, z = proj1(c, P)
+                if z > 0:
+                    glow_dot(img, x, y, 2.2, (0.95, 0.62, 0.32), gain=0.18 * (1.3 - hgt * 0.5) * max(0.35, 1.0 - e / 9.0), halo=2.2)
+        glow_lines(img, pts, (1.0, 0.58, 0.28), w=2.4, gain=0.55 * max(0.4, 1.0 - e / 8.0), halo=1.2)
+        lab['edge'] = [float(np.nanmax(pts[:, 0])), float(pts[np.nanargmax(pts[:, 0])][1])]
+    # the column
+    if e > 0:
+        top = min(30.0, 7.0 * e ** 0.7)
+        for i in range(90):
+            hh = top * (i / 89.0)
+            w_ = 1.2 + 0.25 * hh + (4.5 if hh > top * 0.8 else 0.0) * ((hh - top * 0.8) / (top * 0.2 + 1e-6))
+            P = IMP + upv * hh
+            x, y, z = proj1(c, P)
+            rpx = c[4] * w_ / max(z, 1.0)
+            hot = math.exp(-hh / 4.0) * math.exp(-e * 0.25)
+            col = (0.50 + 0.50 * hot, 0.36 + 0.30 * hot, 0.26 + 0.12 * hot)
+            glow_dot(img, x, y, rpx, col, gain=0.035 + 0.30 * hot, halo=1.2)
+    lab['centre'] = [x0, y0]
     return post(img, 1.0, thr=1.2, bk=0.5, grade=True), lab
 
 # ---------------------------------------------------------------- SAFE: the real path misses
