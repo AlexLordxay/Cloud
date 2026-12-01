@@ -1,0 +1,13 @@
+{
+  "title": "Апофіс",
+  "duration": 82.0,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "audio": {"music": "cinematic"},
+  "narration": {
+    "file": "voice_raw.mp3",
+    "level": 1.0,
+    "parts": [[0.0, 73.9, 0.3], [74.2, 76.43, 75.79]]
+  }
+}
