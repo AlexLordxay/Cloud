@@ -106,7 +106,10 @@ def sdf(px, py, pz, CR, fine):
         d -= 1.0 * boulders(px, py, pz, 14.0, 0.85, 2.0, 4.2, 1)
         if d < 4.0:
             d -= 0.8 * boulders(px, py, pz, 6.5, 0.6, 0.6, 1.9, 2)
-        d -= 0.9 * (fbm3(px / 1.6, py / 1.6, pz / 1.6, 2) - 0.5)
+        if d < 2.5:
+            d -= 0.8 * boulders(px, py, pz, 4.2, 0.6, 0.35, 1.2, 4)
+        d -= 0.9 * (fbm3(px / 1.6, py / 1.6, pz / 1.6, 3) - 0.5)
+        d -= 0.35 * (fbm3(px / 0.45, py / 0.45, pz / 0.45, 2) - 0.5)
     return d
 
 @nb.njit(inline='always')
@@ -202,12 +205,12 @@ def k_rock(out, depth, ox, oy, oz, fx, fy, fz, rx, ry, rz, ux, uy, uz, k, R, px0
                 out[j, i, 2] = out[j, i, 2] * (1 - w) + accb / (ss * ss)
                 depth[j, i] = dmin
 
-def craters(seed=7, n=46):
+def craters(seed=7, n=110):
     rng = np.random.default_rng(seed)
     C = np.zeros((n, 5))
     for c in range(n):
         v = rng.normal(size=3); v /= np.linalg.norm(v)
-        rc = 62.0 * rng.random() ** 2.4 + 8.0
+        rc = 62.0 * rng.random() ** 3.2 + 5.0
         C[c] = (v[0], v[1], v[2], rc, rc * (0.20 + 0.10 * rng.random()))
     return C
 

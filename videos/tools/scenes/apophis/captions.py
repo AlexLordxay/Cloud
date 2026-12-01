@@ -144,7 +144,11 @@ def DRAW(img, t, H_):
         _text(img, (540, 330), f'13 квітня 2029 · {hh:02d}:{mm:02d}', f_num, SUN_C, alpha=al)
         _text(img, (540, 410), 'небо над Україною · дивимось на південь', f_sm, (215, 222, 236), alpha=al)
         if L.get('apo'):
-            x, y = L['apo']; _text(img, (_clampx(x, 160), y - 54), 'Апофіс', f_sm, (255, 235, 210), alpha=al)
+            x, y = L['apo']
+            # only while the dot itself is on screen (fading out near the edges)
+            ein = min(x - 30.0, 1050.0 - x, y - 120.0, (L.get('ground', 1700.0) - 20.0) - y) / 90.0
+            ein = max(0.0, min(1.0, ein))
+            if ein > 0: _text(img, (min(1000.0, max(80.0, x)), y - 54), 'Апофіс', f_sm, (255, 235, 210), alpha=al * ein)
         if L.get('ground'):
             _text(img, (540, min(1700.0, L['ground'] + 120)), 'найвище — бл. 23:45, на 35° над обрієм', f_sm, (215, 222, 236), alpha=al * _fade(t, 58.5, 65.6))
     # ORBIT: before / after

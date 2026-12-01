@@ -48,21 +48,21 @@ def proj1(c, X):
     x, y, z = project(c, np.asarray(X, float)[None])
     return float(x[0]), float(y[0]), float(z[0])
 
-def earth(img, c_km, cloud_k=0.55, night_k=2.2, expo=0.33, air_k=0.8):
-    _stub_maps()
-    E.earth(img, c_km, SUN, sun_k=18.0, disc_k=0.0, cloud_k=cloud_k, night_k=night_k, snow=0.0, expo=expo, air_k=air_k)
+import earth2 as E2
+def earth(img, c_km, cloud_k=0.85, night_k=1.0, expo=None, air_k=None):
+    E2.earth(img, c_km, SUN, cloud_k=cloud_k, night_k=night_k)
 
 def stars(img, c, gain=1.0, band=0.12):
     sky(img, c, GAL, gain, stars=1.0, band=0.0)
 
 # ---------------------------------------------------------------- the rock's place and spin
 # Apophis at the moment of the hook: above the mid-Atlantic, ~38 000 km from the Earth's centre
-A_POS = ll(9.0, -36.0) * (RE + 31600.0)
+A_POS = ll(12.0, -62.0) * (RE + 31600.0)
 def spin(t, w=0.035):
     # a slow tumble (the real one: ~30.6 h, plus a precession); sped up for the eye
     return RK.rot(0.6 + w * t, 0.35 + 0.4 * w * t, 0.2 + 0.15 * w * t)
 
-def rock_shot(c_m, t, earth_cam_km=None, R=None, sun_k=1.3, ss=1, img=None, star_gain=1.0, cloud_k=0.55):
+def rock_shot(c_m, t, earth_cam_km=None, R=None, sun_k=1.3, ss=1, img=None, star_gain=1.0, cloud_k=0.85):
     """c_m: camera in metres around the rock's centre (world axes). Draws the stars, the Earth (from the camera's
     place in km) and the rock in front."""
     o, f, r, u, k = c_m
@@ -83,11 +83,11 @@ def shot_hook(t):
     edir = nrm(-A_POS)
     side = nrm(np.cross(edir, [0, 0, 1.0])); up = np.cross(side, edir)
     k = t / T_HOOK1
-    back = lerp(1250.0, 980.0, ease(k))
-    o = -edir * back + side * lerp(-230.0, -120.0, k) + up * lerp(260.0, 200.0, k)
+    back = lerp(1700.0, 1330.0, ease(k))
+    o = -edir * back + side * lerp(-310.0, -165.0, k) + up * lerp(350.0, 270.0, k)
     tgt = edir * 2600.0 + up * lerp(-150.0, -80.0, k) + side * 40.0
-    c = cam(o, tgt, up, 40.0)
-    img = rock_shot(c, t, ss=1)
+    c = cam(o, tgt, up, 30.0)
+    img = rock_shot(c, t, ss=2)
     lab = {}
     x, y, z = proj1(c, np.zeros(3)); lab['rock'] = [x, y, z]
     lab['m2px'] = c[4] / z
@@ -143,7 +143,7 @@ def behind_earth(c, P):
     dist2 = np.sum((o[None] + dvec * b[:, None]) ** 2, axis=1)
     return near & (dist2 < RE * RE)
 
-def ring_picture(c, t, sat_a=1.0, path_a=1.0, apo_f=None, moon_a=0.0, lab=None, cloud_k=0.55):
+def ring_picture(c, t, sat_a=1.0, path_a=1.0, apo_f=None, moon_a=0.0, lab=None, cloud_k=0.85):
     img = np.zeros((H, W, 3), np.float32)
     stars(img, c, 1.0)
     earth(img, c, cloud_k=cloud_k)
@@ -213,7 +213,7 @@ def shot_name(t):
     c = cam(o, up * -10.0, up, 42.0)
     img = np.zeros((H, W, 3), np.float32)
     stars(img, c, 0.9)
-    img = rock_shot(c, t + 40.0, img=img, ss=1)
+    img = rock_shot(c, t + 40.0, img=img, ss=2)
     return post(img, 1.0, thr=1.3, bk=0.35, grade=True), {'shot': 'name'}
 
 # ---------------------------------------------------------------- FOUND: the discovery plates (2004)
@@ -242,93 +242,73 @@ def shot_found(t):
     return post(img, 1.0, thr=1.5, bk=0.3, vig=0.35), lab
 
 # ---------------------------------------------------------------- WHATIF: the fireball and the ring
-SUN_W = nrm(ll(18.0, 0.0))          # a «what if» afternoon over the Sahara (not 2029)
-IMP = ll(23.5, 12.0) * RE           # an empty spot in the Sahara (southern Libya / Niger border)
+IMP = ll(23.5, 12.0) * RE           # an empty spot in the Sahara (southern Libya / Niger border) — a «what if», not 2029
+import impact as IM
+_up = nrm(IMP); _east = nrm(np.cross([0, 0, 1.0], _up)); _north = np.cross(_up, _east)
+SUN_W = nrm(_up * math.sin(math.radians(9.0)) - _east * math.cos(math.radians(9.0)) * 0.85 + _north * 0.3)   # late afternoon, low in the west
+DIRV = nrm(-_up * 0.70 + _east * 0.55 - _north * 0.45)          # the path: in from the west-north-west, ~45° down
+SITE = IM.Site(IMP)
+FX = None
+def fx():
+    global FX
+    if FX is None: FX = IM.Impact(SITE, DIRV)
+    return FX
 def earth_w(img, c, expo=0.11, cloud_k=0.35):
     _stub_maps()
     E.earth(img, c, SUN_W, sun_k=18.0, disc_k=0.0, cloud_k=cloud_k, night_k=1.2, snow=0.0, expo=expo, air_k=0.9)
 
-T_WI0, T_WI1 = 31.6 - 0.4, 40.0
+T_WI0, T_WI1 = 31.6 - 0.4, 37.6
+T_HIT = 37.3
 def shot_whatif(t):
-    # from ~1500 km up and to the side: the fireball comes down at 45° into the haze
-    upv = nrm(IMP); east = nrm(np.cross([0, 0, 1.0], upv)); north = np.cross(upv, east)
+    # the entry, from the side: ~150 km off the path, 40 km up; the head lights up at ~120 km and comes down to the ground
+    F = fx()
     k = (t - T_WI0) / (T_WI1 - T_WI0)
-    o = IMP + upv * 1350.0 - north * 2100.0 + east * lerp(-500.0, -380.0, k)
-    c = cam(o, IMP + upv * lerp(260.0, 120.0, ease(k)), upv, 40.0)
+    side = nrm(np.cross(DIRV, _up))
+    o = IMP + side * lerp(165.0, 150.0, ease(k)) - DIRV * 30.0 + _up * lerp(42.0, 34.0, k)
+    look = IMP - DIRV * lerp(70.0, 25.0, ease(k)) + _up * 4.0
+    c = cam(o, look, _up, 44.0)
     img = np.zeros((H, W, 3), np.float32)
-    stars(img, c, 0.6)
+    stars(img, c, 0.4)
     earth_w(img, c)
-    lab = {'shot': 'whatif'}
-    T_HIT = 37.25
-    dirv = nrm(-upv * 0.75 - east * 0.45 + north * 0.48)
-    if t < T_HIT:
-        # the head: from 900 km out to the ground, 12.6 km/s × time-squeeze
-        f = ramp(t, 32.2, T_HIT) ** 0.9
-        head = IMP - dirv * lerp(1400.0, 0.0, f)
-        trail = np.array([head - dirv * d for d in np.linspace(0, lerp(40.0, 420.0, f), 40)])
-        tr = proj_many(c, trail)
-        hot = min(1.0, max(0.0, 1.0 - np.linalg.norm(head - IMP) / 160.0 - 0.0)) if np.linalg.norm(head) - RE < 160 else 0.0
-        heat = 0.25 + 3.5 * max(0.0, 1.0 - (np.linalg.norm(head) - RE) / 120.0)
-        glow_lines(img, tr, (1.0, 0.55, 0.22), w=3.0, gain=0.6 * heat, halo=2.0)
-        x, y, z = proj1(c, head)
-        glow_dot(img, x, y, 3.0 + 4.0 * heat, (1.0, 0.85, 0.6), gain=1.5 * heat, halo=4.0)
-        lab['head'] = [x, y]
-    else:
-        x, y, z = proj1(c, IMP)
-        e = t - T_HIT
-        fl = math.exp(-e * 2.2)
-        glow_dot(img, x, y, 6 + 30 * (1 - math.exp(-e * 3.0)), (1.0, 0.9, 0.75), gain=6.0 * fl, halo=7.0)
-        glow_dot(img, x, y, 3.0, (1.0, 0.7, 0.4), gain=2.0 * math.exp(-e * 0.6), halo=6.0)
-        img += np.array([1.0, 0.9, 0.8], np.float32) * (1.5 * fl * fl)
-    return post(img, 1.0, thr=1.2, bk=0.6, grade=True), lab
+    T = (t - T_HIT) * (6.5 / (T_HIT - 31.6))
+    F.draw(img, c, min(T, -1e-3), project)
+    return post(img, 1.0, thr=1.0, bk=0.65, grade=True), {'shot': 'whatif'}
 
-T_RG0, T_RG1 = 39.6, 46.0
+T_RG0, T_RG1 = T_HIT, 46.0
 def shot_ringdmg(t):
-    # an oblique look from ~40 km up, 90 km off: the shock front (a low wall of dust) runs out to 15 km and stops;
-    # inside, the ground darkens; in the middle a column of dust and fire climbs
-    upv = nrm(IMP); east = nrm(np.cross([0, 0, 1.0], upv)); north = np.cross(upv, east)
-    k = (t - T_RG0) / (T_RG1 - T_RG0)
-    o = IMP + upv * lerp(44.0, 38.0, k) - north * lerp(95.0, 80.0, ease(k)) + east * lerp(-18.0, -8.0, k)
-    c = cam(o, IMP + upv * 6.0, upv, 44.0)
+    # the blast: the flash, the fireball, the mushroom, the curtain of rock, the dust skirt running out to 15 km;
+    # the camera draws back and up
+    F = fx()
+    e = t - T_HIT
+    T = 30.0 * (max(e, 0.0) / (T_RG1 - T_HIT)) ** 1.5
+    k = ease(e / (T_RG1 - T_HIT))
+    side = nrm(np.cross(DIRV, _up))
+    o = IMP + side * lerp(48.0, 165.0, k) - DIRV * lerp(6.0, 25.0, k) + _up * lerp(9.0, 30.0, k)
+    c = cam(o, IMP + _up * lerp(4.0, 15.0, k), _up, 50.0)
     img = np.zeros((H, W, 3), np.float32)
-    stars(img, c, 0.3)
-    earth_w(img, c, expo=0.11, cloud_k=0.0)
-    e = t - 39.9
-    R = 15.0 * min(1.0, max(0.0, e / 3.6) ** 0.55)
+    stars(img, c, 0.4)
+    earth_w(img, c)
+    # the ground inside the ring: swept, darker, glowing near the centre early on
+    R = F.ring_R(T)
     lab = {'shot': 'ringdmg'}
-    x0, y0, z0 = proj1(c, IMP)
     if R > 0.05:
-        rng = np.random.default_rng(int(t * 30))
-        # the scorched, flattened ground inside the ring
-        circ = np.array([IMP + (east * math.cos(a) + north * math.sin(a)) * R for a in np.linspace(0, 2 * math.pi, 181)])
+        circ = np.array([IMP + (_east * math.cos(a) + _north * math.sin(a)) * R for a in np.linspace(0, 2 * math.pi, 181)])
         pts = proj_many(c, circ)
         from PIL import ImageDraw as _D
         m = Image.new('L', (W, H), 0); _D.Draw(m).polygon([tuple(p) for p in pts if np.all(np.isfinite(p))], fill=255)
         mk = np.asarray(m, np.float32)[..., None] / 255.0
-        img *= 1 - 0.55 * mk
-        # the dust wall along the front
-        for a in np.linspace(0, 2 * math.pi, 420, endpoint=False):
-            for hgt in (0.15, 0.6, 1.1):
-                P = IMP + (east * math.cos(a) + north * math.sin(a)) * (R + rng.normal() * 0.25) + upv * (hgt * (0.6 + 0.4 * rng.random()))
-                x, y, z = proj1(c, P)
-                if z > 0:
-                    glow_dot(img, x, y, 2.2, (0.95, 0.62, 0.32), gain=0.18 * (1.3 - hgt * 0.5) * max(0.35, 1.0 - e / 9.0), halo=2.2)
-        glow_lines(img, pts, (1.0, 0.58, 0.28), w=2.4, gain=0.55 * max(0.4, 1.0 - e / 8.0), halo=1.2)
-        lab['edge'] = [float(np.nanmax(pts[:, 0])), float(pts[np.nanargmax(pts[:, 0])][1])]
-    # the column
-    if e > 0:
-        top = min(30.0, 7.0 * e ** 0.7)
-        for i in range(90):
-            hh = top * (i / 89.0)
-            w_ = 1.2 + 0.25 * hh + (4.5 if hh > top * 0.8 else 0.0) * ((hh - top * 0.8) / (top * 0.2 + 1e-6))
-            P = IMP + upv * hh
-            x, y, z = proj1(c, P)
-            rpx = c[4] * w_ / max(z, 1.0)
-            hot = math.exp(-hh / 4.0) * math.exp(-e * 0.25)
-            col = (0.50 + 0.50 * hot, 0.36 + 0.30 * hot, 0.26 + 0.12 * hot)
-            glow_dot(img, x, y, rpx, col, gain=0.035 + 0.30 * hot, halo=1.2)
+        glow_lines(img, pts, (1.0, 0.6, 0.3), w=1.6, gain=0.35 * math.exp(-T / 20.0) + 0.10, halo=1.0)
+        i = int(np.nanargmax(pts[:, 0])); lab['edge'] = [float(pts[i][0]), float(pts[i][1])]
+    x0, y0, z0 = proj1(c, IMP)
+    gl = 2.5 * math.exp(-T / 0.6) + 0.10 * math.exp(-T / 10.0)
+    if gl > 0.01:
+        rp = c[4] * 30.0 / max(z0, 1.0)
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        d2 = ((xx - x0) / rp) ** 2 + ((yy - y0) / (rp * 0.35)) ** 2
+        img += (np.exp(-d2) * gl)[..., None] * np.array([1.0, 0.55, 0.25], np.float32) * np.clip((yy - (y0 - rp * 0.45)) / (rp * 0.4), 0, 1)[..., None]
+    F.draw(img, c, max(T, 1e-3), project)
     lab['centre'] = [x0, y0]
-    return post(img, 1.0, thr=1.2, bk=0.5, grade=True), lab
+    return post(img, 1.0, thr=1.0, bk=0.65, grade=True), lab
 
 # ---------------------------------------------------------------- SAFE: the real path misses
 T_SF0, T_SF1 = 45.6, 54.4
@@ -486,7 +466,7 @@ def shot_probe(t):
     edir = nrm(-A_POS); side = nrm(np.cross(edir, [0, 0, 1.0])); up = np.cross(side, edir)
     o = -edir * lerp(1550.0, 1350.0, k) + side * 420.0 + up * 380.0
     c = cam(o, edir * 400.0 + up * 20.0, up, 42.0)
-    img = rock_shot(c, t, ss=1)
+    img = rock_shot(c, t, ss=2)
     lab = {'shot': 'probe'}
     def at_px(px, py, dist):
         o_, f_, r_, u_, k_ = c
@@ -505,8 +485,8 @@ def shot_end(t):
     edir = nrm(-A_POS); side = nrm(np.cross(edir, [0, 0, 1.0])); up = np.cross(side, edir)
     o = -edir * lerp(1500.0, 1900.0, ease(k)) + side * lerp(260.0, 340.0, k) + up * 120.0
     tgt = edir * 2600.0 + up * 120.0 - side * 120.0
-    c = cam(o, tgt, up, 40.0)
-    img = rock_shot(c, t, ss=1)
+    c = cam(o * 1.35, tgt, up, 30.0)
+    img = rock_shot(c, t, ss=2)
     return post(img, 1.0, thr=1.2, bk=0.45, grade=True), {'shot': 'end'}
 
 SHOTS = [(0.0, T_HOOK1 + 0.4, shot_hook), (T_RING0, T_RING1, shot_ring), (T_NAME0, T_NAME1, shot_name),
