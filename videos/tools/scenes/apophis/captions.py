@@ -102,10 +102,10 @@ def DRAW(img, t, H_):
     # RING: the labels
     al = _fade(t, 6.2, 10.7)
     if al > 0 and L.get('geo'):
-        x, y = L['geo']; _text(img, (_clampx(x, 230), y + 52), 'супутники зв’язку · 35 786 км', f_sm, ICE, alpha=al)
+        _text(img, (540, 640), 'кільце супутників зв\u2019язку · 35 786 км', f_sm, ICE, alpha=al)
     al = _fade(t, 7.9, 10.7)
     if al > 0 and L.get('apo'):
-        x, y = L['apo']; _text(img, (_clampx(x + 40, 200), y - 58), 'Апофіс · ~32 000 км', f_sm, ORANGE, alpha=al)
+        x, y = L['apo']; _text(img, (max(110, x - 120), y - 40), 'Апофіс', f_sm, ORANGE, alpha=al)
     al = _fade(t, 11.8, 13.9)
     if al > 0 and L.get('moon'):
         x, y = L['moon']; _text(img, (_clampx(x, 200), y - 52), 'Місяць · 384 400 км', f_sm, (230, 230, 235), alpha=al)
@@ -136,7 +136,7 @@ def DRAW(img, t, H_):
     # SAFE: the years, ticked off
     for i, (txt, a) in enumerate((('2029 — мимо', 48.6), ('2036 — мимо', 49.6), ('2068 — мимо', 50.6), ('100+ років — безпечно', 52.5))):
         al = _fade(t, a, 54.0)
-        if al > 0: _text(img, (540, 330 + 72 * i), '✓ ' + txt, f_mid, GREEN, alpha=al)
+        if al > 0: _text(img, (540, 330 + 72 * i), txt, f_mid, GREEN, alpha=al)
     # SKY: the clock, the direction
     al = _fade(t, 54.6, 65.6)
     if al > 0 and L.get('h') is not None:
@@ -151,7 +151,7 @@ def DRAW(img, t, H_):
     al = _fade(t, 65.9, 68.15)
     if al > 0:
         k = L.get('k', 0.0)
-        _text(img, (540, 360), 'оберт навколо Сонця: ' + ('~0,9 року' if k < 0.5 else '0,9 → ~1,2 року'), f_mid, ORANGE, alpha=al)
+        _text(img, (540, 360), 'оберт навколо Сонця: ' + ('~0,9 року' if k < 0.5 else 'було 0,9 року, стане ~1,2'), f_mid, ORANGE, alpha=al)
         if L.get('earth'):
             x, y = L['earth']; _text(img, (_clampx(x, 120), y + 44), 'Земля', f_sm, ICE, alpha=al)
     # PROBES
