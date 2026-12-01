@@ -231,7 +231,7 @@ def shot_found(t):
     # the moving dot: it jumps between «exposures» (3 per second), leaving fading ghosts
     p0 = np.array([300.0, 1180.0]); p1 = np.array([780.0, 760.0])
     lab = {'shot': 'found'}
-    steps = int((t - (T_FD0 + 0.8)) * 3)
+    steps = max(0, int((t - (T_FD0 + 0.8)) * 3))
     for s_ in range(max(0, steps - 5), max(0, steps) + 1):
         kk = min(1.0, s_ / 26.0)
         P = p0 + (p1 - p0) * kk
