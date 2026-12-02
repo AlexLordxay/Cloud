@@ -497,14 +497,45 @@ def moon_altaz(h):
     # PyEphem, 13 Dec 2026, 48.2° N 24.5° E: 19:00 → 10.8° at az 225.2, 19:40 → 6.0° at 233.2 (sets ≈ 20:31)
     return 225.19 + 12.0 * (h - 19.0), 10.84 - 7.2 * (h - 19.0)
 
+_CHIM = {}
+def chimney_px(fw, rt, up, fov, cam):
+    """the hut's chimney top on screen (and its distance): from land.py's hut placement"""
+    if 'p' not in _CHIM:
+        import land
+        HG = min(float(land.ground_z(land.HUTX + a_, land.HUTY + b_)) for a_ in (-4, 0, 4) for b_ in (-4, 0, 4)) - 0.4
+        c, s = math.cos(land.HUTA), math.sin(land.HUTA)
+        lx, ly = 1.8, 0.9
+        _CHIM['p'] = np.array([land.HUTX + lx * c - ly * s, land.HUTY + lx * s + ly * c, HG + 6.6])
+    P = _CHIM['p'] - np.asarray(cam, float)
+    dist = float(np.linalg.norm(P))
+    x, y, ok = SK.proj((P / dist)[None], fw, rt, up, fov)
+    return float(x[0]), float(y[0]), dist
+
+_SMK = np.random.default_rng(71).random((90, 3))
+def smoke(img, x0, y0, dist, fov, t):
+    """a thin plume of wood smoke: puffs rising, widening, drifting with a light breeze to the left, faint at night"""
+    kpx = (H / 2) / math.tan(fov / 2)
+    m = kpx / dist                                       # px per metre at the hut
+    for a_, b_, c_ in _SMK:
+        age = ((t * 0.22 + a_) % 1.0)                    # 0 → 1 over ~4.5 s per puff
+        hgt = age * 16.0                                 # metres risen
+        x = x0 - (hgt * 0.55 + 1.5 * hgt * hgt / 16.0) * m + (b_ - 0.5) * 1.2 * m * (0.3 + age)
+        y = y0 - hgt * m
+        r = (0.35 + 2.2 * age) * m
+        g = 0.0045 * (1.0 - age) ** 1.5 * (0.6 + 0.8 * c_)
+        glow_dot(img, x, y, r, (0.72, 0.76, 0.86), gain=g, halo=1.6)
+
 def shot_moon(t):
     k = ramp(t, 58.9, 64.75)
     hour = 19.0 + 0.62 * k
-    img, (M, fw, rt, up, fov) = ground_shot('moon', hour, t, (), win=0.30, moon=0.035, mw=0.0, night=2.0, lim=6.5)
+    img, (M, fw, rt, up, fov) = ground_shot('moon', hour, t, (), win=0.03, moon=0.035, mw=0.0, night=2.0, lim=6.5)
     az, alt = moon_altaz(hour)
     V = SK.dir_enu(az, alt)
     x, y, ok = SK.proj(V[None], fw, rt, up, fov)
     lab = {'shot': 'moon', 'hour': hour}
+    p_ = SK.plate('moon')
+    cx_, cy_, cd_ = chimney_px(fw, rt, up, fov, p_['cam'])
+    if 0 < cx_ < W and 0 < cy_ < H: smoke(img, cx_, cy_, cd_, fov, t)
     if ok[0]:
         kpx = (H / 2) / math.tan(fov / 2)
         r = kpx * math.tan(math.radians(0.26)) * 2.2          # drawn 2.2x its true size
