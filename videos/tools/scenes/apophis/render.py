@@ -80,7 +80,7 @@ def rock_shot(c_m, t, earth_cam_km=None, R=None, sun_k=1.3, ss=1, img=None, star
     return img
 
 # ---------------------------------------------------------------- HOOK
-T_HOOK1 = 5.5
+T_HOOK1 = 6.9
 def shot_hook(t):
     # the camera ~1.1 km from the rock, looking past it at the Earth; slow push in and drift
     edir = nrm(-A_POS)
@@ -91,7 +91,7 @@ def shot_hook(t):
     tgt = edir * 2600.0 + up * lerp(-150.0, -80.0, k) + side * 40.0
     c = cam(o, tgt, up, 30.0)
     lab = {}
-    ta = ramp(t, 1.9, 2.7)
+    ta = ramp(t, 4.4, 5.1)
     base = -side * 250.0 - up * 135.0 + edir * 40.0
     yaw = math.radians(28.0)
     RT = np.stack([side * math.cos(yaw) + edir * math.sin(yaw), -side * math.sin(yaw) + edir * math.cos(yaw), up], 1)
@@ -202,17 +202,17 @@ def ring_picture(c, t, sat_a=1.0, path_a=1.0, apo_f=None, moon_a=0.0, lab=None, 
         x, y, z = proj1(c, np.zeros(3)); lab['earth'] = [x, y, c[4] * RE / z]
     return img
 
-T_RING0, T_RING1 = T_HOOK1 - 0.4, 14.3
+T_RING0, T_RING1 = 7.1, 17.0
 _eq = APATH[np.argmin(np.where(np.linalg.norm(APATH, axis=1) < 48000, np.abs(APATH[:, 2]), 1e9))]
 SATP = nrm(np.array([_eq[0], _eq[1], 0.0])) * GEO   # a satellite on the geostationary ring right above where Apophis crosses the equator
 F_EQ = float(np.argmin(np.linalg.norm(APATH - _eq[None], axis=1))) / (len(APATH) - 1)
-T_SAT1 = 10.85
+T_SAT1 = 13.37
 def shot_sat(t):
     # beside the satellite, 36 000 km up: the Earth ahead, and Apophis crossing in front of it — nearer than we are
     k = (t - T_RING0) / (T_SAT1 - T_RING0)
     toE = nrm(-SATP); side = nrm(np.cross(toE, [0, 0, 1.0])); upv = np.cross(side, toE)
-    o_m = -toE * lerp(30.0, 25.0, ease(k)) + upv * lerp(9.5, 8.0, k) + side * lerp(5.0, 2.0, k)
-    f = nrm(toE - upv * 0.14 - side * 0.11)
+    o_m = -toE * lerp(40.0, 35.0, ease(k)) + upv * lerp(13.0, 11.5, k) + side * lerp(5.0, 2.0, k)
+    f = nrm(toE - upv * 0.10 - side * 0.11)
     c_m = cam_dir(o_m, f, upv, 40.0)
     c_km = (SATP + o_m / 1000.0, c_m[1], c_m[2], c_m[3], c_m[4])
     img = np.zeros((H, W, 3), np.float32)
@@ -226,9 +226,9 @@ def shot_sat(t):
         if ok and not h and np.isfinite(x):
             glow_dot(img, x, y, 0.9, (0.8, 0.88, 1.0), gain=0.55, halo=2.2)
     # Apophis: its path (dashed ahead) and the bright dot, in front of the Earth
-    pa = ramp(t, 6.2, 7.0)
+    pa = ramp(t, 8.2, 9.0)
     if pa > 0:
-        fa = F_EQ + lerp(-0.0115, 0.0065, min(1.0, max(0.0, (t - 6.6) / 4.2)))
+        fa = F_EQ + lerp(-0.0115, 0.0065, min(1.0, max(0.0, (t - 8.6) / 4.2)))
         pts = proj_many(c_km, APATH); n = max(2, int(fa * (len(pts) - 1)) + 1)
         glow_lines(img, pts[:n], (1.0, 0.62, 0.30), w=2.0, gain=0.8 * pa, halo=0.9)
         glow_lines(img, pts[n - 1:], (1.0, 0.62, 0.30), w=1.4, gain=0.3 * pa, halo=0.5, dash=16.0)
@@ -244,20 +244,20 @@ def shot_sat(t):
 
 def shot_far(t):
     lab = {}
-    c = ring_cam(t, 10.6, 13.8, 150000.0, 1150000.0, el0=22.0, el1=34.0, az0=-45.0, az1=-30.0)
-    img = ring_picture(c, t, sat_a=0.0, path_a=1.0, apo_f=0.52 + 0.04 * (t - 10.6), moon_a=ramp(t, 11.4, 12.4), lab=lab)
+    c = ring_cam(t, 13.25, 16.5, 150000.0, 1150000.0, el0=22.0, el1=34.0, az0=-45.0, az1=-30.0)
+    img = ring_picture(c, t, sat_a=0.0, path_a=1.0, apo_f=0.52 + 0.04 * (t - 13.25), moon_a=ramp(t, 14.0, 15.0), lab=lab)
     lab['shot'] = 'far'
     return post(img, 1.0, thr=1.3, bk=0.4, grade=True), lab
 
 # ---------------------------------------------------------------- NAME: the rock turning
-T_NAME0, T_NAME1 = 14.3 - 0.5, 22.2
+T_NAME0, T_NAME1 = 16.7, 21.65
 def shot_name(t):
     k = (t - T_NAME0) / (T_NAME1 - T_NAME0)
     edir = nrm(-A_POS); side = nrm(np.cross(edir, [0, 0, 1.0])); up = np.cross(side, edir)
     # look at the rock from the Sun's side, a little across (grazing light), the camera circling slowly
     sd = SUN; q = nrm(np.cross(sd, up))
     ang = lerp(-1.30, -1.05, k)
-    o = (sd * math.cos(ang) + q * math.sin(ang)) * lerp(820.0, 700.0, ease(k)) + up * 140.0
+    o = (sd * math.cos(ang) + q * math.sin(ang)) * lerp(1150.0, 1000.0, ease(k)) + up * 140.0
     c = cam(o, up * -10.0, up, 42.0)
     img = np.zeros((H, W, 3), np.float32)
     stars(img, c, 0.9)
@@ -267,7 +267,7 @@ def shot_name(t):
 # ---------------------------------------------------------------- FOUND: the discovery plates (2004)
 _rs = np.random.default_rng(11)
 PLATE = np.c_[_rs.random(900) * W, _rs.random(900) * H, _rs.random(900) ** 3.2]
-T_FD0, T_FD1 = 22.2 - 0.5, 31.6
+T_FD0, T_FD1 = 21.25, 31.6
 def shot_found(t):
     img = np.zeros((H, W, 3), np.float32) + np.array([0.010, 0.011, 0.013], np.float32)
     # a grey photographic star field, slowly zooming
@@ -305,8 +305,8 @@ def earth_w(img, c, expo=0.11, cloud_k=0.35):
     _stub_maps()
     E.earth(img, c, SUN_W, sun_k=18.0, disc_k=0.0, cloud_k=cloud_k, night_k=1.2, snow=0.0, expo=expo, air_k=0.9)
 
-T_WI0, T_WI1 = 31.6 - 0.4, 37.6
-T_HIT = 37.3
+T_WI0, T_WI1 = 31.2, 37.25
+T_HIT = 36.97
 def shot_whatif(t):
     # the entry, from the side: ~150 km off the path, 40 km up; the head lights up at ~120 km and comes down to the ground
     F = fx()
@@ -322,7 +322,7 @@ def shot_whatif(t):
     F.draw(img, c, min(T, -1e-3), project)
     return post(img, 1.0, thr=1.0, bk=0.65, grade=True), {'shot': 'whatif'}
 
-T_RG0, T_RG1 = T_HIT, 46.0
+T_RG0, T_RG1 = T_HIT, 45.65
 def shot_ringdmg(t):
     # the blast: the flash, the fireball, the mushroom, the curtain of rock, the dust skirt running out to 15 km;
     # the camera draws back and up
@@ -359,7 +359,7 @@ def shot_ringdmg(t):
     return post(img, 1.0, thr=1.0, bk=0.65, grade=True), lab
 
 # ---------------------------------------------------------------- SAFE: the real path misses
-T_SF0, T_SF1 = 45.6, 54.4
+T_SF0, T_SF1 = 45.25, 54.15
 def shot_safe(t):
     lab = {}
     c = ring_cam(t, T_SF0, T_SF1, 260000.0, 210000.0, el0=26.0, el1=30.0, az0=-20.0, az1=-5.0)
@@ -414,7 +414,7 @@ def hz(az, alt):
     return np.array([math.cos(alt) * math.sin(az), math.cos(alt) * math.cos(az), math.sin(alt)])
 _hs = np.random.default_rng(5)
 HILLS = np.cumsum(_hs.normal(0, 1, 800)); HILLS = (HILLS - HILLS.mean()) / (np.abs(HILLS).max() + 1e-9)
-T_SKY0, T_SKY1 = 54.1, 65.9
+T_SKY0, T_SKY1 = 53.72, 65.52
 def shot_sky(t):
     k = (t - T_SKY0) / (T_SKY1 - T_SKY0)
     hloc = lerp(22.45, 24.35, ease(k))                # a time-lapse: ~22:27 → ~00:20
@@ -470,12 +470,12 @@ def shot_sky(t):
     return post(img, 1.0, thr=1.6, bk=0.35, vig=0.3), lab
 
 # ---------------------------------------------------------------- ORBIT: the Earth's pull changes Apophis's orbit
-T_OB0, T_OB1 = 65.6, 68.4
+T_OB0, T_OB1 = 65.2, 68.11
 def ell_pts(a, e, w, n=361):
     th = np.linspace(0, 2 * math.pi, n); r = a * (1 - e * e) / (1 + e * np.cos(th))
     return np.stack([r * np.cos(th + w), r * np.sin(th + w), np.zeros(n)], 1)
 def shot_orbit(t):
-    k = ramp(t, 66.0, 67.9)
+    k = ramp(t, 65.7, 67.6)
     c = cam([0.0, -2.9, 2.6], [0, 0.05, 0], [0, 0, 1.0], 50.0)
     img = np.zeros((H, W, 3), np.float32)
     stars(img, c, 0.7)
@@ -496,7 +496,7 @@ def shot_orbit(t):
     return post(img, 1.0, thr=1.4, bk=0.4), {'shot': 'orbit', 'earth': [x, y], 'k': k}
 
 # ---------------------------------------------------------------- PROBE: two spacecraft by the rock
-T_PR0, T_PR1 = 68.0, 74.4
+T_PR0, T_PR1 = 67.93, 74.4
 def probe(img, c, P, scale_px_gain=1.0, gold=(1.0, 0.78, 0.38)):
     x, y, z = proj1(c, P)
     if z <= 0: return None
@@ -537,7 +537,7 @@ def shot_end(t):
     img = rock_shot(c, t, ss=2)
     return post(img, 1.0, thr=1.2, bk=0.45, grade=True), {'shot': 'end'}
 
-SHOTS = [(0.0, T_HOOK1 + 0.4, shot_hook), (T_RING0, T_SAT1, shot_sat), (10.6, T_RING1, shot_far), (T_NAME0, T_NAME1, shot_name),
+SHOTS = [(0.0, T_HOOK1 + 0.4, shot_hook), (T_RING0, T_SAT1, shot_sat), (13.25, T_RING1, shot_far), (T_NAME0, T_NAME1, shot_name),
          (T_FD0, T_FD1, shot_found), (T_WI0, T_WI1, shot_whatif), (T_RG0, T_RG1, shot_ringdmg),
          (T_SF0, T_SF1, shot_safe), (T_SKY0, T_SKY1, shot_sky), (T_OB0, T_OB1, shot_orbit),
          (T_PR0, T_PR1, shot_probe), (T_EN0, DUR + 1, shot_end)]
