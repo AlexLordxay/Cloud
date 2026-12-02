@@ -100,7 +100,7 @@ def DRAW(img, t, H_):
     al = _fade(t, 5.9, 10.75)
     if al > 0 and L.get('sat'):
         x, y = L['sat']
-        _text(img, (_clampx(x + 40, 260), max(560.0, y - 260)), 'супутник зв\u2019язку\n35 786 км над Землею', f_sm, ICE, alpha=al)
+        _text(img, (250, 640), 'супутник зв\u2019язку\n35 786 км над Землею', f_sm, ICE, alpha=al)
     al = _fade(t, 7.0, 10.75)
     if al > 0 and L.get('apo') and L.get('shot') == 'sat':
         x, y = L['apo']
