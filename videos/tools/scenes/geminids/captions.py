@@ -115,8 +115,8 @@ def DRAW(img, t, H_):
     # D: the name
     al = _fade(t, 19.75, 21.25)
     if al > 0:
-        _text(img, (540, 215), 'ФАЕТОН', f_name, SUN_C, alpha=al)
-        _text(img, (540, 300), 'астероїд (3200) · ≈ 5,8 км', f_sm, (215, 222, 236), alpha=al)
+        _text(img, (540, 292), 'ФАЕТОН', f_name, SUN_C, alpha=al)
+        _text(img, (540, 366), 'астероїд (3200) · ≈ 5,8 км', f_sm, (215, 222, 236), alpha=al)
     # E: the orbits, the fall to the Sun, 750 °C
     if sh == 'orbit':
         al = _fade(t, 21.7, 27.3)
@@ -156,8 +156,8 @@ def DRAW(img, t, H_):
     # J: the probe
     al = _fade(t, 56.35, 58.65)
     if al > 0 and sh == 'probe':
-        _text(img, (540, 250), 'DESTINY+', f_num, (255, 225, 170), alpha=al)
-        _text(img, (540, 320), 'JAXA · старт 2028 · до Фаетона ~2030', f_sm, (215, 222, 236), alpha=al)
+        _text(img, (540, 272), 'DESTINY+', f_num, (255, 225, 170), alpha=al)
+        _text(img, (540, 340), 'JAXA · старт 2028 · до Фаетона ~2030', f_sm, (215, 222, 236), alpha=al)
     # K: the Moon setting
     al = _fade(t, 62.25, 64.5)
     if al > 0 and sh == 'moon' and _on(L, 'moon', 60):
