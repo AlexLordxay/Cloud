@@ -77,7 +77,7 @@ def height(x, y, detail):
     # Tomnatyk-like: higher, to the east, a narrower top
     h = max(h, dome(x, y, 2150.0, 190.0, 500.0, 620.0, 420.0, 700.0, 0.5, -0.99, -0.09))
     # a peak on the south-west ridge: the Moon sinks behind its left shoulder
-    h = max(h, dome(x, y, -2858.0, -1650.0, 560.0, 700.0, 600.0, 800.0, 0.5, 0.87, 0.50))
+    h = max(h, dome(x, y, -2858.0, -1650.0, 560.0, 700.0, 880.0, 800.0, 0.5, 0.87, 0.50))
     # the main Chornohora ridge far behind (NE–E–SE, ~5 km), rounded, summits and saddles along it
     h = max(h, ridge_line(x, y, 0.80, 0.60, 5000.0, 600.0, 1500.0, 2600.0, 1))
     # the south-east (beyond Tomnatyk) and the long ridge in the south-west (~3.5 km; the Moon sets behind it)
@@ -282,7 +282,7 @@ def surf(px, py, pz, t, kind, fog, moon, HG, res):
         cu = (-ny * px + nx * py) / hn                       # across the slope (along the contour)
         gul = fbm(cu / 22.0, pz / 70.0, 4, 33)                # streaks running down the fall line
         steep = min(1.0, max(0.0, (0.88 - nz) / 0.18))
-        rock = steep * min(1.0, max(0.0, (gul - 0.47) * 4.0))
+        rock = steep * min(1.0, max(0.0, (gul - 0.47) * 4.0)) * (0.35 + 0.65 * math.exp(-t / 2500.0))
         if pz > 230.0:
             rock = max(rock, min(1.0, max(0.0, (ridged(px / 120.0 + 5.0, py / 120.0, 3, 47) - 0.62) * 4.0)) * 0.8)
         # dwarf pine (жереп) on the lower slopes: dark mottled patches, half buried in snow

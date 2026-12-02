@@ -471,7 +471,7 @@ def shot_probe(t):
     return post(img, 1.0, thr=1.2, bk=0.45, grade=True), {'shot': 'probe', 'probe': [x, y]}
 
 # ---------------------------------------------------------------- K MOON / L SHOW / M EYES / N END (the lake)
-def moon_cres(img, msk, x, y, r, phi, illum=0.17, earthshine=0.035):
+def moon_cres(img, msk, x, y, r, phi, illum=0.17, earthshine=0.02):
     """the crescent Moon at (x, y), radius r px; the Sun towards screen angle phi (radians, y up); illum: the lit
     fraction. Maria from a smooth noise; earthshine on the night side; a soft halo (whole frame, no box); hidden by the
     mountains (msk: 1 = sky)."""
@@ -489,7 +489,8 @@ def moon_cres(img, msk, x, y, r, phi, illum=0.17, earthshine=0.035):
     edge = np.clip((1.0 - rr) * r, 0, 1)                    # anti-aliased limb
     col = np.array([1.0, 0.95, 0.86], np.float32)
     body = (lit + es) * edge
-    halo = (illum * 1.6 * np.exp(-np.maximum(rr - 1, 0) / 0.9) + 0.10 * np.exp(-np.maximum(rr - 1, 0) / 5.0)) * (~inside)
+    halo = illum * 0.55 * np.exp(-np.maximum(rr - 1, 0) / 1.1) + 0.035 * np.exp(-np.maximum(rr - 1, 0) / 6.0)     # also over the disc
+    halo = np.where(inside, halo * 0.3, halo)
     m = msk.astype(np.float32)
     img += (body * m)[..., None] * col + (halo * (0.25 + 0.75 * m))[..., None] * np.array([0.85, 0.88, 0.95], np.float32)
 
@@ -522,8 +523,8 @@ def smoke(img, x0, y0, dist, fov, t):
         x = x0 - (hgt * 0.55 + 1.5 * hgt * hgt / 16.0) * m + (b_ - 0.5) * 1.2 * m * (0.3 + age)
         y = y0 - hgt * m
         r = (0.35 + 2.2 * age) * m
-        g = 0.0045 * (1.0 - age) ** 1.5 * (0.6 + 0.8 * c_)
-        glow_dot(img, x, y, r, (0.72, 0.76, 0.86), gain=g, halo=1.6)
+        g = 0.0026 * (1.0 - age) ** 1.5 * (0.6 + 0.8 * c_)
+        glow_dot(img, x, y, r * 1.2, (0.72, 0.76, 0.86), gain=g, halo=2.0)
 
 def shot_moon(t):
     k = ramp(t, 58.9, 64.75)
@@ -538,7 +539,7 @@ def shot_moon(t):
     if 0 < cx_ < W and 0 < cy_ < H: smoke(img, cx_, cy_, cd_, fov, t)
     if ok[0]:
         kpx = (H / 2) / math.tan(fov / 2)
-        r = kpx * math.tan(math.radians(0.26)) * 2.2          # drawn 2.2x its true size
+        r = kpx * math.tan(math.radians(0.26)) * 2.6          # drawn 2.6x its true size
         moon_cres(img, SK.plate('moon')['mask'], float(x[0]), float(y[0]), r, math.radians(-49.0), illum=0.17)
         lab['moon'] = [float(x[0]), float(y[0])]
     return finish(img, 2.0), lab
