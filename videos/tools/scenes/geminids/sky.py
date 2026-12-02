@@ -156,7 +156,7 @@ def pixel_dirs(fw, rt, up, fov):
         _DIRS[key] = D.astype(np.float32)
     return _DIRS[key]
 
-def sky_glow(D, M, dusk=0.0, mw=1.0, glow_az=200.0):
+def sky_glow(D, M, dusk=0.0, mw=1.0, glow_az=200.0, town=0.0, town_az=70.0):
     """the sky's own light per direction (ENU): night gradient + airglow band + far town glow + Milky Way + dusk"""
     alt = np.arcsin(np.clip(D[..., 2], -1, 1))
     az = np.arctan2(D[..., 0], D[..., 1])
@@ -169,6 +169,11 @@ def sky_glow(D, M, dusk=0.0, mw=1.0, glow_az=200.0):
     # a far town's glow low in one direction
     dg = np.cos(az - math.radians(glow_az))
     out += (np.exp(-h / 0.08)[..., None] * np.clip(dg, 0, 1)[..., None] ** 6 * np.array([0.006, 0.0045, 0.003])).astype(np.float32)
+    if town > 0:
+        # a light-polluted sky: an orange dome over a near town, a grey wash all over
+        dt = np.clip(np.cos(az - math.radians(town_az)), 0, 1)
+        out += (town * (np.exp(-h / 0.22)[..., None] * (0.3 + 0.7 * dt[..., None] ** 2) * np.array([0.040, 0.026, 0.013])
+                        + np.array([0.004, 0.0035, 0.003]))).astype(np.float32)
     if mw > 0 and MWMAP is not None:
         Eq = D @ M        # ENU -> equatorial (M rows are E, N, U in equatorial)
         ra = (np.degrees(np.arctan2(Eq[..., 1], Eq[..., 0])) % 360); de = np.degrees(np.arcsin(np.clip(Eq[..., 2], -1, 1)))
@@ -186,14 +191,14 @@ def sky_glow(D, M, dusk=0.0, mw=1.0, glow_az=200.0):
                        + np.exp(-h / 0.5)[..., None] * np.array([0.004, 0.008, 0.020]))).astype(np.float32)
     return out
 
-def scene(name, hour, t, mets=(), win=1.0, moon=0.0, dusk=0.0, star_gain=1.0, mw=1.0, back=0.0, night=2.6, lim=7.2):
+def scene(name, hour, t, mets=(), win=1.0, moon=0.0, dusk=0.0, star_gain=1.0, mw=1.0, back=0.0, night=2.6, lim=7.2, town=0.0):
     p = plate(name)
     fw, rt, up, fov = p['fw'], p['rt'], p['up'], math.radians(float(p['fov']))
     M = M_at(hour)
     D = pixel_dirs(fw, rt, up, fov)
     msk = p['mask']; lake = p['lake']
     img = (p['A'] * night + p['Wn'] * win + p['C'] * moon).astype(np.float32)
-    sky = sky_glow(D, M, dusk=dusk, mw=mw) * 1.5
+    sky = sky_glow(D, M, dusk=dusk, mw=mw, town=town) * 1.5
     img = img * (1 - msk[..., None]) + sky * msk[..., None]
     stars(img, msk, M, fw, rt, up, fov, gain=14.0 * star_gain, lim=lim)
     draw_meteors(img, msk, mets, t, M, fw, rt, up, fov, gain=1.0)
@@ -202,7 +207,7 @@ def scene(name, hour, t, mets=(), win=1.0, moon=0.0, dusk=0.0, star_gain=1.0, mw
         ref = np.zeros_like(img)
         Dm = p['refl']
         ok = lake > 0.01
-        rs = np.zeros_like(img); rs[ok] = sky_glow(Dm[ok][None], M, dusk=dusk, mw=mw)[0]
+        rs = np.zeros_like(img); rs[ok] = sky_glow(Dm[ok][None], M, dusk=dusk, mw=mw, town=town)[0]
         ref += rs
         lm = (lake > 0.01).astype(np.float32)
         stars(ref, lm, M, fw, rt, up, fov, gain=14.0 * star_gain, lim=lim - 1.0, faint=False, mirror=True)

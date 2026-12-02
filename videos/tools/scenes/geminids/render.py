@@ -294,7 +294,7 @@ def shot_river(t):
     XE = X_ * 0.5 + EX * 0.5; XE[2] = 0.0
     if t < 33.6: c = orbit_cam(t, 30.0, 33.6, 4.6, 3.9, 62.0, 58.0, 227.0, 216.0, (0.0, 0.0, 0.0), tuple(XE * 0.15))
     else: c = orbit_cam(t, 33.6, 37.5, 3.9, 0.17, 58.0, 13.0, 216.0, 150.0, tuple(XE * 0.15), tuple(XE))
-    img = orbit_base(c, lab, planets=1.0, phaethon=1.0 - 0.75 * ramp(t, 31.0, 33.5))
+    img = orbit_base(c, lab, planets=1.0, phaethon=(1.0 - 0.75 * ramp(t, 31.0, 33.5)) * (1.0 - ramp(t, 34.5, 36.0)))
     # the dust appears along the orbit (30.3–34.4), then the local stream thickens as we fly in
     grow = ramp(t, 30.3, 34.4)
     buf = np.zeros((H, W), np.float32)
@@ -527,8 +527,11 @@ def shot_show(t):
     return finish(img, 2.1), lab
 
 def shot_eyes(t):
+    # first the town's glow fades («подалі від міських вогнів»), then the eyes adapt: the stars come out over 20 min
+    town = 1.0 - ramp(t, 76.3, 78.0)
     k = ramp(t, 78.0, 80.9)
-    img, _ = ground_shot('lake', 23.0, t, MET_M, win=0.0, star_gain=0.25 + 0.75 * k, lim=3.0 + 4.2 * k, mw=k, night=0.9 + 1.7 * k)
+    img, _ = ground_shot('lake', 23.0, t, MET_M, win=0.0, star_gain=0.25 + 0.75 * k, lim=3.0 + 4.2 * k, mw=k,
+                         night=0.9 + 1.7 * k + 0.8 * town, town=town)
     return finish(img, 2.1), {'shot': 'eyes', 'mins': 20.0 * k}
 
 def shot_end(t):
@@ -578,7 +581,7 @@ if __name__ == '__main__':
         sys.exit()
     n = int(DUR * FPS)
     todo = [int(a) for a in sys.argv[2:]] if len(sys.argv) > 2 else [i for i in range(n) if not os.path.exists(os.path.join(OUT, f'f_{i:05d}.jpg'))]
-    LP = os.path.join(WORK, 'labels.json')
+    LP = os.environ.get('GEM_LABELS', os.path.join(WORK, 'labels.json'))      # a second job writes its own file (merged later)
     labs = json.load(open(LP)) if os.path.exists(LP) else {}
     with Pool(int(sys.argv[1]) if len(sys.argv) > 1 else 1) as pool:
         for cnt, (i, lab) in enumerate(pool.imap_unordered(job, todo, chunksize=1)):
