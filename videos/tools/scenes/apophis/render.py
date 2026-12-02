@@ -228,7 +228,7 @@ def shot_sat(t):
     # Apophis: its path (dashed ahead) and the bright dot, in front of the Earth
     pa = ramp(t, 6.2, 7.0)
     if pa > 0:
-        fa = lerp(F_EQ - 0.07, F_EQ + 0.05, (t - 6.2) / (T_SAT1 - 6.2))
+        fa = F_EQ + lerp(-0.0115, 0.0065, min(1.0, max(0.0, (t - 6.6) / 4.2)))
         pts = proj_many(c_km, APATH); n = max(2, int(fa * (len(pts) - 1)) + 1)
         glow_lines(img, pts[:n], (1.0, 0.62, 0.30), w=2.0, gain=0.8 * pa, halo=0.9)
         glow_lines(img, pts[n - 1:], (1.0, 0.62, 0.30), w=1.4, gain=0.3 * pa, halo=0.5, dash=16.0)
