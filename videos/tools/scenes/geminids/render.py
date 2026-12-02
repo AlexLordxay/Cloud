@@ -139,7 +139,7 @@ def shot_comet(t):
     c = cam([0, 0, 0], [0, 1, 0], [0, 0, 1.0], 40.0)
     img = np.zeros((H, W, 3), np.float32)
     bstars(img, c, 0.8)
-    nx, ny = lerp(800.0, 784.0, k), lerp(440.0, 452.0, k)
+    nx, ny = lerp(800.0, 784.0, k), lerp(540.0, 552.0, k)
     zm = 1.0 + 0.10 * ease(k)
     dx = (_XX - nx) / zm; dy = (_YY - ny) / zm
     r = np.sqrt(dx * dx + dy * dy) + 1e-3

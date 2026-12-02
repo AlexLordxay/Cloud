@@ -13,7 +13,7 @@ CAPTIONS = [
     (5.2, 7.15, 'hook', 'Найкращий зорепад року'),
     (7.5, 8.85, 'cap', 'Це Гемініди'),
     (9.05, 12.4, 'cap', 'до 120 метеорів за годину\nу темному небі'),
-    (12.95, 15.88, 250, 'Але їх породжує не комета,\nяк інші зорепади'),
+    (12.95, 15.88, 310, 'Але їх породжує не комета,\nяк інші зорепади'),
     (16.25, 19.3, 1700, 'а кам’яна брила\nзавширшки майже 6 км'),
     (21.6, 24.2, 1700, 'Він підлітає до Сонця\nближче, ніж Меркурій'),
     (24.35, 27.35, 1700, 'і розжарюється до 750 °C'),
@@ -120,18 +120,23 @@ def DRAW(img, t, H_):
     # E: the orbits, the fall to the Sun, 750 °C
     if sh == 'orbit':
         al = _fade(t, 21.7, 27.3)
+        ph = L.get('ph', [-999.0, -999.0])
         for key, name, col in (('sun', 'Сонце', SUN_C), ('mercury', 'Меркурій', (220, 215, 205)), ('venus', 'Венера', (255, 230, 180)), ('earth', 'Земля', ICE)):
             if al > 0 and _on(L, key, 60):
-                x, y = L[key]; _text(img, (_clampx(x, 110), y + (60 if key == 'sun' else 38)), name, f_sm, col, alpha=al * 0.9)
+                x, y = L[key]
+                # step aside for Phaethon's dot and its label when it passes by
+                near = math.hypot(x - ph[0], y + 38 - ph[1] + 46)
+                aw = max(0.0, min(1.0, (near - 90.0) / 60.0)) if key != 'sun' else 1.0
+                _text(img, (_clampx(x, 110), y + (60 if key == 'sun' else 38)), name, f_sm, col, alpha=al * 0.9 * aw)
         if al > 0 and _on(L, 'ph', 60):
             x, y = L['ph']; _text(img, (_clampx(x - 20, 130), y - 46), 'Фаетон', f_sm, ORANGE, alpha=al)
         r_ = L.get('r')
         if r_ is not None:
-            _text(img, (540, 250), f'до Сонця: {r_:.2f} а.о.'.replace('.', ','), f_num, (235, 238, 245), alpha=_fade(t, 22.0, 27.3))
-            if r_ < 0.39: _text(img, (540, 320), 'ближче, ніж Меркурій', f_sm, ORANGE, alpha=_fade(t, 22.0, 27.3) * min(1.0, (0.39 - r_) / 0.05))
+            num = f'{r_:.2f}'.replace('.', ',')
+            _text(img, (540, 272), f'до Сонця: {num} а.о.', f_num, (235, 238, 245), alpha=_fade(t, 22.0, 27.3))
+            if r_ < 0.39: _text(img, (540, 340), 'ближче, ніж Меркурій', f_sm, ORANGE, alpha=_fade(t, 22.0, 27.3) * min(1.0, (0.39 - r_) / 0.05))
         al = _fade(t, 24.45, 27.35)
-        if al > 0 and _on(L, 'ph', 60):
-            x, y = L['ph']; _text(img, (_clampx(x, 260), min(1500, y + 150)), '750 °C', f_big, ORANGE, alpha=al)
+        if al > 0: _text(img, (540, 470), '750 °C', f_big, ORANGE, alpha=al)
     # G: the Earth in the stream
     al = _fade(t, 35.2, 37.6)
     if al > 0 and sh == 'river' and _on(L, 'earth_now', 60):
