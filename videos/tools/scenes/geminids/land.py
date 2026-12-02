@@ -367,7 +367,7 @@ def look(az, pitch, roll=0.0):
 
 PLATES = {
     # the hook and the shower: low over the shore, looking east-north-east over the lake to the mountains
-    'lake': dict(cam=(0.0, 0.0, 1.8), az=69, pitch=19, fov=74),
+    'lake': dict(cam=(0.0, 0.0, 1.8), az=69, pitch=8, fov=74),
     # dusk with the thin Moon setting in the south-west, looking west-south-west
     'dusk': dict(cam=(0.0, 0.0, 1.8), az=226, pitch=9, fov=66),
     # the main show: looking up higher (the radiant high in the south-east after midnight)
