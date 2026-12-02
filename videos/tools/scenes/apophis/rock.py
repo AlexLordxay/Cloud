@@ -65,7 +65,8 @@ def boulders(px, py, pz, G, prob, r0, r1, salt):
                 oz = (iz + 0.3 + 0.4 * _h3(ix, iy + 9, iz - salt)) * G
                 rr = r0 + (r1 - r0) * _h3(ix - 7, iy + salt, iz + 3) ** 2
                 qx = (px - ox); qy = (py - oy) * 1.2; qz = (pz - oz) * 1.05
-                dd = rr - math.sqrt(qx * qx + qy * qy + qz * qz)
+                # half round, half box (Chebyshev): blocky, faceted rocks
+                dd = rr - (0.5 * math.sqrt(qx * qx + qy * qy + qz * qz) + 0.5 * 1.18 * max(abs(qx + 0.4 * qy), max(abs(qy - 0.3 * qz), abs(qz + 0.35 * qx))))
                 if dd > -rr * 0.3:
                     dd += rr * 0.30 * (vn3(px / (rr * 0.6), py / (rr * 0.6), pz / (rr * 0.6)) - 0.5)
                 best = max(best, dd)
@@ -102,7 +103,8 @@ def sdf(px, py, pz, CR, fine):
         # rubbly mid-scale relief (ridged): terraces and slumps
         rn = fbm3(px / 22.0 + 7.0, py / 22.0, pz / 22.0, 3)
         d -= 9.0 * (0.5 - abs(rn - 0.5)) - 2.0
-        d -= 0.8 * boulders(px, py, pz, 34.0, 0.45, 4.0, 10.0, 3)
+        d -= 1.0 * boulders(px, py, pz, 52.0, 0.35, 7.0, 15.0, 5)
+        d -= 0.9 * boulders(px, py, pz, 34.0, 0.5, 4.0, 10.0, 3)
         d -= 1.0 * boulders(px, py, pz, 14.0, 0.85, 2.0, 4.2, 1)
         if d < 4.0:
             d -= 0.8 * boulders(px, py, pz, 6.5, 0.6, 0.6, 1.9, 2)
@@ -116,7 +118,8 @@ def sdf(px, py, pz, CR, fine):
 def albedo(px, py, pz):
     n = fbm3(px / 60.0 + 4.0, py / 60.0, pz / 60.0, 3)
     m = vn3(px / 7.0, py / 7.0 + 2.0, pz / 7.0)
-    a = 0.72 + 0.70 * (n - 0.5) + 0.30 * (m - 0.5)
+    sp = vn3(px / 1.1 + 3.0, py / 1.1, pz / 1.1)
+    a = 0.72 + 0.70 * (n - 0.5) + 0.30 * (m - 0.5) + 0.22 * (sp - 0.5)
     # Sq-type: grey with a faint warm (reddish-brown) tint; space weathering darker on the old surfaces
     return a * 0.47, a * 0.42, a * 0.37
 
@@ -168,6 +171,12 @@ def k_rock(out, depth, ox, oy, oz, fx, fy, fz, rx, ry, rz, ux, uy, uz, k, R, px0
                     ny = sdf(qx, qy + e, qz, CR, True) - sdf(qx, qy - e, qz, CR, True)
                     nz = sdf(qx, qy, qz + e, CR, True) - sdf(qx, qy, qz - e, CR, True)
                     nn = math.sqrt(nx * nx + ny * ny + nz * nz) + 1e-9; nx /= nn; ny /= nn; nz /= nn
+                    # ambient occlusion: how buried the point is (crevices, crater floors, between blocks)
+                    ao = 0.0
+                    for a_ in range(1, 4):
+                        hh = 1.2 * a_ * a_
+                        ao += (hh - sdf(qx + nx * hh, qy + ny * hh, qz + nz * hh, CR, True)) / hh / a_
+                    ao = max(0.3, 1.0 - 0.5 * ao)
                     # light directions into the body frame
                     lsx = R[0, 0] * sx + R[1, 0] * sy + R[2, 0] * sz
                     lsy = R[0, 1] * sx + R[1, 1] * sy + R[2, 1] * sz
@@ -194,6 +203,7 @@ def k_rock(out, depth, ox, oy, oz, fx, fy, fz, rx, ry, rz, ux, uy, uz, k, R, px0
                     lez = R[0, 2] * ex + R[1, 2] * ey + R[2, 2] * ez
                     me = max(0.0, nx * lex + ny * ley + nz * lez) * 0.6 + 0.10
                     ar, ag, ab = albedo(qx, qy, qz)
+                    lit *= 0.55 + 0.45 * ao; me *= ao
                     accr += ar * (lit * sun_k + me * earth_k * 0.55)
                     accg += ag * (lit * sun_k + me * earth_k * 0.75)
                     accb += ab * (lit * sun_k + me * earth_k * 1.10)

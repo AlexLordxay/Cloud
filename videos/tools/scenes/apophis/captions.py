@@ -90,27 +90,30 @@ def DRAW(img, t, H_):
     f_num = H_['font']('Unbounded.ttf', 46, 600)
     f_big = H_['font']('Unbounded.ttf', 120, 600)
     L = _lab(t)
-    # HOOK: the Eiffel Tower next to the rock, to the same scale
-    al = _fade(t, 2.3, 5.15)
-    if al > 0 and L.get('m2px'):
-        s = L['m2px']; hpx = 330.0 * s
-        base_x, base_y = 200.0, 1735.0
-        pts = [(base_x + x * 0.38 * hpx * 0.9, base_y - y * hpx) for x, y in _EIF]
-        _poly(img, pts, (235, 240, 255), 3, al * 0.9)
-        _text(img, (base_x + 40, base_y + 40), 'Ейфелева вежа · 330 м', f_sm, (235, 240, 255), alpha=al)
-        _text(img, (_clampx(L['rock'][0] + 60), min(1760.0, L['rock'][1] + 300)), 'Апофіс · ~340 м', f_sm, ORANGE, alpha=al)
-    # RING: the labels
-    al = _fade(t, 6.2, 10.7)
-    if al > 0 and L.get('geo'):
-        _text(img, (540, 640), 'кільце супутників зв\u2019язку · 35 786 км', f_sm, ICE, alpha=al)
-    al = _fade(t, 7.9, 10.7)
-    if al > 0 and L.get('apo'):
+    # HOOK: the Eiffel Tower (rendered in 3D beside the rock, the same scale): names under both
+    al = _fade(t, 2.5, 5.15)
+    if al > 0 and L.get('tower'):
+        x, y = L['tower']
+        _text(img, (_clampx(x, 200), min(1770.0, y + 50)), 'Ейфелева вежа · 330 м', f_sm, (235, 240, 255), alpha=al)
+        _text(img, (_clampx(L['rock'][0] + 60), min(1700.0, L['rock'][1] + 300)), 'Апофіс · ~340 м', f_sm, ORANGE, alpha=al)
+    # SAT: the satellite beside us, Apophis below us
+    al = _fade(t, 5.9, 10.75)
+    if al > 0 and L.get('sat'):
+        x, y = L['sat']
+        _text(img, (_clampx(x + 40, 260), max(560.0, y - 260)), 'супутник зв\u2019язку\n35 786 км над Землею', f_sm, ICE, alpha=al)
+    al = _fade(t, 7.0, 10.75)
+    if al > 0 and L.get('apo') and L.get('shot') == 'sat':
+        x, y = L['apo']
+        if 60 < x < 1020 and 250 < y < 1700:
+            _text(img, (_clampx(x + 150, 200), y + 10), 'Апофіс · 32 000 км', f_sm, ORANGE, alpha=al)
+    al = _fade(t, 10.9, 13.9)
+    if al > 0 and L.get('apo') and L.get('shot') == 'far':
         x, y = L['apo']; _text(img, (max(110, x - 120), y - 40), 'Апофіс', f_sm, ORANGE, alpha=al)
     al = _fade(t, 11.8, 13.9)
     if al > 0 and L.get('moon'):
         x, y = L['moon']; _text(img, (_clampx(x, 200), y - 52), 'Місяць · 384 400 км', f_sm, (230, 230, 235), alpha=al)
-    if al > 0 and L.get('earth'):
-        x, y, r = L['earth']; _text(img, (_clampx(x, 200), y + 70), 'Земля і Апофіс', f_sm, ORANGE, alpha=al)
+    if al > 0 and L.get('earth') and L.get('shot') == 'far':
+        x, y, r = L['earth']; _text(img, (_clampx(x, 200), y + 70), 'Земля', f_sm, ICE, alpha=al)
     # FOUND: the probability climbing (Dec 2004: 2.7 %)
     al = _fade(t, 22.4, 31.3)
     if al > 0:
