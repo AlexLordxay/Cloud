@@ -92,7 +92,7 @@ def shot_hook(t):
     c = cam(o, tgt, up, 30.0)
     lab = {}
     ta = ramp(t, 1.9, 2.7)
-    base = -side * 470.0 - up * 185.0 + edir * 60.0
+    base = -side * 250.0 - up * 135.0 + edir * 40.0
     yaw = math.radians(28.0)
     RT = np.stack([side * math.cos(yaw) + edir * math.sin(yaw), -side * math.sin(yaw) + edir * math.cos(yaw), up], 1)
     def tower(img, dep):
@@ -256,7 +256,7 @@ def shot_name(t):
     edir = nrm(-A_POS); side = nrm(np.cross(edir, [0, 0, 1.0])); up = np.cross(side, edir)
     # look at the rock from the Sun's side, a little across (grazing light), the camera circling slowly
     sd = SUN; q = nrm(np.cross(sd, up))
-    ang = lerp(-0.95, -0.55, k)
+    ang = lerp(-1.30, -1.05, k)
     o = (sd * math.cos(ang) + q * math.sin(ang)) * lerp(820.0, 700.0, ease(k)) + up * 140.0
     c = cam(o, up * -10.0, up, 42.0)
     img = np.zeros((H, W, 3), np.float32)
