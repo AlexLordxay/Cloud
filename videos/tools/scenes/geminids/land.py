@@ -161,7 +161,7 @@ def trace(ox, oy, oz, dx, dy, dz, tmax, HG):
     tl = -1.0
     if dz < 0:
         tl = (lake_z - oz) / dz
-    for it in range(700):
+    for it in range(3000):
         px = ox + dx * t; py = oy + dy * t; pz = oz + dz * t
         det = 4 if t < 1500.0 else 2
         h = height(px, py, det)
@@ -188,7 +188,8 @@ def trace(ox, oy, oz, dx, dy, dz, tmax, HG):
             return t, 0
         if tl > 0 and t > tl and lake_z > height(ox + dx * tl, oy + dy * tl, det):
             return tl, 1
-        t += max(0.5, (pz - h) * 0.35, t * 0.004)
+        # small steps close to the surface (grazing rays over a crest must not jump it: no stripes on the skyline)
+        t += max(0.25 + t * 0.0004, (pz - h) * 0.35)
         if t > tmax:
             return -1.0, -1
     return -1.0, -1
@@ -282,7 +283,11 @@ def surf(px, py, pz, t, kind, fog, moon, HG, res):
         cu = (-ny * px + nx * py) / hn                       # across the slope (along the contour)
         gul = fbm(cu / 22.0, pz / 70.0, 4, 33)                # streaks running down the fall line
         steep = min(1.0, max(0.0, (0.88 - nz) / 0.18))
-        rock = steep * min(1.0, max(0.0, (gul - 0.47) * 4.0)) * (0.35 + 0.65 * math.exp(-t / 2500.0))
+        rock = steep * min(1.0, max(0.0, (gul - 0.5) * 3.5)) * 0.85 * (0.35 + 0.65 * math.exp(-t / 2500.0))
+        # seen edge-on (near a skyline) the streaks would crowd into a comb: fade them there
+        pl = math.sqrt(px * px + py * py + (pz - 2.0) ** 2) + 1e-6
+        facing = -(nx * px + ny * py + nz * (pz - 2.0)) / pl
+        rock *= min(1.0, max(0.0, (facing - 0.05) * 5.0))
         if pz > 230.0:
             rock = max(rock, min(1.0, max(0.0, (ridged(px / 120.0 + 5.0, py / 120.0, 3, 47) - 0.62) * 4.0)) * 0.8)
         # dwarf pine (жереп) on the lower slopes: dark mottled patches, half buried in snow
