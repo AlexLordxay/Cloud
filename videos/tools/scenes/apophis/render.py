@@ -212,7 +212,7 @@ def shot_sat(t):
     k = (t - T_RING0) / (T_SAT1 - T_RING0)
     toE = nrm(-SATP); side = nrm(np.cross(toE, [0, 0, 1.0])); upv = np.cross(side, toE)
     o_m = -toE * lerp(40.0, 35.0, ease(k)) + upv * lerp(13.0, 11.5, k) + side * lerp(5.0, 2.0, k)
-    f = nrm(toE - upv * 0.10 - side * 0.11)
+    f = nrm(toE - upv * 0.02 - side * 0.07)
     c_m = cam_dir(o_m, f, upv, 40.0)
     c_km = (SATP + o_m / 1000.0, c_m[1], c_m[2], c_m[3], c_m[4])
     img = np.zeros((H, W, 3), np.float32)
