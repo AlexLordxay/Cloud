@@ -85,7 +85,7 @@ R_SUN = 0.6957; R_EARTH = 0.006371           # million km
 SAT, CURVE = 1.12, 1.05
 def post(img, expo=1.0, thr=1.1, bk=0.5, vig=0.22, grade=False):
     img = np.nan_to_num(img, nan=0.0, posinf=20.0, neginf=0.0)
-    img = bloom(img, thr, bk, 1.0)
+    img = bloom_smooth(img, thr, bk, 1.0)
     y = tonemap(vignette(img, vig), expo)
     if grade:
         # the globe: richer, darker in the mid-tones
@@ -94,3 +94,15 @@ def post(img, expo=1.0, thr=1.1, bk=0.5, vig=0.22, grade=False):
     return y
 
 # ---------------------------------------------------------------- ORBIT: the real orbit
+
+
+def bloom_smooth(img, thr=1.0, k=0.6, wide=1.0):
+    """common.bloom, but the glow is scaled back up smoothly (bilinear) instead of in 4x4 blocks"""
+    from scipy.ndimage import gaussian_filter, zoom
+    b = np.clip(img - thr, 0, 40).astype(np.float32)
+    if b.max() <= 0: return img
+    s = b.reshape(H // 4, 4, W // 4, 4, 3).mean((1, 3))
+    acc = (gaussian_filter(s, (2, 2, 0)) * 0.6 + gaussian_filter(s, (7, 7, 0)) * 0.45 +
+           gaussian_filter(s, (22, 22, 0)) * 0.35 * wide + gaussian_filter(s, (60, 60, 0)) * 0.25 * wide)
+    up = zoom(acc, (4, 4, 1), order=1)
+    return img + up[:H, :W] * k

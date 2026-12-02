@@ -43,8 +43,11 @@ def k_splat(img, xs, ys, rs, cr, cg, cb, al, add, spr, sid, rot):
             for i in range(x0, x1):
                 dx = (i + 0.5 - xs[p]) / r; dy = (j + 0.5 - ys[p]) / r
                 if dx * dx + dy * dy >= 1.0: continue
-                u = (c * dx - s * dy) * 0.5 + 0.5; v = (s * dx + c * dy) * 0.5 + 0.5
-                m = spr[sid[p], min(S - 1, int(v * S)), min(S - 1, int(u * S))]
+                if sid[p] < 0:
+                    q = 1.0 - math.sqrt(dx * dx + dy * dy); m = q * q * q
+                else:
+                    u = (c * dx - s * dy) * 0.5 + 0.5; v = (s * dx + c * dy) * 0.5 + 0.5
+                    m = spr[sid[p], min(S - 1, int(v * S)), min(S - 1, int(u * S))]
                 if r < 2.5:
                     m = max(m, 1.0 - math.sqrt(dx * dx + dy * dy))
                 a = al[p] * m
@@ -154,9 +157,9 @@ class Impact:
             x, y, z = proj(c, Hh[None])
             if z[0] > 0:
                 layers_add.append((z, x, y, np.array([k * (0.35 + 0.9 * g) / z[0]]), (np.array([5.0]), np.array([4.2]), np.array([3.4])),
-                                   np.array([0.6 + 2.5 * g]), np.array([0.0]), np.array([0])))
+                                   np.array([0.6 + 2.5 * g]), np.array([0.0]), np.array([-1])))
                 layers_add.append((z, x, y, np.array([k * (2.5 + 7.0 * g) / z[0]]), (np.array([1.0]), np.array([0.55]), np.array([0.25])),
-                                   np.array([0.25 * g]), np.array([1.0]), np.array([1])))
+                                   np.array([0.25 * g]), np.array([1.0]), np.array([-1])))
         else:
             DR = 0.08
             # fireball vapour
@@ -212,7 +215,7 @@ class Impact:
             x, y, z = proj(c, Gp[None])
             if z[0] > 0:
                 layers_add.append((z, x, y, np.array([k * (3.0 + 20.0 * fl) / z[0]]), (np.array([1.0]), np.array([0.8]), np.array([0.55])),
-                                   np.array([2.5 * fl]), np.array([0.0]), np.array([2])))
+                                   np.array([2.5 * fl]), np.array([0.0]), np.array([-1])))
         # draw: smoke/rock back to front, then the light on top
         if layers_over:
             z = np.concatenate([L[0] for L in layers_over]); order = np.argsort(-z)

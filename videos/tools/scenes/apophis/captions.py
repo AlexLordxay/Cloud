@@ -94,10 +94,10 @@ def DRAW(img, t, H_):
     al = _fade(t, 2.3, 5.15)
     if al > 0 and L.get('m2px'):
         s = L['m2px']; hpx = 330.0 * s
-        base_x, base_y = 250.0, min(1700.0, L['rock'][1] + 0.5 * hpx)
+        base_x, base_y = 200.0, 1735.0
         pts = [(base_x + x * 0.38 * hpx * 0.9, base_y - y * hpx) for x, y in _EIF]
         _poly(img, pts, (235, 240, 255), 3, al * 0.9)
-        _text(img, (base_x, base_y + 50), 'Ейфелева вежа · 330 м', f_sm, (235, 240, 255), alpha=al)
+        _text(img, (base_x + 40, base_y + 40), 'Ейфелева вежа · 330 м', f_sm, (235, 240, 255), alpha=al)
         _text(img, (_clampx(L['rock'][0] + 60), min(1760.0, L['rock'][1] + 300)), 'Апофіс · ~340 м', f_sm, ORANGE, alpha=al)
     # RING: the labels
     al = _fade(t, 6.2, 10.7)
