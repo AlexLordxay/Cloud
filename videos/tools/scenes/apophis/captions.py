@@ -120,15 +120,15 @@ def DRAW(img, t, H_):
     al = _fade(t, 21.8, 31.05)
     if al > 0:
         p = 2.7 * min(1.0, max(0.0, (t - 24.3) / 4.5)) ** 1.6
-        _text(img, (540, 700), f'{p:.1f} %'.replace('.', ','), f_big, ORANGE, alpha=al)
-        _text(img, (540, 800), 'ймовірність удару у 2029 (грудень 2004)', f_sm, (225, 228, 236), alpha=al)
+        _text(img, (540, 520), f'{p:.1f} %'.replace('.', ','), f_big, ORANGE, alpha=al)
+        _text(img, (540, 620), 'ймовірність удару у 2029 (грудень 2004)', f_sm, (225, 228, 236), alpha=al)
         if L.get('dot'):
             x, y = L['dot']
             lay = Image.new('RGBA', img.size, (0, 0, 0, 0))
             ImageDraw.Draw(lay).ellipse((x - 34, y - 34, x + 34, y + 34), outline=ORANGE + (int(220 * al),), width=3)
             img.alpha_composite(lay)
     al = _fade(t, 29.8, 31.05)
-    if al > 0: _text(img, (540, 880), 'рекорд на той час', f_mid, (255, 255, 255), alpha=al)
+    if al > 0: _text(img, (540, 690), 'рекорд на той час', f_mid, (255, 255, 255), alpha=al)
     # WHATIF: «умовно» and the energy
     al = _fade(t, 31.7, 36.9)
     if al > 0: _text(img, (540, 330), 'ЯКБИ…', f_num, (255, 215, 190), alpha=al)

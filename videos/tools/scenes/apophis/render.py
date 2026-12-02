@@ -277,7 +277,7 @@ def shot_found(t):
         if -10 < xx < W + 10 and -10 < yy < H + 10:
             glow_dot(img, xx, yy, 0.8 + 2.4 * m, (0.85, 0.87, 0.9), gain=0.35 + 1.6 * m, halo=1.4)
     # the moving dot: it jumps between «exposures» (3 per second), leaving fading ghosts
-    p0 = np.array([300.0, 1180.0]); p1 = np.array([780.0, 760.0])
+    p0 = np.array([270.0, 1230.0]); p1 = np.array([800.0, 900.0])
     lab = {'shot': 'found'}
     steps = max(0, int((t - (T_FD0 + 0.8)) * 3))
     for s_ in range(max(0, steps - 5), max(0, steps) + 1):
