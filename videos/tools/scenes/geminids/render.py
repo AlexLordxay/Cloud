@@ -492,8 +492,8 @@ def moon_cres(img, msk, x, y, r, phi, illum=0.17, earthshine=0.02):
     col = np.array([1.0, 0.95, 0.86], np.float32)
     body = (lit + es) * edge
     halo = illum * 0.55 * np.exp(-np.maximum(rr - 1, 0) / 1.1) + 0.035 * np.exp(-np.maximum(rr - 1, 0) / 6.0)     # also over the disc
-    halo = np.where(inside, halo * 0.3, halo)
     m = msk.astype(np.float32)
+    halo = np.where(inside & (m > 0.5), halo * 0.3, halo)
     img += (body * m)[..., None] * col + (halo * (0.25 + 0.75 * m))[..., None] * np.array([0.85, 0.88, 0.95], np.float32)
 
 def moon_altaz(h):
