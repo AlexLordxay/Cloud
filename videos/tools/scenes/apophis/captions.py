@@ -162,4 +162,4 @@ def DRAW(img, t, H_):
     al = _fade(t, 69.0, 74.0)
     for key, name in (('p1', 'OSIRIS-APEX · NASA'), ('p2', 'Ramses · ESA')):
         if al > 0 and L.get(key):
-            x, y = L[key]; _text(img, (_clampx(x, 200), y - 46), name, f_sm, (255, 225, 170), alpha=al)
+            x, y = L[key]; _text(img, (_clampx(x, 200), y - (46 if y < 1100 else 100)), name, f_sm, (255, 225, 170), alpha=al)

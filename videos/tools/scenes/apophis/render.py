@@ -369,10 +369,10 @@ HILLS = np.cumsum(_hs.normal(0, 1, 800)); HILLS = (HILLS - HILLS.mean()) / (np.a
 T_SKY0, T_SKY1 = 54.1, 65.9
 def shot_sky(t):
     k = (t - T_SKY0) / (T_SKY1 - T_SKY0)
-    hloc = lerp(22.0, 24.35, ease(k))                 # a time-lapse: 22:00 → ~00:20
+    hloc = lerp(22.45, 24.35, ease(k))                # a time-lapse: ~22:27 → ~00:20
     utc = hloc - 3.0
     ls = lst(utc)
-    c = cam_dir(np.zeros(3), hz(math.radians(lerp(188.0, 212.0, k)), math.radians(24.0)), [0, 0, 1.0], 78.0)
+    c = cam_dir(np.zeros(3), hz(math.radians(lerp(184.0, 214.0, ease(k))), math.radians(24.0)), [0, 0, 1.0], 78.0)
     img = np.zeros((H, W, 3), np.float32)
     # the sky glow: deep blue at the top, a faint warm haze (town lights) at the horizon
     yy = np.linspace(0, 1, H, dtype=np.float32)[:, None, None]
