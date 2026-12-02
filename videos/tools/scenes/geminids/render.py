@@ -44,14 +44,16 @@ def grade_ground(img, expo):
     return SK.tonemap(img, expo=expo, sat=1.05)
 
 # ---------------------------------------------------------------- the meteor sets (story clock = video seconds)
-MET_A = SK.make_meteors(70, -1.0, 7.4, 1, bright=1.3)
-MET_B = SK.make_meteors(36, 7.0, 12.7, 2, bright=1.2)
-MET_L = SK.make_meteors(95, 64.5, 75.9, 3, bright=1.2)
-MET_M = SK.make_meteors(14, 75.6, 81.3, 4, bright=1.0)
-MET_N = SK.make_meteors(70, 80.8, 89.5, 5, bright=1.3)
-# a bright fireball already crossing the first frame
-_fb = SK.Meteor(); _fb.t = -0.35; _fb.d0 = math.radians(16); _fb.pa = math.radians(250); _fb.L = math.radians(34)
-_fb.dur = 1.6; _fb.I = 10 ** (-0.4 * (-4.5 - 1.0)); _fb.col = (0.85, 1.0, 0.88); _fb.train = True
+# meteors that cross each frame (generated for the camera of the plate), not spread over the whole sky
+MET_A = SK.make_meteors_view(55, -1.0, 7.4, 1, 'lake', 22.5, bright=1.3, ybot=0.52)
+MET_B = SK.make_meteors_view(40, 7.0, 12.7, 2, 'high', 24.5, bright=1.2, ybot=0.80)
+MET_L = SK.make_meteors_view(90, 64.5, 75.9, 3, 'high', 24.0, bright=1.2, ybot=0.80)
+MET_M = SK.make_meteors_view(12, 75.6, 81.3, 4, 'lake', 23.0, bright=1.0, ybot=0.52)
+MET_N = SK.make_meteors_view(50, 80.8, 89.5, 5, 'lake', 23.2, bright=1.3, ybot=0.52)
+# a bright fireball already crossing the first frame: below the title, heading down to the left over the mountains
+_fb = SK.Meteor(); _fb.t = -0.35; _fb.L = math.radians(30); _fb.dur = 1.6
+_fb.d0, _fb.pa = SK.find_meteor('lake', 22.5, 0.35 / 1.6, (720.0, 560.0), (-1.0, 0.8), _fb.L, ytop=400.0)
+_fb.I = 10 ** (-0.4 * (-4.5 - 1.0)); _fb.col = (0.85, 1.0, 0.88); _fb.train = True
 MET_A.append(_fb)
 
 def ground_shot(name, hour, t, mets, expo=1.9, zoom=1.0, **kw):

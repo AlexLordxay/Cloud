@@ -55,7 +55,8 @@ def dome(x, y, cx, cy, H, su, sv_near, sv_far, ang, nx_, ny_):
     ca = math.cos(ang); sa = math.sin(ang)
     u = dx * ca + dy * sa; v = -dx * sa + dy * ca
     side = dx * nx_ + dy * ny_
-    sv = sv_near if side > 0 else sv_far
+    wn = 0.5 + 0.5 * math.tanh(side / 300.0)          # a smooth change of steepness (no cliff along the switch)
+    sv = sv_far + (sv_near - sv_far) * wn
     r2 = (u / su) ** 2 + (v / sv) ** 2
     return H * math.exp(-r2)
 

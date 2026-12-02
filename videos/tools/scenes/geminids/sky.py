@@ -74,6 +74,50 @@ def make_meteors(n, t0, t1, seed, rate_shape=None, bright=1.0):
         out.append(m)
     return out
 
+def plate_cam(name):
+    """the camera of a plate (as land.py renders it), without loading the plate"""
+    import land
+    p = land.PLATES[name]
+    fw, rt, up = land.look(p['az'], p['pitch'])
+    return fw, rt, up, math.radians(p['fov'])
+
+def screen_pt(m, u, name, hour):
+    """where meteor m is at fraction u of its path, on plate name's screen at the given hour"""
+    fw, rt, up, fov = plate_cam(name)
+    S, D = meteor_path(m)
+    E = _gc_point(S, D, m.L * u) @ M_at(hour).T
+    x, y, ok = proj(E[None], fw, rt, up, fov)
+    return float(x[0]), float(y[0]), bool(ok[0]) and E[2] > 0.10
+
+def make_meteors_view(n, t0, t1, seed, name, hour, bright=1.0, ytop=150.0, ybot=0.60, margin=60.0):
+    """n meteors that cross plate name's frame (their middle in the sky part of it), for a sky full of them"""
+    out = []
+    for m in make_meteors(n * 60, t0, t1, seed, bright=bright):
+        x, y, ok = screen_pt(m, 0.5, name, hour)
+        if ok and margin < x < W - margin and ytop < y < H * ybot:
+            out.append(m)
+            if len(out) >= n: break
+    return out
+
+def find_meteor(name, hour, u, target, heading, L, ytop=380.0):
+    """(d0, pa) of a meteor whose point at fraction u of its path lands nearest the target pixel, travelling roughly
+    along heading (screen dx, dy), and staying below ytop all along"""
+    best = None
+    m = Meteor(); m.L = L
+    for d0 in np.radians(np.arange(6.0, 50.0, 1.0)):
+        for pa in np.radians(np.arange(0.0, 360.0, 2.0)):
+            m.d0 = d0; m.pa = pa
+            x, y, ok = screen_pt(m, u, name, hour)
+            if not ok: continue
+            x2, y2, ok2 = screen_pt(m, min(1.0, u + 0.1), name, hour)
+            x0, y0, ok0 = screen_pt(m, 0.0, name, hour)
+            x1, y1, ok1 = screen_pt(m, 1.0, name, hour)
+            if not (ok2 and ok0 and ok1) or min(y0, y1, y) < ytop: continue
+            v = np.array([x2 - x, y2 - y]); v /= (np.linalg.norm(v) + 1e-9)
+            cost = math.hypot(x - target[0], y - target[1]) + 300.0 * (1.0 - v @ np.asarray(heading) / np.linalg.norm(heading))
+            if best is None or cost < best[0]: best = (cost, d0, pa)
+    return best[1], best[2]
+
 def _gc_point(a, b_dir, ang):
     """the point at angle ang from a along the great circle heading b_dir (unit, ⟂ a)"""
     return a * math.cos(ang) + b_dir * math.sin(ang)
