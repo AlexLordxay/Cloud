@@ -30,7 +30,7 @@ def _samp(img, u, v, order=1):
     c = img[y1, x0].astype(np.float32); d = img[y1, x1].astype(np.float32)
     return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
 
-def earth(img, c, sun, cloud_k=0.85, night_k=1.0, gain=1.0, rim_k=1.0):
+def earth(img, c, sun, cloud_k=0.85, night_k=1.0, gain=1.0, rim_k=1.0, airglow=0.0):
     o, f, r, u, k = c
     o = np.asarray(o, float); sun = np.asarray(sun, float)
     H, W = img.shape[:2]
@@ -94,3 +94,9 @@ def earth(img, c, sun, cloud_k=0.85, night_k=1.0, gain=1.0, rim_k=1.0):
     reg = img[y0:y1, x0:x1]
     reg[hit] = 0.0                    # the planet hides the stars behind it
     reg += out + glow[..., None] * np.array([0.35, 0.6, 1.0], np.float32)
+    if airglow > 0:
+        # the night airglow: a thin green shell ~95 km up, seen edge-on above the limb
+        hk = (imp - 1.0) * RE
+        ag = airglow * np.exp(-((hk - 95.0) / 9.0) ** 2) * (imp > 1.0)
+        ag += airglow * 0.35 * np.exp(-((hk - 250.0) / 40.0) ** 2) * (imp > 1.0) * 0.4      # a fainter red layer higher up
+        reg += ag[..., None].astype(np.float32) * np.array([0.30, 1.0, 0.40], np.float32)
