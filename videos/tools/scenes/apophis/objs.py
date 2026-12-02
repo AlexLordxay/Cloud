@@ -9,6 +9,7 @@
 import math
 import numpy as np
 import numba as nb
+from rock import vn3
 
 @nb.njit(inline='always')
 def _box2(u, v, s):
@@ -62,30 +63,72 @@ def tower(x, y, z):
     return d, 0
 
 @nb.njit(inline='always')
+def _cap(x, y, z, cx, cy, cz, ax, ay, az, rad, R, th):
+    """a shallow spherical dish: centre of the dish at c, opening towards axis a, aperture radius rad, sphere radius R"""
+    px = x - cx; py = y - cy; pz = z - cz
+    h = px * ax + py * ay + pz * az
+    rx_ = px - ax * h; ry_ = py - ay * h; rz_ = pz - az * h
+    rr = math.sqrt(rx_ * rx_ + ry_ * ry_ + rz_ * rz_)
+    sph = abs(math.sqrt((px - ax * R) ** 2 + (py - ay * R) ** 2 + (pz - az * R) ** 2) - R) - th
+    sag = R - math.sqrt(max(R * R - rad * rad, 0.0))
+    return max(sph, max(rr - rad, max(-h - 0.05, h - sag - 0.05)))
+
+@nb.njit(inline='always')
+def _seg(x, y, z, ax_, ay_, az_, bx, by, bz, r):
+    """a rod from a to b"""
+    px = x - ax_; py = y - ay_; pz = z - az_; dx = bx - ax_; dy = by - ay_; dz = bz - az_
+    t = max(0.0, min(1.0, (px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz)))
+    qx = px - dx * t; qy = py - dy * t; qz = pz - dz * t
+    return math.sqrt(qx * qx + qy * qy + qz * qz) - r
+
+@nb.njit(inline='always')
 def sat(x, y, z):
-    """(distance, material): 1 gold foil, 2 solar cells, 3 white (dish, struts)"""
-    # body, slightly crumpled foil
-    body = _box3(x, y, z, 1.3, 1.1, 1.6) - 0.016 * (math.sin(x * 6.1 + z * 3.7 + 2.0 * math.sin(y * 3.1 + z)) * math.sin(y * 5.3 - z * 4.4 + 2.0 * math.sin(x * 2.3 - y)))
-    d = body; m = 1
-    # the wings: from |y| 2.2 to 15, 2.6 wide, thin
-    yw = abs(y) - 8.6
-    wing = _box3(x, yw, z, 0.03, 6.4, 1.35)
-    if wing < d: d = wing; m = 2
-    # yokes
-    yk = _box3(x, abs(y) - 1.65, z, 0.06, 0.6, 0.06)
-    if yk < d: d = yk; m = 3
-    # the dish: a shallow spherical shell facing +x, 2.6 m across
-    cx = 1.3 + 2.6
-    rs = math.sqrt((x - cx - 2.2) ** 2 + y * y + z * z) - 3.0
-    shell = max(abs(rs) - 0.04, max(max(-(x - 1.6), x - 3.6), math.sqrt(y * y + z * z) - 1.3))
-    if shell < d: d = shell; m = 3
-    # the feed on a strut
-    fd = _cyl(y, z, x, 0.05, 1.3, 3.1)
-    if fd < d: d = fd; m = 3
-    # a second, smaller dish on top
-    sm = max(abs(math.sqrt((x - 0.9) ** 2 + y * y + (z - 1.6 - 1.4) ** 2) - 1.3) - 0.03, max(z - 2.15, math.sqrt((x - 0.9) ** 2 + y * y) - 0.7))
-    sm = max(sm, 1.7 - z)
-    if sm < d: d = sm; m = 3
+    """(distance, material) for a geostationary communications satellite (like Boeing 702 / Eurostar buses):
+    +x the Earth deck, wings along ±y (north–south), the big reflectors on the ±z (east–west) sides.
+    materials: 1 gold MLI foil, 2 solar cells, 3 white (reflectors, feeds), 4 silver radiators, 5 dark booms/frames"""
+    # the bus 3.2 x 2.8 x 4.6 m; the north/south faces are silver radiators, the rest crumpled gold foil
+    bus = _box3(x, y, z, 1.6, 1.4, 2.3)
+    d = bus; m = 1
+    if bus < 0.3:
+        cr = 0.022 * (vn3(x * 3.1, y * 3.1 + 2.0, z * 3.1) - 0.5) + 0.010 * (vn3(x * 9.0 + 5.0, y * 9.0, z * 9.0) - 0.5)
+        if abs(y) > 1.36 and abs(x) < 1.45 and abs(z) < 2.1:
+            m = 4; d = bus                                 # radiators: flat mirror tiles
+        else:
+            d = bus - cr
+    # the wings: a yoke boom, then 4 panels 5.2 x 2.5 m with gaps (|y| from 3.3 to ~25)
+    ay = abs(y)
+    boom = _box3(x, ay - 2.3, z, 0.06, 0.95, 0.06)
+    if boom < d: d = boom; m = 5
+    if ay > 3.2:
+        q = (ay - 3.3) / 5.45
+        i = math.floor(q)
+        if 0 <= i < 4:
+            yc = 3.3 + (i + 0.5) * 5.45 - 0.125
+            pan = _box3(x, ay - yc, z, 0.025, 2.6, 1.25)
+        else:
+            pan = _box3(x, ay - 14.0, z, 0.025, 11.0, 1.25) + 0.3
+        if pan < d: d = pan; m = 2
+        # hinges between the panels
+        hg = _box3(x, ay - (3.3 + 5.45 * max(1.0, min(3.0, math.floor(q + 0.5))) - 0.125), z, 0.05, 0.14, 0.9)
+        if hg < d: d = hg; m = 5
+    # the two big reflectors (3.2 m) on arms off the east/west sides, tilted towards the Earth
+    for sgn in (-1.0, 1.0):
+        cz = sgn * 4.1; cxd = 0.6
+        ax_ = 0.80; az_ = -sgn * 0.60
+        dish = _cap(x, y, z, cxd, 0.0, cz, ax_, 0.0, az_, 1.6, 3.6, 0.035)
+        if dish < d: d = dish; m = 3
+        arm = _seg(x, y, z, 0.6, 0.0, sgn * 2.3, cxd - 0.35, 0.0, cz + sgn * 0.6, 0.05)
+        if arm < d: d = arm; m = 5
+        # the feed horn on the Earth deck, looking at its reflector
+        horn = _seg(x, y, z, 1.6, 0.0, sgn * 1.2, 2.1, 0.0, sgn * 1.5, 0.16)
+        if horn < d: d = horn; m = 3
+    # smaller antennas on the Earth deck
+    sd = _cap(x, y, z, 2.0, 0.6, 0.0, 1.0, 0.0, 0.0, 0.55, 1.2, 0.025)
+    if sd < d: d = sd; m = 3
+    st = _seg(x, y, z, 1.6, 0.6, 0.0, 2.0, 0.6, 0.0, 0.05)
+    if st < d: d = st; m = 5
+    om = _cyl(y + 0.7, z - 0.9, x, 0.08, 1.6, 2.6)
+    if om < d: d = om; m = 3
     return d, m
 
 @nb.njit(inline='always')
@@ -157,12 +200,17 @@ def k_obj(out, depth, kind, ox, oy, oz, fx, fy, fz, rx, ry, rz, ux, uy, uz, k, R
                     if mat == 0:
                         ar, ag, ab = 0.30, 0.21, 0.15; spec = 0.06; pw = 20.0
                     elif mat == 1:
-                        ar, ag, ab = 0.85, 0.62, 0.25; spec = 0.9; pw = 30.0
+                        tv = vn3(qx * 2.3, qy * 2.3, qz * 2.3)
+                        ar, ag, ab = 0.80 + 0.15 * tv, 0.52 + 0.18 * tv, 0.16 + 0.12 * tv; spec = 0.8; pw = 45.0
+                    elif mat == 4:
+                        ar, ag, ab = 0.20, 0.21, 0.23; spec = 1.6; pw = 120.0
+                    elif mat == 5:
+                        ar, ag, ab = 0.10, 0.10, 0.11; spec = 0.2; pw = 30.0
                     elif mat == 2:
                         # cells with a light grid
-                        gy = (abs(qy) * 2.0) % 1.0; gz = (qz * 2.0 + 10.0) % 1.0
-                        line = 1.0 if (gy < 0.06 or gz < 0.06) else 0.0
-                        ar = 0.02 + 0.16 * line; ag = 0.035 + 0.16 * line; ab = 0.10 + 0.15 * line; spec = 0.12; pw = 80.0
+                        gy = (abs(qy) * 6.0) % 1.0; gz = (qz * 6.0 + 30.0) % 1.0
+                        line = 1.0 if (gy < 0.07 or gz < 0.07) else 0.0
+                        ar = 0.012 + 0.035 * line; ag = 0.022 + 0.04 * line; ab = 0.065 + 0.05 * line; spec = 0.45; pw = 150.0
                     else:
                         ar, ag, ab = 0.82, 0.82, 0.80; spec = 0.25; pw = 40.0
                     # specular (Blinn) towards the camera
@@ -185,7 +233,7 @@ def k_obj(out, depth, kind, ox, oy, oz, fx, fy, fz, rx, ry, rz, ux, uy, uz, k, R
                 out[j, i, 2] = out[j, i, 2] * (1 - w) + accb / (ss * ss)
                 depth[j, i] = dmin
 
-BOUNDS = {0: (np.array([0.0, 0.0, 165.0]), 185.0, 0.08), 1: (np.array([0.0, 0.0, 0.0]), 16.5, 0.008)}
+BOUNDS = {0: (np.array([0.0, 0.0, 165.0]), 185.0, 0.08), 1: (np.array([0.0, 0.0, 0.0]), 26.5, 0.008)}
 
 def draw(img, depth, c, kind, R, p0, sun, earth_dir, sun_k=1.3, earth_k=0.35, ss=2):
     o, f, r, u, k = c
