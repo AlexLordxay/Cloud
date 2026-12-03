@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 DURATION = 89.0
 HOOK_SIZE = 64
-HOOK_Y = 560
+HOOK_Y = 800
 CAPTIONS = [
     (-1.0, 3.95, 'hook', 'Найраніше Сонце сідає\nНЕ в найкоротший день'),
     (4.15, 7.15, 'cap', 'Найкоротший день — 21 грудня'),
