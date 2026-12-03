@@ -143,7 +143,7 @@ def DRAW(img, t, H_):
     f_lbl = H_['font']('Unbounded.ttf', 40, 600)
 
     # ---- the clock: SPACE + SET (12 Dec), RISE (31 Dec)
-    a = _fade(t, 0.0, 11.6, 0.3) if t < 11.8 else 0.0
+    a = (1.0 if t < 0.3 else _fade(t, 0.0, 11.6, 0.3)) if t < 11.8 else 0.0
     if a > 0:
         m = _kmin(t, [(0.0, 30.0), (7.6, 47.0), (10.75, 54.0), (11.9, 57.0)]) + 15 * 60
         set_ = t > 10.75

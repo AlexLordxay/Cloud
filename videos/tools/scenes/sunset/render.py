@@ -195,13 +195,17 @@ def shot_space(t):
     img = np.zeros((H, W, 3), np.float32)
     from common import sky as starsky
     starsky(img, c, WS.GAL, 0.8, stars=1.0, band=0.25)
-    E.earth(img, c, s, sun_k=18.0, disc_k=4.0, disc_rad=math.radians(0.27), cloud_k=0.5, night_k=2.4, snow=0.85, expo=0.55, air_k=1.0)
+    E.earth(img, c, s, sun_k=18.0, disc_k=4.0, disc_rad=math.radians(0.27), cloud_k=0.5, night_k=4.0, snow=0.85, expo=0.45, air_k=1.0)
+    # night: the dark ground goes deep blue (the city lights and the lit limb stay as they are)
+    lum = img @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    kk = np.clip(lum / 0.12, 0, 1)[..., None]; kk = kk * kk * (3 - 2 * kk)
+    img = img * (np.array([0.32, 0.45, 0.85], np.float32) * (1 - kk) + kk)
     lab = {'shot': 'space'}
     x, y, z = WS.proj1(c, ll(*KYIV) * E.RE)
     lab['kyiv'] = [x, y]
     x, y, z = WS.proj1(c, c[0] + s * 1e5)
     lab['sun'] = [x, y]
-    return post(img, 1.0, bloom_k=0.7, vig=0.2, sat_k=1.15, grain=0.0), lab
+    return post(img, 1.0, bloom_k=0.9, vig=0.2, sat_k=1.15, grain=0.0), lab
 
 # ---------------------------------------------------------------- SET: the Sun goes down into the channel (12 Dec)
 def clock_set(t):     # minutes after 15:00 (Kyiv) for the SPACE+SET stretch: 15:30 at 0 s … 15:57 at 11.9 s
@@ -235,6 +239,7 @@ def shot_rise(t):
     expo = float(os.environ.get('XK', 0.30)) / max(1e-4, float(np.percentile(img.mean(axis=2), 50)))
     smoke(img, cam_, t, ex['amb'])
     lab = {'shot': 'rise'}
+    img *= np.array([0.86, 0.96, 1.18], np.float32)          # a frosty morning: cooler
     return post(img, expo, bloom_k=0.55, seed=int(t * 30) + 7), lab
 
 # ---------------------------------------------------------------- DUSK: «як так?» — the blue hour, the lights come on
