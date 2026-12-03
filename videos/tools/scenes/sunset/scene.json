@@ -1,0 +1,13 @@
+{
+  "title": "Найраніший захід",
+  "duration": 89.0,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "audio": {"music": "cinematic"},
+  "narration": {
+    "file": "voice_raw.mp3",
+    "level": 1.0,
+    "parts": [[0.0, 84.4, 0.3]]
+  }
+}
