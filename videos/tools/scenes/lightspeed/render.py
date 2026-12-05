@@ -85,7 +85,7 @@ def sun_at(img, c, centre, R, t, gain=1.0, rot=None, tint=(1.0, 1.0, 1.0), prom=
     glow_dot(img, x, y, rp * 1.0, (1.0 * tc[0], 0.6 * tc[1], 0.3 * tc[2]), gain=0.10 * gain, halo=1.7)
     z_ = zb()
     rot = np.eye(3) if rot is None else rot
-    B.body(img, z_, c, centre, R, rot, 'sun', np.array([0, 0, 1.0]), gain=3.2 * gain, amb=1.0, lit_k=0.0, limb=0.55,
+    B.body(img, z_, c, centre, R, rot, 'sun', np.array([0, 0, 1.0]), gain=1.25 * gain, amb=1.0, lit_k=0.0, limb=0.55,
            tint=(tint[0], tint[1] * 0.92, tint[2] * 0.85))
     # prominences: glowing loops standing on the limb (screen-space arcs, they breathe a little)
     if prom > 0 and rp > 40:
@@ -126,7 +126,7 @@ def shot_sun(t):
     # the flash as it goes
     fl = math.exp(-((t - T_VANISH) / 0.18) ** 2)
     xs, ys, zs = proj1(c, np.zeros(3))
-    if fl > 0.01: glow_dot(img, xs, ys, 30.0, (1.0, 0.85, 0.6), gain=6.0 * fl, halo=6.0)
+    if fl > 0.01: glow_dot(img, xs, ys, 30.0, (1.0, 0.85, 0.6), gain=2.2 * fl, halo=4.0)
     # the Earth: lit until the last light reaches it
     lab = {'shot': 'sun'}
     if t > 7.6:
@@ -194,17 +194,17 @@ def shot_wave(t):
     X = wave_x(t)
     xs = np.linspace(X - 9.0, X + 5.0, 520)
     env = np.exp(-((xs - (X - 2.0)) / 5.0) ** 4) * (xs > 1.05)
-    ph = (xs - X) * 2 * math.pi / 1.6 - t * 0.0
+    ph = (xs - X) * 2 * math.pi / 1.6 - t * 9.0
     Ez = np.stack([xs, np.zeros_like(xs), 0.85 * env * np.sin(ph)], 1)
     By = np.stack([xs, 0.85 * env * np.sin(ph), np.zeros_like(xs)], 1)
     axis = np.stack([xs, np.zeros_like(xs), np.zeros_like(xs)], 1)
     a_in = ramp(t, T_W0 + 0.2, T_W0 + 1.0)
     glow_lines(img, proj_many(c, axis), (1.0, 1.0, 1.0), w=1.4, gain=0.35 * a_in, halo=0.6)
-    glow_lines(img, proj_many(c, Ez), (1.0, 0.78, 0.40), w=4.0, gain=1.6 * a_in, halo=1.4)
-    glow_lines(img, proj_many(c, By), (0.45, 0.75, 1.0), w=4.0, gain=1.4 * a_in, halo=1.4)
+    glow_lines(img, proj_many(c, Ez), (1.0, 0.78, 0.40), w=3.4, gain=0.85 * a_in, halo=0.9)
+    glow_lines(img, proj_many(c, By), (0.45, 0.75, 1.0), w=3.4, gain=0.8 * a_in, halo=0.9)
     # the front of the packet: a bright photon head
     hx, hy, hz = proj1(c, np.array([X + 3.6, 0.0, 0.0]))
-    glow_dot(img, hx, hy, 7.0, (1.0, 0.95, 0.85), gain=3.0 * a_in, halo=4.0)
+    glow_dot(img, hx, hy, 6.0, (1.0, 0.95, 0.85), gain=1.5 * a_in, halo=3.0)
     lab = {'shot': 'wave', 'head': [hx, hy]}
     return post(img, 1.0, bloom_k=0.6), lab
 
