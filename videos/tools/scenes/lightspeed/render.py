@@ -304,7 +304,7 @@ def jup_cam(t):
     k = (t - T_J0)
     # close: beside Jupiter, Io coming round towards the shadow; then zoom out (52.8 → 56.6) to the top view
     o1 = np.array([-8.5 + 0.05 * k, -10.5 + 0.08 * k, 2.6]); t1 = np.array([2.4, 0.0, 0.0]); u1 = np.array([-1.0, 0, 0.0])
-    z = ease(min(1.0, max(0.0, (t - 52.8) / 3.8)))
+    z = ease(min(1.0, max(0.0, (t - 52.6) / 2.6)))
     if z <= 0: return cam(o1, t1, u1, 48)
     t2 = np.array([-2.6 * AU_RJ, 0.0, 0.0])
     D1 = np.linalg.norm(o1 - t1); D2 = 2.9e4
@@ -327,12 +327,12 @@ def shot_jupiter(t):
         xs, ys, zs = proj1(c, SUN_J)
         glow_dot(img, xs, ys, 9.0, (1.0, 0.85, 0.55), gain=5.0, halo=5.0); lab['sun'] = [xs, ys]
         # the orbits of the Earth and Jupiter
-        a_o = ramp(t, 53.8, 54.8)
+        a_o = ramp(t, 53.4, 54.2)
         ring = lambda R: np.array([SUN_J + R * np.array([math.cos(q), math.sin(q), 0]) for q in np.linspace(0, 2 * math.pi, 361)])
         glow_lines(img, proj_many(c, ring(AU_RJ)), (0.5, 0.75, 1.0), w=1.6, gain=0.6 * a_o, halo=0.7)
         glow_lines(img, proj_many(c, ring(5.2 * AU_RJ)), (1.0, 0.8, 0.55), w=1.4, gain=0.4 * a_o, halo=0.6)
         # the Earth near Jupiter and far from it (the other side of the orbit), the two light paths
-        a_p = ramp(t, 54.6, 55.6)
+        a_p = ramp(t, 54.0, 54.8)
         En = SUN_J + AU_RJ * np.array([1.0, 0.0, 0]); Ef = SUN_J + AU_RJ * np.array([math.cos(math.radians(170)), math.sin(math.radians(170)), 0])
         for X, col, nm in ((En, (0.5, 0.8, 1.0), 'near'), (Ef, (0.5, 0.8, 1.0), 'far')):
             x, y, _ = proj1(c, X); glow_dot(img, x, y, 7.0, col, gain=2.5 * a_o, halo=2.0); lab[nm] = [x, y]
