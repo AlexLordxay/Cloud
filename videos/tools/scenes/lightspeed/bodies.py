@@ -130,13 +130,28 @@ def galaxy(n=1400, seed=4):
     bulge = np.exp(-(r / 0.09) ** 1.2) * 2.2
     n1 = noise(6, 2); n2 = noise(30, 1)
     dust = np.clip((0.5 + 0.5 * np.cos(2 * ph + 0.6)) ** 6 * (n1 * 1.3) * np.exp(-r / 0.5) * (r > 0.08), 0, 1)
-    knots = (n2 > 0.86) * arms * np.exp(-r / 0.4) * 1.5
-    lum = disk * (0.35 + 0.9 * arms * (0.6 + 0.6 * n1)) * (1 - 0.75 * dust) + bulge
+    # star-forming knots and the grain of stars: many tiny soft points along the arms (no flat patches)
+    kn = np.zeros((n, n), np.float32); grain = np.zeros((n, n), np.float32)
+    m = 9000
+    rr = rng.exponential(0.32, m) + 0.08; rr = rr[rr < 0.92]; m = rr.size
+    arm = rng.integers(0, 2, m)
+    thk = np.log(rr + 0.03) / pitch + arm * math.pi + rng.normal(0, 0.18, m)
+    xs = (rr * np.cos(thk)) * (n / 2) + n / 2; ys = (rr * np.sin(thk)) * (n / 2) + n / 2
+    ok = (xs >= 0) & (xs < n) & (ys >= 0) & (ys < n)
+    np.add.at(kn, (ys[ok].astype(int), xs[ok].astype(int)), rng.uniform(0.3, 1.0, ok.sum()).astype(np.float32))
+    m2 = 60000
+    rr2 = rng.exponential(0.25, m2); rr2 = rr2[rr2 < 0.92]; m2 = rr2.size; th2 = rng.uniform(0, 2 * math.pi, m2)
+    xs2 = rr2 * np.cos(th2) * (n / 2) + n / 2; ys2 = rr2 * np.sin(th2) * (n / 2) + n / 2
+    np.add.at(grain, (ys2.astype(int), xs2.astype(int)), rng.uniform(0.1, 0.5, m2).astype(np.float32))
+    knots = gaussian_filter(kn, 1.3) * 6.0
+    grain = gaussian_filter(grain, 0.9) * 1.2
+    lum = disk * (0.35 + 0.9 * arms * (0.6 + 0.6 * n1)) * (1 - 0.75 * dust) + bulge + grain * disk * 0.8
     R_ = lum * 1.0 + bulge * 0.4 + knots * 0.5
     G_ = lum * 0.92 + bulge * 0.25 + knots * 0.55
     B_ = lum * (0.85 + 0.6 * arms * np.clip(r * 2, 0, 1)) + knots * 1.2
     g = np.stack([R_, G_, B_], -1).astype(np.float32) * (r < 1.0)[..., None] * np.clip((1.0 - r) * 4, 0, 1)[..., None]
     # stars of the halo
+    g = gaussian_filter(g, (1.5, 1.5, 0))
     _G['g'] = g / g.max()
     return _G['g']
 
@@ -151,6 +166,8 @@ def paste_galaxy(img, cx, cy, size, tilt, ang, gain):
     dx = xx - cx; dy = yy - cy
     ca, sa = math.cos(ang), math.sin(ang)
     u = (dx * ca + dy * sa) / (size / 2); v = (-dx * sa + dy * ca) / (size / 2) / tilt
-    px = np.clip((u + 1) * n / 2, 0, n - 1).astype(np.int32); py = np.clip((v + 1) * n / 2, 0, n - 1).astype(np.int32)
+    from scipy.ndimage import map_coordinates
+    px = np.clip((u + 1) * n / 2 - 0.5, 0, n - 1); py = np.clip((v + 1) * n / 2 - 0.5, 0, n - 1)
     inside = (np.abs(u) < 1) & (np.abs(v) < 1)
-    img[y0:y1, x0:x1] += g[py, px] * inside[..., None] * gain
+    samp = np.stack([map_coordinates(g[..., ch], [py, px], order=1) for ch in range(3)], -1)
+    img[y0:y1, x0:x1] += samp * inside[..., None] * gain

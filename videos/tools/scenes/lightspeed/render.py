@@ -71,36 +71,55 @@ def post(img, expo=1.0, bloom_k=0.6, vig=0.22, sat_k=1.1, thr=1.0):
 
 def to_u8(a): return (np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)
 
+import sitesun as SS
+_SUN = {}
+def _sun_assets():
+    if not _SUN:
+        a = np.asarray(Image.open(os.path.join(B.TEX, 'sun.jpg')).convert('RGB'), np.float32) / 255.0   # sRGB, as the site samples it
+        _SUN['tex'] = np.ascontiguousarray(a); _SUN['spots'] = SS.spots(); _SUN['proms'] = SS.prominences()
+    return _SUN
+
 def sun_at(img, c, centre, R, t, gain=1.0, rot=None, tint=(1.0, 1.0, 1.0), prom=1.0):
-    """a fiery Sun: the site's sun texture glowing (limb-darkened, turning), a corona and prominences at the limb"""
+    """the Sun as on the site (sitesun.py: the site's shader ported): surface, corona, prominence arches"""
+    A = _sun_assets()
     o, f, r, u, k = c
     centre = np.asarray(centre, float)
-    D = np.linalg.norm(np.asarray(o, float) - centre)
-    rp = k * R / math.sqrt(max(1e-9, D * D - R * R))           # radius on screen, px
-    x, y, z = proj1(c, centre)
-    if z <= 0: return
-    # corona: soft glow + rays
-    tc = np.array(tint, np.float32)
-    glow_dot(img, x, y, rp * 1.0, (1.0 * tc[0], 0.55 * tc[1], 0.22 * tc[2]), gain=0.30 * gain, halo=1.10)
-    glow_dot(img, x, y, rp * 1.0, (1.0 * tc[0], 0.6 * tc[1], 0.3 * tc[2]), gain=0.025 * gain, halo=1.45)
-    z_ = zb()
-    rot = np.eye(3) if rot is None else rot
-    B.body(img, z_, c, centre, R, rot, 'sun', np.array([0, 0, 1.0]), gain=1.25 * gain, amb=1.0, lit_k=0.0, limb=0.55,
-           tint=(tint[0], tint[1] * 0.92, tint[2] * 0.85))
-    # prominences: glowing loops standing on the limb (screen-space arcs, they breathe a little)
-    if prom > 0 and rp > 40:
-        rng = np.random.default_rng(11)
-        for q in range(9):
-            a0 = rng.uniform(0, 2 * math.pi); span = rng.uniform(0.04, 0.12); hgt = rng.uniform(0.03, 0.09) * (1 + 0.1 * math.sin(t * 0.7 + q))
-            pts = []
-            for s_ in np.linspace(0, 1, 40):
-                a = a0 + span * (s_ - 0.5)
-                rr = rp * (1.0 + hgt * math.sin(math.pi * s_) ** 0.8)
-                pts.append([x + rr * math.cos(a), y + rr * math.sin(a)])
-            for dd in (-0.004, 0.0, 0.004):
-                pp = [[x + (p_[0] - x) * (1 + dd), y + (p_[1] - y) * (1 + dd)] for p_ in pts]
-                glow_lines(img, np.array(pp), (1.0 * tc[0], 0.40 * tc[1], 0.14 * tc[2]), w=max(1.5, rp * 0.0045), gain=0.9 * gain * prom, halo=0.7)
+    oo = (np.asarray(o, float) - centre) / R
+    rot = np.eye(3) if rot is None else np.asarray(rot, float)
+    SS.k_sun(img, oo[0], oo[1], oo[2], f[0], f[1], f[2], r[0], r[1], r[2], u[0], u[1], u[2], k * 1.0,
+             np.ascontiguousarray(rot), A['tex'], A['spots'], float(t), 1.15 * gain, 0.28, float(tint[0]), float(tint[1]), float(tint[2]))
+    if prom <= 0: return
+    D = np.linalg.norm(oo)
+    rp = k / math.sqrt(max(1e-9, D * D - 1.0))
+    if rp < 30: return
+    for pts, rad, seed in A['proms']:
+        W_ = (rot @ pts.T).T * R + centre
+        # hide what is behind the globe
+        vis = []
+        for P in W_:
+            d_ = P - o; L_ = np.linalg.norm(d_); dd = d_ / L_
+            q = o - centre; bq = q @ dd; cq = q @ q - R * R; ds = bq * bq - cq
+            vis.append(not (ds > 0 and 0 < (-bq - math.sqrt(ds)) < L_ - 1e-6))
+        scr = proj_many(c, W_)
+        scr[~np.array(vis)] = np.nan
+        wpx = max(1.2, rad * rp * 0.55)
+        for m in range(len(scr) - 1):
+            fil = math.sin(m * 0.9 + seed + t * 0.35) * 0.5 + 0.5
+            col = (0.95 + 0.05 * fil, 0.22 + 0.33 * fil, 0.04 + 0.14 * fil)
+            glow_lines(img, scr[m:m + 2], (col[0] * tint[0], col[1] * tint[1], col[2] * tint[2]), w=wpx,
+                       gain=0.32 * gain * prom * (0.2 + 0.9 * fil * fil), halo=0.7)
 
+# Betelgeuse as in the «Бетельгейзе» video (scenes/betelgeuse/star.py)
+_spec_b = importlib.util.spec_from_file_location('betel_star', os.path.join(TOOLS, 'scenes', 'betelgeuse', 'star.py'))
+BST = importlib.util.module_from_spec(_spec_b); _spec_b.loader.exec_module(BST)
+def betel_img(c, t):
+    o, f, r, u, k = c
+    fov = 2 * math.atan((H / 2) / k)
+    P = np.array([1.0, 1.0, 0.0, 4.0, 10 + t * 0.6, 0.0, 0.0, 0.9, 1.0, 1.0, 2.0, 0.0, 0.0, 0.0, 1.0])
+    out = np.zeros((H, W, 3), np.float32); al = np.zeros((H, W), np.float32)
+    BST.render(np.asarray(o, np.float64), np.asarray(f, np.float64), np.asarray(r, np.float64), np.asarray(u, np.float64), fov, W, H, 1, P, out, al)
+    out = out + 0.7 * (out - gaussian_filter(out, (1.6, 1.6, 0))) * al[..., None]
+    return np.maximum(out, 0)
 
 def photon(img, c, A, Bp, u, t, size=1.0, alpha=1.0, packet=0.22, seed=0):
     """a light pulse from A to Bp at fraction u: a short electromagnetic wave packet (gold E, blue B, twisting),
@@ -528,9 +547,7 @@ def shot_stars(t):
         dd = math.exp(lerp(math.log(9.0), math.log(2.6), ease(min(1.0, (t - 80.0) / 5.5))))
         o = -BETEL * dd
         c2 = cam(o, np.zeros(3), [0, 0, 1.0], 46)
-        im2 = np.zeros((H, W, 3), np.float32)
-        starsky(im2, c2, GAL, 0.5, stars=1.0, band=0.3)
-        sun_at(im2, c2, np.zeros(3), 1.0, t, 1.0, rot=rot_axis([0.2, 0.3, 1.0], t * 0.05), tint=(1.0, 0.55, 0.42))
+        im2 = betel_img(c2, t) * 0.55 / 1.0
         img = img * (1 - g) + im2 * g
         lab['giant'] = g
     return post(img, 1.0, bloom_k=0.35, sat_k=1.15, thr=1.6), lab
