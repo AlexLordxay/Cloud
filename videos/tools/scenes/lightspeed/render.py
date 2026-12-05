@@ -101,6 +101,51 @@ def sun_at(img, c, centre, R, t, gain=1.0, rot=None, tint=(1.0, 1.0, 1.0), prom=
                 pp = [[x + (p_[0] - x) * (1 + dd), y + (p_[1] - y) * (1 + dd)] for p_ in pts]
                 glow_lines(img, np.array(pp), (1.0 * tc[0], 0.40 * tc[1], 0.14 * tc[2]), w=max(1.5, rp * 0.0045), gain=0.9 * gain * prom, halo=0.7)
 
+
+def photon(img, c, A, Bp, u, t, size=1.0, alpha=1.0, packet=0.22, seed=0):
+    """a light pulse from A to Bp at fraction u: a short electromagnetic wave packet (gold E, blue B, twisting),
+    a trail of sparks that fade behind it, and a bright head with a four-ray star"""
+    if alpha <= 0: return
+    A = np.asarray(A, float); Bp = np.asarray(Bp, float)
+    d = Bp - A; L = np.linalg.norm(d); e = d / L
+    # two axes across the path
+    q = np.array([0, 0, 1.0]) if abs(e[2]) < 0.9 else np.array([1.0, 0, 0])
+    p1 = nrm(np.cross(e, q)); p2 = np.cross(e, p1)
+    amp = 0.035 * L * size
+    s0 = max(0.0, u - packet); s1 = min(1.0, u)
+    if s1 <= s0: return
+    ss = np.linspace(s0, s1, 160)
+    env = np.sin(np.clip((ss - s0) / max(1e-6, (u - (u - packet))), 0, 1) * math.pi) ** 1.5
+    ph = ss * L / (0.06 * L) * 2 * math.pi - t * 14.0
+    base = A[None] + np.outer(ss, d)
+    Ew = base + np.outer(env * amp * np.sin(ph), p1)
+    Bw = base + np.outer(env * amp * np.sin(ph), p2)
+    glow_lines(img, proj_many(c, Ew), (1.0, 0.80, 0.42), w=2.2 * size, gain=0.9 * alpha, halo=0.8)
+    glow_lines(img, proj_many(c, Bw), (0.45, 0.75, 1.0), w=2.0 * size, gain=0.8 * alpha, halo=0.8)
+    glow_lines(img, proj_many(c, base), (1.0, 0.95, 0.85), w=1.0, gain=0.35 * alpha, halo=0.5)
+    # sparks left behind, drifting and fading
+    rng = np.random.default_rng(seed)
+    n = 70
+    sp = rng.uniform(0.0, 1.0, n) * min(u, 0.6)
+    off = rng.normal(0, 1, (n, 2)) * amp * 0.9
+    for k_ in range(n):
+        sk = u - sp[k_]
+        if sk < 0: continue
+        age = sp[k_] / 0.6
+        P = A + d * sk + p1 * off[k_, 0] * (0.4 + age) + p2 * off[k_, 1] * (0.4 + age)
+        x, y, z = proj1(c, P)
+        if z <= 0: continue
+        tw = 0.6 + 0.4 * math.sin(t * 9.0 + k_)
+        glow_dot(img, x, y, 1.6 * size, (1.0, 0.85, 0.6) if k_ % 3 else (0.6, 0.8, 1.0), gain=0.9 * alpha * (1 - age) ** 2 * tw, halo=2.0)
+    # the head: a hot core and a four-ray star
+    hx, hy, hz = proj1(c, A + d * min(1.0, u))
+    if hz > 0:
+        glow_dot(img, hx, hy, 4.5 * size, (1.0, 0.96, 0.88), gain=1.4 * alpha, halo=2.6)
+        rl = 46.0 * size * (0.85 + 0.15 * math.sin(t * 11.0))
+        for ang in (0.35, 0.35 + math.pi / 2):
+            ca, sa = math.cos(ang), math.sin(ang)
+            glow_lines(img, np.array([[hx - ca * rl, hy - sa * rl], [hx + ca * rl, hy + sa * rl]]), (1.0, 0.9, 0.75), w=1.2, gain=0.5 * alpha, halo=0.6)
+
 def zb(): return np.full((H, W), 1e30, np.float64)
 
 # ---------------------------------------------------------------- SUN: close → pull back → vanish → the last light → back
@@ -333,10 +378,9 @@ def shot_moon(t):
     lab = {'shot': 'moon', 'u': u}
     A = Mo + nrm(Em - Mo) * 0.3; Bp = Em + nrm(Mo - Em) * 1.05
     if 0 <= u <= 1.25:
-        uu = min(1.0, u)
-        seg = proj_many(c, np.array([A + (Bp - A) * q for q in np.linspace(max(0.0, uu - 0.35), uu, 30)]))
-        glow_lines(img, seg, (1.0, 0.92, 0.7), w=2.4, gain=0.9 * (1 - ramp(u, 1.0, 1.25)), halo=0.9)
-        hx, hy, _ = proj1(c, A + (Bp - A) * uu); glow_dot(img, hx, hy, 5.0, (1.0, 0.95, 0.8), gain=1.6 * (1 - ramp(u, 1.0, 1.25)), halo=3.0)
+        photon(img, c, A, Bp, min(1.0, u), t, size=1.2, alpha=1 - ramp(u, 1.0, 1.25), packet=0.3, seed=3)
+        if u >= 1.0:   # the flash as it arrives
+            x_, y_, _ = proj1(c, Bp); glow_dot(img, x_, y_, 10.0, (1.0, 0.92, 0.75), gain=1.2 * (1 - ramp(u, 1.0, 1.25)), halo=3.0)
     x, y, _ = proj1(c, Mo); lab['moon'] = [x, y]
     x, y, _ = proj1(c, Em); lab['earth'] = [x, y]
     return post(img, 1.0, bloom_k=0.55, sat_k=1.1), lab
