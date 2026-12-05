@@ -1,0 +1,11 @@
+{
+  "title": "Швидкість світла — Той самий відліт без Сонця",
+  "date": "2026-12-06T12:00:00Z",
+  "rate": 0,
+  "duration": 14.0,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "include": ["scenes/lightspeed_fly/fly.js"],
+  "audio": {}
+}

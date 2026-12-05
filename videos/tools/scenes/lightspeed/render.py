@@ -1,8 +1,8 @@
 # «Швидкість світла» — every frame (1080x1920, 30 fps). One continuous flight with the light, no hard cuts
 # (the shots overlap ~0.4 s and dissolve while the camera moves). Video seconds = voice + 0.3.
-#   SUN     0–13.9   the Sun close (granulation, spots) → pull back: the Sun up, the Earth down → the Sun vanishes,
+#   SUN     0–13.9   the site's Sun close → pull back: the Sun up, the Earth down → the Sun vanishes,
 #                    the last light runs to the Earth (8:20) → the Earth goes dark → the Sun is back
-#   WAVE    13.6–31.2 flying beside the light: an electromagnetic wave (E gold, B blue), the stars streak
+#   WAVE    13.6–31.2 flying with the light: the wave leaves the Sun, wide, close at speed past Venus, on to the Earth
 #   EARTH   30.9–36.4 a beam circles the Earth 7.5 times in one second
 #   JUPITER 36.1–57.0 Io slides into Jupiter's shadow → zoom out to the Sun, the Earth's orbit near/far: the delay
 #   MOON    56.7–60.5 a pulse from the Moon to the Earth: 1.3 s
@@ -169,118 +169,303 @@ def photon(img, c, A, Bp, u, t, size=1.0, alpha=1.0, packet=0.22, seed=0):
 def zb(): return np.full((H, W), 1e30, np.float64)
 
 
-# ---------------------------------------------------------------- SITE: the first shot is the site's own Sun
-# (recorded with rec.js from the live planetarium: scenes/lightspeed_sun, work/lightspeed_sun/frames, 0–8.4 s)
-SITE_DIR = os.path.join(TOOLS, 'work', 'lightspeed_sun', 'frames')
-def shot_site(t):
-    i = min(251, max(0, int(round(t * FPS))))
-    im = np.asarray(Image.open(os.path.join(SITE_DIR, f'f_{i:05d}.jpg')).convert('RGB'), np.float32) / 255.0
-    return im, {'shot': 'site'}
+# ---------------------------------------------------------------- the site's Sun, all the way to 31 s
+# The Sun in SUN and WAVE is the site's own (recorded with rec.js: scenes lightspeed_fly / lightspeed_flyb (the same
+# flight with the Sun hidden, for its vanishing) / lightspeed_wave). The cameras are made here and written to each
+# scene's cams.json (python3 render.py cams), so the recorded Sun and the drawings on top (the Earth, the light,
+# the wave, Venus) are seen through the very same camera. Our coords: the Sun at 0, radius 1; site = (x, z, -y) * R.
+FLY = {k: os.path.join(TOOLS, 'work', k, 'frames') for k in ('lightspeed_fly', 'lightspeed_flyb', 'lightspeed_wave')}
+UPZ = np.array([0.0, 0.0, 1.0])
+def site_img(name, t):
+    i = int(round(t * FPS))
+    return np.asarray(Image.open(os.path.join(FLY[name], f'f_{i:05d}.jpg')).convert('RGB'), np.float32) / 255.0
+
+def over(site, img, alpha=None, **kw):
+    """the drawings (linear HDR, black background) graded as everywhere else, then laid over the recorded picture
+    (screen); alpha: where a body covers the recorded sky"""
+    o = post(img, **kw)
+    if alpha is not None: site = site * (1 - alpha[..., None])
+    return 1 - (1 - site) * (1 - o)
+
+def body_alpha(z):
+    return gaussian_filter((z < 1e29).astype(np.float32), 0.6)
+
+def _odir(az, el):                      # the camera's direction from the Sun
+    return np.array([math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)])
+
+def _down(f, a):                        # turn a view direction down by a (no roll: up stays z)
+    r = nrm(np.cross(f, UPZ)); u = np.cross(r, f)
+    return nrm(f * math.cos(a) - u * math.sin(a))
 
 # ---------------------------------------------------------------- SUN: close → pull back → vanish → the last light → back
-EARTH_X = 24.0; EARTH_R = 1.1
+# 0–8.4 the camera of the first shot (az −18→−8°, el 8→4°, 6.2→5.3 R); then it backs straight away, tipping down a
+# little: the Sun rises to the top, the Earth comes in below (half lit: the camera looks across the Sun–Earth line).
+AZ1, EL1 = math.radians(-8.0), math.radians(4.0)
+D2 = 41.5                                   # the camera's distance at the end of the pull-back (R)
+PITCH2 = math.atan(530 / (960 / math.tan(math.radians(22.5))))     # the Sun at y≈430
+TH_E = PITCH2 + math.atan(160 / (960 / math.tan(math.radians(22.5))))   # the Earth at y≈1120
+_o2 = D2 * _odir(AZ1, EL1)
+EARTH_P = _o2 + D2 * math.cos(TH_E) * _down(nrm(-_o2), TH_E)          # 12 R from the Sun, at a right angle
+EARTH_R = 1.7
 T_VANISH, T_ARRIVE, T_BACK = 10.2, 13.2, 13.45
+
+def sun_pose(t):
+    if t <= 8.4:
+        e = ease(max(0.0, t / 8.4))
+        o = lerp(6.2, 5.3, e) * _odir(math.radians(lerp(-18, -8, e)), math.radians(lerp(8, 4, e)))
+        return o, np.zeros(3), UPZ, 45.0
+    k = ease(min(1.0, (t - 8.4) / 1.8))
+    d = 5.3 * (D2 / 5.3) ** k + 0.3 * max(0.0, t - 10.2)
+    o = d * _odir(AZ1, EL1)
+    return o, o + _down(nrm(-o), PITCH2 * k) * 10.0, UPZ, 45.0
+
 def sun_cam(t):
-    c1o = np.array([0.0, -6.6 + 0.8 * ease(min(1.0, t / 8.4)), 0.5]); c1t = np.array([0.0, 0.0, 0.0])
-    c2o = np.array([EARTH_X * 0.5, -36.0, 5.0]); c2t = np.array([EARTH_X * 0.5, 0.0, 0.0])
-    k = ease(min(1.0, max(0.0, (t - 8.4) / 1.8)))
-    kk = k ** 1.6
-    o = c1o + (c2o - c1o) * kk
-    tg = c1t + (c2t - c1t) * k
-    return cam(o, tg, [-1.0, 0, 0.0], lerp(40.0, 46.0, k))
+    o, tg, up, fov = sun_pose(t); return cam(o, tg, up, fov)
 
 def shot_sun(t):
     c = sun_cam(t)
+    site = site_img('lightspeed_fly', t)
+    # the Sun goes out (the recorded flight without it) and comes back
+    sg = (1 - ramp(t, T_VANISH, T_VANISH + 0.25)) + ramp(t, T_BACK, T_BACK + 0.5)
+    if sg < 0.999:
+        b = site_img('lightspeed_flyb', t) ** 2.2
+        site = (b + (site ** 2.2 - b) * min(1.0, sg)) ** (1 / 2.2)
     img = np.zeros((H, W, 3), np.float32)
-    starsky(img, c, GAL, 0.7, stars=1.0, band=0.25)
-    # the Sun: gone between T_VANISH and T_BACK
-    sg = 1.0 * (1 - ramp(t, T_VANISH, T_VANISH + 0.25)) + 1.0 * ramp(t, T_BACK, T_BACK + 0.5)
-    rot = rot_axis([0.1, 0.2, 1.0], t * 0.03) @ B.rot_x(math.pi / 2)
-    if sg > 0.01: sun_at(img, c, np.zeros(3), 1.0, t, sg, rot)
-    # the flash as it goes
-    fl = math.exp(-((t - T_VANISH) / 0.18) ** 2)
-    xs, ys, zs = proj1(c, np.zeros(3))
-    if fl > 0.01: glow_dot(img, xs, ys, 30.0, (1.0, 0.85, 0.6), gain=2.2 * fl, halo=4.0)
-    # the Earth: lit until the last light reaches it
     lab = {'shot': 'sun'}
-    if t > 7.6:
-        Ep = np.array([EARTH_X, 0.0, 0.0])
-        sdir = nrm(-Ep)
-        front = (t - T_VANISH) / (T_ARRIVE - T_VANISH) * EARTH_X if t > T_VANISH else -1
-        dark = ramp(t, T_ARRIVE - 0.05, T_ARRIVE + 0.35) * (1 - ramp(t, T_BACK + 0.3, T_BACK + 0.9))
+    xs, ys, _ = proj1(c, np.zeros(3)); lab['sun'] = [xs, ys]
+    fl = math.exp(-((t - T_VANISH) / 0.18) ** 2)
+    if fl > 0.01: glow_dot(img, xs, ys, 30.0, (1.0, 0.85, 0.6), gain=2.2 * fl, halo=4.0)
+    al = None
+    if t > 8.6:
         z = zb()
-        rotE = B.rot_z(t * 0.4) @ B.rot_x(math.radians(23.4))
-        B.body(img, z, c, Ep, EARTH_R, rotE, 'earth_day_2k', sdir, gain=1.6, amb=0.01, atm=(0.35, 0.6, 1.0), atm_k=1.2,
-               lit_k=1.0 - 0.97 * dark)
-        x, y, zz = proj1(c, Ep); lab['earth'] = [x, y]
-        lab['sun'] = [xs, ys]
-        # the last light: a thin shell running out
+        dark = ramp(t, T_ARRIVE - 0.05, T_ARRIVE + 0.35)          # (the Sun's back, but its light is 8 min away)
+        rotE = B.rot_z(t * 0.4 + 2.2) @ B.rot_x(math.radians(23.4))
+        B.body(img, z, c, EARTH_P, EARTH_R, rotE, 'earth_day_2k', nrm(-EARTH_P), gain=1.6, amb=0.01, atm=(0.35, 0.6, 1.0),
+               atm_k=1.2, lit_k=1.0 - 0.97 * dark)
+        al = body_alpha(z)
+        xe, ye, _ = proj1(c, EARTH_P)
+        D = np.linalg.norm(c[0] - EARTH_P); lab['earth'] = [xe, ye, c[4] * EARTH_R / D]
+        # the last light: a ring running out from the Sun, reaching the Earth at T_ARRIVE
         if T_VANISH < t < T_ARRIVE + 0.6:
-            de = np.linalg.norm(c[0] - np.array([EARTH_X * 0.5, 0.0, 0.0]))
-            rr_px = front * c[4] / max(1e-6, np.linalg.norm(c[0]))
-            pts = np.array([[xs + rr_px * math.cos(a), ys + rr_px * math.sin(a)] for a in np.linspace(0, 2 * math.pi, 361)])
-            glow_lines(img, pts, (1.0, 0.85, 0.55), w=1.6, gain=0.7 * (1 - ramp(t, T_ARRIVE, T_ARRIVE + 0.6)), halo=1.4)
-            lab['front'] = float(min(1.0, front / EARTH_X))
-    return post(img, 1.0, bloom_k=0.35, thr=1.6), lab
+            fr = (t - T_VANISH) / (T_ARRIVE - T_VANISH)
+            rr = fr * math.hypot(xe - xs, ye - ys)
+            pts = np.array([[xs + rr * math.cos(a), ys + rr * math.sin(a)] for a in np.linspace(0, 2 * math.pi, 361)])
+            glow_lines(img, pts, (1.0, 0.85, 0.55), w=1.8, gain=0.75 * (1 - ramp(t, T_ARRIVE, T_ARRIVE + 0.6)), halo=1.4)
+            lab['front'] = float(min(1.0, fr))
+    return over(site, img, al, expo=1.0, bloom_k=0.35, thr=1.6), lab
 
-# ---------------------------------------------------------------- WAVE: flying with the light
+# ---------------------------------------------------------------- WAVE: flying with the light (13.6–31.2)
+#   13.6 the packet leaves the Sun, coming at us; the camera swings round it (E gold, B blue)
+#   17.6 pull out wide: a thread of light in the empty dark, the Sun falling behind
+#   20.8 close beside it at full speed, the dust streaks; Venus rushes past behind the wave
+#   27.6 the camera falls behind, the light runs on to a blue dot — the Earth
 _ST = {}
 def tube_stars():
     if 'p' not in _ST:
         rng = np.random.default_rng(5)
-        n = 2600
-        p = np.stack([rng.uniform(-40, 520, n), rng.normal(0, 9, n), rng.normal(0, 9, n)], 1)
-        p[np.hypot(p[:, 1], p[:, 2]) < 1.5, 1] += 4.0
+        n = 3200
+        p = np.stack([rng.uniform(-40, 260, n), rng.normal(0, 10, n), rng.normal(0, 10, n)], 1)
+        p[np.hypot(p[:, 1], p[:, 2]) < 2.0, 1] += 5.0
         _ST['p'] = p; _ST['m'] = rng.uniform(0.2, 1.0, n) ** 3
     return _ST['p'], _ST['m']
 
 T_W0, T_W1 = 13.6, 31.2
-def wave_x(t):
-    """the wave packet's centre along x: leaves the Sun, then flies at a steady screen speed"""
-    k = (t - T_W0)
-    return 1.5 + 6.0 * k + 0.0 * k * k
+WV = 6.0
+def wave_x(t): return 1.2 + WV * (t - T_W0)
+
+def look_two(o, A, Bq, w, ang, fov):
+    """a pose at o that sees A and Bq: aimed at the point w of the way from A to Bq and rolled so that A→Bq runs at
+    ang degrees on screen (counter-clockwise from 'right')"""
+    o = np.asarray(o, float); A = np.asarray(A, float); Bq = np.asarray(Bq, float)
+    f = nrm(A + (Bq - A) * w - o)
+    r = nrm(np.cross(f, UPZ)); u = np.cross(r, f)
+    def scr(Q):
+        d = Q - o; z = d @ f; return np.array([d @ r / z, d @ u / z])
+    v = scr(Bq) - scr(A)
+    th = math.atan2(v[1], v[0]) - math.radians(ang)
+    return o, f, -r * math.sin(th) + u * math.cos(th), fov
+
+def _mix(p, q, k):
+    if k <= 0: return p
+    if k >= 1: return q
+    return (p[0] + (q[0] - p[0]) * k, nrm(p[1] + (q[1] - p[1]) * k), nrm(p[2] + (q[2] - p[2]) * k), p[3] + (q[3] - p[3]) * k)
+
+def _P(t): return np.array([wave_x(t), 0.0, 0.0])
+def _head(t): return _P(t) + np.array([3.6, 0.0, 0.0])
+def axis_pose(o, xa, ang, fov):
+    """aimed at the path at x = xa, rolled so that the light's direction runs at ang degrees on screen (−90: down)"""
+    return look_two(o, np.array([xa - 0.5, 0, 0]), np.array([xa + 0.5, 0, 0]), 0.5, ang, fov)
+def _orb(x, rho, ph):
+    ph = math.radians(ph); return np.array([x, rho * math.cos(ph), rho * math.sin(ph)])
+# The light runs DOWN the screen all through (the Sun at the top, as in the shot before; the Earth at the bottom):
+# the camera's up is −x, with a little roll for life.
+def rolled(o, tg, roll):
+    f = nrm(tg - o); r = nrm(np.cross(f, -XAX)); u = np.cross(r, f)
+    a = math.radians(roll)
+    return o, f, -r * math.sin(a) + u * math.cos(a)
+XAX = np.array([1.0, 0.0, 0.0])
+def pose_a(t):                          # the packet leaves the Sun, coming at us; we swing out to its side
+    e = sm((t - 13.6) / 3.8)
+    X = wave_x(t)
+    o = _orb(X + lerp(10.0, 1.0, e), lerp(2.4, 12.0, e ** 1.2), lerp(215.0, 195.0, e))
+    return rolled(o, np.array([X + lerp(-1.0, 4.5, e ** 0.7), 0, 0]), lerp(-6.0, 6.0, e)) + (52.0,)
+def pose_b(t):                          # wide: a thread of light in the dark, the Sun far behind it, up
+    e = sm((t - 17.4) / 3.6)
+    X = wave_x(t)
+    o = _orb(X * 0.5 + lerp(-3.0, 3.0, e), lerp(88.0, 80.0, e), lerp(196.0, 186.0, e))
+    return rolled(o, np.array([(X + 3.6) * 0.71, 0, 0]), lerp(8.0, -6.0, e)) + (50.0,)
+def pose_c(t):                          # close beside it at full speed, circling round it a little
+    e = sm((t - 21.0) / 6.6)
+    X = wave_x(t)
+    o = _orb(X + lerp(-1.0, 1.5, e), 5.2, lerp(205.0, 160.0, e))
+    return rolled(o, np.array([X + 2.8, 0, 0]), lerp(-12.0, 10.0, e)) + (54.0,)
+T_D = 27.6
+def _cam_x(t):
+    """where the camera is along the path: with the packet until T_D, then falling behind (speed → 15 %)"""
+    if t <= T_D: return wave_x(t)
+    s = t - T_D; T = 2.0
+    x = min(s, T) / T
+    a = T * (x ** 3 - 0.5 * x ** 4)                        # ∫ smoothstep
+    return wave_x(T_D) + WV * (s - 0.85 * (a + max(0.0, s - T)))
+EARTH_W = np.array([wave_x(T_W1) + 7.0, 0.0, 0.0])
+def pose_d(t):                          # the camera slows and pulls away; the light runs on, down to the Earth
+    k = sm((t - T_D) / 2.4)
+    o = _orb(_cam_x(t) + lerp(1.5, 8.0, k), lerp(5.2, 34.0, k), 160.0)
+    k2 = sm((t - T_D) / 3.2)
+    return rolled(o, np.array([lerp(wave_x(t) + 2.8, EARTH_W[0] - 4.0, k2), 0, 0]), lerp(10.0, 4.0, k)) + (lerp(54.0, 48.0, k),)
+
+# The wave's own frame (x along the path) sits in the Sun shot's frame by WQ (p_sun = WQ @ p_wave): the path leaves the
+# Sun down the screen and towards the camera of the Sun shot, and the wave shot starts from that very camera (the two
+# recordings then match through the dissolve, the Sun in the same place), diving in to the wave.
+def _wq():
+    o, tg, up, fov = sun_pose(T_W0); f = nrm(tg - o); r = nrm(np.cross(f, up)); u = np.cross(r, f)
+    ex = nrm(-f * 0.75 - u * 0.65)
+    ez = nrm(UPZ - (UPZ @ ex) * ex); ey = np.cross(ez, ex)
+    return np.stack([ex, ey, ez], 1)
+WQ = _wq()
+def _start_pose():
+    o, tg, up, fov = sun_pose(T_W0)
+    return WQ.T @ o, WQ.T @ nrm(tg - o), WQ.T @ nrm(up), fov
+
+def _cr(p0, p1, p2, p3, u):             # Catmull-Rom
+    return 0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u ** 3)
+def _akeys():
+    o0, f0, u0, fov0 = _start_pose(); P0 = _P(T_W0)
+    ks = [(T_W0, o0 - P0, o0 + f0 * np.linalg.norm(o0) - P0, 0.0, fov0)]
+    #      t     camera (rel. to the packet)   aim (rel.)            roll  fov
+    for t, x, rho, ph, ax, roll, fov in ((14.7, 12.0, 4.0, 215.0, 0.0, -6.0, 50.0), (15.7, 8.0, 6.5, 210.0, 2.4, -2.0, 51.0),
+                                         (16.6, 4.0, 9.5, 200.0, 3.8, 3.0, 52.0), (17.4, 1.0, 12.0, 195.0, 4.5, 6.0, 52.0)):
+        ks.append((t, _orb(x, rho, ph), np.array([ax, 0.0, 0.0]), roll, fov))
+    return ks
+AKEYS = None
+def _dive(t):
+    """the Sun shot's camera dives in to the packet as it leaves the Sun, then swings out to its side"""
+    global AKEYS
+    if AKEYS is None: AKEYS = _akeys()
+    ts = [k[0] for k in AKEYS]
+    tt = min(max(t, ts[0]), ts[-1])
+    i = max(0, min(len(ts) - 2, int(np.searchsorted(ts, tt, 'right')) - 1))
+    u = (tt - ts[i]) / (ts[i + 1] - ts[i])
+    g = lambda n, j: np.asarray(AKEYS[min(max(n, 0), len(AKEYS) - 1)][j], float)
+    orel = _cr(g(i - 1, 1), g(i, 1), g(i + 1, 1), g(i + 2, 1), u)
+    trel = _cr(g(i - 1, 2), g(i, 2), g(i + 1, 2), g(i + 2, 2), u)
+    roll = lerp(AKEYS[i][3], AKEYS[i + 1][3], u); fov = lerp(AKEYS[i][4], AKEYS[i + 1][4], u)
+    P = _P(t); o = P + orel; tg = P + trel
+    o_, f, up = rolled(o, tg, roll)
+    k0 = sm((t - T_W0) / 1.1)               # the start's own up (the Sun shot's) turning into the path's
+    if k0 < 1:
+        u0 = _start_pose()[2]
+        up = nrm(u0 + (up - u0) * k0)
+        r = nrm(np.cross(f, up)); up = np.cross(r, f)
+    return o, f, up, fov
+
+def wave_pose(t):
+    p = _dive(t)
+    p = _mix(p, pose_b(t), sm((t - 16.9) / 1.7))
+    p = _mix(p, pose_c(t), sm((t - 20.3) / 1.8))
+    p = _mix(p, pose_d(t), sm((t - T_D) / 0.8))
+    o, f, up, fov = p
+    return o, o + f * 10.0, up, float(fov)
 
 def wave_cam(t):
-    X = wave_x(t)
-    k = ease(min(1.0, (t - T_W0) / 3.0))
-    o = np.array([X - lerp(3.0, 6.5, k), lerp(-3.2, -5.2, k), lerp(1.2, 1.8, k)])
-    return cam(o, np.array([X + 1.5, 0.0, 0.0]), [0, 0, 1.0], 52)
+    o, tg, up, fov = wave_pose(t); return cam(o, tg, up, fov)
 
-def shot_wave(t):
-    c = wave_cam(t); cp = wave_cam(t - 1 / 30.0 * 2.5)
-    img = np.zeros((H, W, 3), np.float32)
-    starsky(img, c, GAL, 0.55, stars=0.8, band=0.25)
-    # streaking dust/stars around the path
-    P, M = tube_stars()
-    a = proj_many(c, P); b = proj_many(cp, P)
-    lay = Image.new('L', (W, H), 0); d = ImageDraw.Draw(lay)
-    ok = np.isfinite(a).all(1) & np.isfinite(b).all(1)
-    for i in np.where(ok)[0]:
-        x0, y0 = a[i]; x1, y1 = b[i]
-        if -50 < x0 < W + 50 and -50 < y0 < H + 50 and abs(x1 - x0) < 600 and abs(y1 - y0) < 600:
-            d.line((x0, y0, x1, y1), fill=int(120 + 135 * M[i]), width=2 if M[i] > 0.5 else 1)
-    st = np.asarray(lay, np.float32)[..., None] / 255.0 * np.array([0.75, 0.85, 1.0], np.float32) * 0.6
-    img += st
-    # the Sun behind, receding
-    if wave_x(t) < 120:
-        sun_at(img, c, np.zeros(3), 1.0, t, 1.0)
-    # the wave: E (gold, xz plane) and B (blue, xy plane), a packet ~14 units long
-    X = wave_x(t)
-    xs = np.linspace(X - 9.0, X + 5.0, 520)
+def _behind(t, x, y, dist):
+    """the point at dist along the ray through screen (x, y) of the wave camera at t"""
+    o, f, r, u, k = wave_cam(t)
+    return o + dist * nrm(f + (x - W / 2) / k * r - (y - H / 2) / k * u)
+VENUS_P = _behind(23.6, 800, 1150, 30.0); VENUS_R = 4.6
+
+def wave_lines(img, c, t, X, a_in, near=1.0):
+    xs = np.linspace(X - 9.0, X + 5.0, 560)
     env = np.exp(-((xs - (X - 2.0)) / 5.0) ** 4) * (xs > 1.05)
     ph = (xs - X) * 2 * math.pi / 1.6 - t * 9.0
     Ez = np.stack([xs, np.zeros_like(xs), 0.85 * env * np.sin(ph)], 1)
     By = np.stack([xs, 0.85 * env * np.sin(ph), np.zeros_like(xs)], 1)
     axis = np.stack([xs, np.zeros_like(xs), np.zeros_like(xs)], 1)
-    a_in = ramp(t, T_W0 + 0.2, T_W0 + 1.0)
-    glow_lines(img, proj_many(c, axis), (1.0, 1.0, 1.0), w=1.4, gain=0.35 * a_in, halo=0.6)
-    glow_lines(img, proj_many(c, Ez), (1.0, 0.78, 0.40), w=3.4, gain=0.85 * a_in, halo=0.9)
-    glow_lines(img, proj_many(c, By), (0.45, 0.75, 1.0), w=3.4, gain=0.8 * a_in, halo=0.9)
-    # the front of the packet: a bright photon head
+    w = 1.2 + 2.2 * near
+    glow_lines(img, proj_many(c, axis), (1.0, 1.0, 1.0), w=1.2, gain=0.35 * a_in, halo=0.6)
+    glow_lines(img, proj_many(c, Ez), (1.0, 0.78, 0.40), w=w, gain=0.85 * a_in, halo=0.9)
+    glow_lines(img, proj_many(c, By), (0.45, 0.75, 1.0), w=w, gain=0.8 * a_in, halo=0.9)
     hx, hy, hz = proj1(c, np.array([X + 3.6, 0.0, 0.0]))
-    glow_dot(img, hx, hy, 6.0, (1.0, 0.95, 0.85), gain=1.5 * a_in, halo=3.0)
-    lab = {'shot': 'wave', 'head': [hx, hy]}
-    return post(img, 1.0, bloom_k=0.6), lab
+    if hz > 0: glow_dot(img, hx, hy, 3.0 + 3.0 * near, (1.0, 0.95, 0.85), gain=1.5 * a_in, halo=3.0)
+    return hx, hy
+
+def shot_wave(t):
+    c = wave_cam(t); cp = wave_cam(t - 1 / 30.0 * 2.5)
+    site = site_img('lightspeed_wave', t)
+    img = np.zeros((H, W, 3), np.float32)
+    lab = {'shot': 'wave'}
+    # Venus, far side of the path (the wave passes in front of it)
+    z = zb()
+    if 20.5 < t < 27.0:
+        rotV = B.rot_z(0.3) @ B.rot_x(math.radians(177.0))
+        B.body(img, z, c, VENUS_P, VENUS_R, rotV, 'venus_atmosphere', nrm(-VENUS_P), gain=1.15, amb=0.004,
+               atm=(1.0, 0.85, 0.6), atm_k=0.9)
+        xv, yv, zv = proj1(c, VENUS_P)
+        if zv > 0: lab['venus'] = [xv, yv, c[4] * VENUS_R / np.linalg.norm(c[0] - VENUS_P)]
+    al = body_alpha(z)
+    # the dust streaking past (longer the faster we go)
+    P, M = tube_stars()
+    a = proj_many(c, P); b = proj_many(cp, P)
+    lay = Image.new('L', (W, H), 0); d = ImageDraw.Draw(lay)
+    ok = np.isfinite(a).all(1) & np.isfinite(b).all(1)
+    zc = (P - c[0]) @ c[1]
+    for i in np.where(ok & (zc > 0.5))[0]:
+        x0, y0 = a[i]; x1, y1 = b[i]
+        if -50 < x0 < W + 50 and -50 < y0 < H + 50 and abs(x1 - x0) < 700 and abs(y1 - y0) < 700:
+            d.line((x0, y0, x1, y1), fill=int(110 + 145 * M[i]), width=2 if M[i] > 0.5 else 1)
+    st = np.asarray(lay, np.float32)[..., None] / 255.0 * np.array([0.75, 0.85, 1.0], np.float32) * 0.55
+    img += st * (1 - al[..., None])
+    # the Earth ahead at the end: a blue dot growing
+    if t > T_D - 0.5:
+        xe, ye, ze = proj1(c, EARTH_W)
+        if ze > 0:
+            ea = ramp(t, T_D - 0.5, T_D + 1.0)
+            glow_dot(img, xe, ye, 3.0 + 2.0 * ramp(t, T_D, T_W1), (0.35, 0.6, 1.0), gain=1.3 * ea, halo=2.5)
+            lab['earthdot'] = [xe, ye]
+    X = wave_x(t)
+    a_in = ramp(t, T_W0 + 0.1, T_W0 + 0.9)
+    near = 1.0 - ramp(t, 17.6, 19.0) * (1 - ramp(t, 20.9, 22.2)) - 0.5 * ramp(t, T_D + 0.5, T_W1)
+    hx, hy = wave_lines(img, c, t, X, a_in, near)
+    lab['head'] = [hx, hy]
+    return over(site, img, al, expo=1.0, bloom_k=0.6), lab
+
+def cams_json():
+    """the cameras for the recorded flights (site coords are made in fly.js)"""
+    def put(name, pose, t0, t1):
+        i0, i1 = int(round(t0 * FPS)), int(round(t1 * FPS))
+        cams = []
+        for i in range(i0, i1 + 1):
+            o, tg, up, fov = pose(i / FPS)
+            if name == 'lightspeed_wave': o, tg, up = WQ @ o, WQ @ tg, WQ @ up
+            cams.append([round(float(v), 6) for v in (*o, *tg, *up)] + [fov])
+        p = os.path.join(TOOLS, 'scenes', name, 'cams.json')
+        json.dump({'i0': i0, 'cams': cams}, open(p, 'w'))
+        print(name, i0, i1)
+    put('lightspeed_fly', sun_pose, 0.0, 14.1)
+    put('lightspeed_flyb', sun_pose, 0.0, 14.1)
+    put('lightspeed_wave', wave_pose, 13.5, 31.4)
 
 # ---------------------------------------------------------------- EARTH: 7.5 times round in one second
 T_E0, T_E1 = 30.9, 36.4
@@ -605,7 +790,7 @@ def shot_night(t):
     return post(img, 1.0, bloom_k=0.6, sat_k=1.05), {'shot': 'night'}
 
 # ---------------------------------------------------------------- the timeline
-SHOTS = [(0.0, 8.4, shot_site), (7.8, 13.9, shot_sun), (13.6, 31.2, shot_wave), (30.9, 36.4, shot_earth), (36.1, 57.0, shot_jupiter),
+SHOTS = [(0.0, 13.9, shot_sun), (13.6, 31.2, shot_wave), (30.9, 36.4, shot_earth), (36.1, 57.0, shot_jupiter),
          (56.7, 60.5, shot_moon), (60.2, 67.0, shot_mars), (66.8, 74.9, shot_voyager), (74.5, 85.7, shot_stars),
          (85.3, 94.9, shot_m31), (94.5, DUR + 1, shot_night)]
 
@@ -640,6 +825,8 @@ def jsonable(d):
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
+    if len(sys.argv) > 1 and sys.argv[1] == 'cams':
+        cams_json(); sys.exit()
     if len(sys.argv) > 1 and sys.argv[1] == 'still':
         sp = os.environ.get('STILL_DIR', '/tmp')
         for a in sys.argv[2:]:

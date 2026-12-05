@@ -1,0 +1,11 @@
+{
+  "title": "Швидкість світла — Сонце з сайту за хвилею",
+  "date": "2026-12-06T12:00:00Z",
+  "rate": 0,
+  "duration": 31.3,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "include": ["scenes/lightspeed_fly/fly.js"],
+  "audio": {}
+}
