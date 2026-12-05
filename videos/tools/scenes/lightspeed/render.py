@@ -303,7 +303,7 @@ def io_pos(t):
 def jup_cam(t):
     k = (t - T_J0)
     # close: beside Jupiter, Io coming round towards the shadow; then zoom out (52.8 → 56.6) to the top view
-    o1 = np.array([-5.5 + 0.05 * k, -12.5 + 0.08 * k, 2.6]); t1 = np.array([2.6, 0.0, 0.0]); u1 = np.array([-1.0, 0, 0.0])
+    o1 = np.array([-8.5 + 0.05 * k, -10.5 + 0.08 * k, 2.6]); t1 = np.array([2.4, 0.0, 0.0]); u1 = np.array([-1.0, 0, 0.0])
     z = ease(min(1.0, max(0.0, (t - 52.8) / 3.8)))
     if z <= 0: return cam(o1, t1, u1, 48)
     t2 = np.array([-2.6 * AU_RJ, 0.0, 0.0])
@@ -365,9 +365,9 @@ def shot_jupiter(t):
 T_M0, T_M1 = 56.7, 60.5
 def shot_moon(t):
     k = (t - T_M0) / (T_M1 - T_M0)
-    Em = np.zeros(3); Mo = np.array([14.0, 3.0, 2.0])
+    Em = np.zeros(3); Mo = np.array([12.0, 2.5, 1.6])
     s = nrm(np.array([0.4, -1.0, 0.25]))
-    c = cam(np.array([lerp(6.5, 7.5, k), -17.0, lerp(3.2, 2.6, k)]), np.array([7.0, 1.5, 1.0]), [-1.0, 0, 0], 50)
+    c = cam(np.array([lerp(4.0, 5.0, k), -20.0, lerp(3.2, 2.6, k)]), np.array([4.5, 1.2, 0.8]), [-1.0, 0, 0], 50)
     img = np.zeros((H, W, 3), np.float32)
     starsky(img, c, GAL, 0.6, stars=1.0, band=0.3)
     z = zb()
@@ -431,7 +431,7 @@ def shot_voyager(t):
     sundir = np.array([-1.0, 0.02, 0.05])
     c = cam(np.array([lerp(7.0, 9.5, ease(k)), lerp(-8.5, -11.0, ease(k)), lerp(3.5, 4.5, k)]), np.array([-1.5, 0.0, -2.0]), [0, 0, 1.0], 48)
     img = np.zeros((H, W, 3), np.float32)
-    starsky(img, c, GAL, 0.8, stars=1.2, band=0.4)
+    starsky(img, c, rot_axis([0.9, 0.1, 0.4], 0.8) @ GAL, 0.8, stars=1.2, band=0.4)
     # the Sun: just the brightest star now, far behind the dish
     xs, ys, _ = proj1(c, sundir * 1e6)
     glow_dot(img, xs, ys, 3.0, (1.0, 0.9, 0.75), gain=4.0, halo=3.0)
@@ -554,17 +554,27 @@ def shot_night(t):
         tt, tid, m = TN.load(); _ST['town'] = (tt, tid, (m['az0'], m['el1'], m['res']))
     tt, tid, meta = _ST['town']
     k = (t - T_N0) / (DUR - T_N0)
-    camg = (lerp(205.0, 214.0, ease(k)), lerp(15.0, 13.0, ease(k)), 56.0)
+    camg = (lerp(205.0, 214.0, ease(k)), lerp(23.0, 21.0, ease(k)), 56.0)
     img, ex = LD.render(camg, -32.0, 20.0, t, town=tt, tid=tid, town_meta=meta, clouds_cov=(0.0, 0.0), wind_t=t,
-                        snow=0.5, ripple=0.01, lights_on=0.75, lamp_k=0.05, reeds=1.0, skym=True)
+                        snow=0.5, ripple=0.01, lights_on=0.75, lamp_k=0.14, reeds=1.0, skym=True)
     sky_mask = ex['skym']
     # the stars and the Milky Way over the sky part
     yaw, pitch = math.radians(camg[0]), math.radians(camg[1])
     f = np.array([math.sin(yaw) * math.cos(pitch), math.cos(yaw) * math.cos(pitch), math.sin(pitch)])
     c = cam_dir(np.zeros(3), f, [0, 0, 1.0], camg[2])
     st = np.zeros((H, W, 3), np.float32)
-    starsky(st, c, rot_axis([0.5, 0.2, 1.0], 1.1), 1.0, stars=2.0, band=0.12)
-    img = img * 2.5 + st * sky_mask[..., None] * 0.9
+    starsky(st, c, rot_axis([0.5, 0.2, 1.0], 1.1), 1.0, stars=3.2, band=0.0)
+    band = np.zeros((H, W, 3), np.float32)
+    starsky(band, c, rot_axis([0.5, 0.2, 1.0], 1.1), 1.0, stars=0.0, band=0.6)
+    # the Milky Way with a deep black point (no milky veil): only its bright structure stays, a little warmer in the core
+    lumb = band.mean(axis=2, keepdims=True)
+    floor = np.percentile(lumb, 68)
+    band = np.clip(band - floor, 0, None) * 0.4 * np.array([1.05, 1.0, 1.1], np.float32)
+    # a faint town glow along the horizon (it separates the dark shore from the sky)
+    yy = np.arange(H, dtype=np.float32)[:, None]
+    hz_y = H / 2 + c[4] * math.tan(math.radians(camg[1]))
+    glow = np.exp(-np.clip(hz_y - yy, 0, None) / 160.0)[..., None] * np.array([0.06, 0.035, 0.02], np.float32)
+    img = img * 2.5 + (st + band + glow) * sky_mask[..., None]
     return post(img, 1.0, bloom_k=0.6, sat_k=1.05), {'shot': 'night'}
 
 # ---------------------------------------------------------------- the timeline
