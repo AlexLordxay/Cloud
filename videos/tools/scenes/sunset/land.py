@@ -237,7 +237,7 @@ def k_frame(img, yaw, pitch, fovk, sky, trv, az0, az1, el0, el1,
             sun_az, sun_el, esun, amb_f, amb_up, hz_col,
             cl_a, cl_b, wind_t, cl_cov, cl_cir,
             town, tid, t_az0, t_el1, t_res, town_k, lights_on, t_sec,
-            snow, ripple, Tod, sx, sy, sz, lamp_k, reeds, mk):
+            snow, ripple, Tod, sx, sy, sz, lamp_k, reeds, mk, skm):
     Hh, Ww = img.shape[0], img.shape[1]
     cy, sy_ = math.cos(yaw), math.sin(yaw); cp, sp = math.cos(pitch), math.sin(pitch)
     fx, fy, fz = sy_ * cp, cy * cp, sp
@@ -256,6 +256,7 @@ def k_frame(img, yaw, pitch, fovk, sky, trv, az0, az1, el0, el1,
             pix = 1.0 / fovk                                        # radians per pixel
             pixd = math.degrees(pix)
             r, g, bb = sky_at(sky, az, el, az0, az1, el0, el1)
+            skf = 1.0
             # ---------------- sky: sun disc, clouds
             r, g, bb = add_sun(r, g, bb, az, el, sun_az, sun_el, esun, trv, az0, az1, el0, el1, pixd)
             if eld > -0.5:
@@ -278,6 +279,7 @@ def k_frame(img, yaw, pitch, fovk, sky, trv, az0, az1, el0, el1,
                     else:
                         lr, lg, lb = plain(azd, d, amb_f, hz_col, snow)
                 r = r * (1 - cov) + lr * cov; g = g * (1 - cov) + lg * cov; bb = bb * (1 - cov) + lb * cov
+                skf *= 1 - cov
             # ---------------- the town on the far bank
             if town_k > 0:
                 u = (azd - t_az0) / t_res; v = (t_el1 - eld) / t_res
@@ -291,11 +293,14 @@ def k_frame(img, yaw, pitch, fovk, sky, trv, az0, az1, el0, el1,
                         cb = cb * amb_f[2] * 0.45 * tr + hz_col[2] * (1 - tr) * ca + eb * lamp_k
                         ca *= town_k
                         r = r * (1 - ca) + cr * town_k; g = g * (1 - ca) + cg * town_k; bb = bb * (1 - ca) + cb * town_k
+                        skf *= 1 - ca
             # ---------------- the cape in front of us
             if reeds > 0 and eld < 1.5:
                 fc, fr, fg, fb = near_bank(azd, eld, pixd, amb_f, snow, t_sec)
                 if fc > 0:
                     r = r * (1 - fc) + fr * fc; g = g * (1 - fc) + fg * fc; bb = bb * (1 - fc) + fb * fc
+                    skf *= 1 - fc
+            skm[py, px] = skf
             img[py, px, 0] = r; img[py, px, 1] = g; img[py, px, 2] = bb
 
 @nb.njit(inline='always')
@@ -619,7 +624,7 @@ def frame_bounds(yaw, pitch, fovk):
     return az.min() - pad - 0.04, az.max() + pad + 0.04, min(el.min(), -0.05) - pad, el_hi
 
 def render(cam, sun_alt, sun_az, t_sec, town=None, tid=None, town_meta=None, clouds_cov=(0.5, 0.35), wind_t=0.0,
-           snow=0.4, ripple=0.012, lights_on=0.0, esun=20.0, sky_res=(200, 360), cl=None, lamp_k=0.06, reeds=1.0, mk=1.0):
+           snow=0.4, ripple=0.012, lights_on=0.0, esun=20.0, sky_res=(200, 360), cl=None, lamp_k=0.06, reeds=1.0, mk=1.0, skym=False):
     """cam = (yaw_deg, pitch_deg, vfov_deg). Returns the HDR image and a dict of extras"""
     yaw, pitch, vfov = math.radians(cam[0]), math.radians(cam[1]), cam[2]
     fovk = (H / 2) / math.tan(math.radians(vfov) / 2)
@@ -652,10 +657,11 @@ def render(cam, sun_alt, sun_az, t_sec, town=None, tid=None, town_meta=None, clo
     else:
         meta = town_meta; tk = 1.0
     img = np.zeros((H, W, 3), np.float32)
+    skm = np.zeros((H, W), np.float32)
     k_frame(img, yaw, pitch, fovk, sky, trv, az0, az1, el0, el1, math.radians(sun_az), math.radians(sun_alt), esun,
             amb_f, amb_up, hz, cl[0], cl[1], wind_t, clouds_cov[0], clouds_cov[1],
-            town, tid, meta[0], meta[1], meta[2], tk, lights_on, t_sec, snow, ripple, T, s[0], s[1], s[2], lamp_k, reeds, mk)
-    return img, dict(fovk=fovk, hz=hz, amb=amb_f)
+            town, tid, meta[0], meta[1], meta[2], tk, lights_on, t_sec, snow, ripple, T, s[0], s[1], s[2], lamp_k, reeds, mk, skm)
+    return img, dict(fovk=fovk, hz=hz, amb=amb_f, skym=skm)
 
 def to_screen(cam, alt, az):
     """(x, y) on the screen of a direction, or None"""

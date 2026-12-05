@@ -1,0 +1,13 @@
+{
+  "title": "Швидкість світла",
+  "duration": 108.0,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "audio": {"music": "cinematic"},
+  "narration": {
+    "file": "voice_raw.mp3",
+    "level": 1.0,
+    "parts": [[0.0, 103.08, 0.3]]
+  }
+}
