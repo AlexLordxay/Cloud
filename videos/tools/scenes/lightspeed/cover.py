@@ -1,4 +1,4 @@
-# «Швидкість світла» — the cover: the fiery Sun close (a raw frame, no captions) + the title straight on the picture
+# «Швидкість світла» — the cover: the Sun from the site planetarium (a raw frame, no captions) + the title straight on the picture
 # (no dark bands: Facebook took one for a frame).
 #   python3 cover.py [frame]  ->  videos/lightspeed_cover.jpg   (needs work/lightspeed/frames from render.py)
 import os, sys
