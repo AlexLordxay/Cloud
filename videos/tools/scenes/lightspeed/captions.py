@@ -92,7 +92,7 @@ def DRAW(img, t, H_):
     L = _lab(t); sh = L.get('shot')
     f_sm = H_['font']('Commissioner.ttf', 34, 600)
     # ---- 8:20, then the countdown while the Sun is gone
-    a = _fade(t, 4.1, 9.9, 0.4)
+    a = _fade(t, 4.1, 8.7, 0.4)
     _big(img, H_, '8:20', 'хвилин : секунд — від Сонця до Землі', a)
     if 10.1 < t < 13.9:
         u = min(1.0, max(0.0, (t - 10.2) / 3.0))
