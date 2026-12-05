@@ -112,47 +112,13 @@ def rot_x(a):
 # ---------------------------------------------------------------- the Andromeda galaxy: a procedural sprite
 _G = {}
 def galaxy(n=1400, seed=4):
-    """face-on spiral galaxy, linear RGB (n x n): a yellow bulge, blue arms with HII knots, dark dust lanes"""
+    """a spiral galaxy face-on, linear RGB (n x n): the NASA/JPL-Caltech/R. Hurt illustration used in «Де ти зараз у
+    Всесвіті?» (scenes/scale/milkyway.jpg)"""
     if 'g' in _G: return _G['g']
-    rng = np.random.default_rng(seed)
-    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
-    x = (xx - n / 2) / (n / 2); y = (yy - n / 2) / (n / 2)
-    r = np.sqrt(x * x + y * y) + 1e-6; th = np.arctan2(y, x)
-    from scipy.ndimage import gaussian_filter, zoom
-    def noise(sc, s):
-        g = rng.random((max(2, int(n / sc)), max(2, int(n / sc)))).astype(np.float32)
-        return gaussian_filter(zoom(g, n / g.shape[0], order=1), s)
-    # two-armed log spiral
-    pitch = 0.32
-    ph = th - np.log(r + 0.03) / pitch
-    arms = (0.5 + 0.5 * np.cos(2 * ph)) ** 3
-    disk = np.exp(-r / 0.28)
-    bulge = np.exp(-(r / 0.09) ** 1.2) * 2.2
-    n1 = noise(6, 2); n2 = noise(30, 1)
-    dust = np.clip((0.5 + 0.5 * np.cos(2 * ph + 0.6)) ** 6 * (n1 * 1.3) * np.exp(-r / 0.5) * (r > 0.08), 0, 1)
-    # star-forming knots and the grain of stars: many tiny soft points along the arms (no flat patches)
-    kn = np.zeros((n, n), np.float32); grain = np.zeros((n, n), np.float32)
-    m = 9000
-    rr = rng.exponential(0.32, m) + 0.08; rr = rr[rr < 0.92]; m = rr.size
-    arm = rng.integers(0, 2, m)
-    thk = np.log(rr + 0.03) / pitch + arm * math.pi + rng.normal(0, 0.18, m)
-    xs = (rr * np.cos(thk)) * (n / 2) + n / 2; ys = (rr * np.sin(thk)) * (n / 2) + n / 2
-    ok = (xs >= 0) & (xs < n) & (ys >= 0) & (ys < n)
-    np.add.at(kn, (ys[ok].astype(int), xs[ok].astype(int)), rng.uniform(0.3, 1.0, ok.sum()).astype(np.float32))
-    m2 = 60000
-    rr2 = rng.exponential(0.25, m2); rr2 = rr2[rr2 < 0.92]; m2 = rr2.size; th2 = rng.uniform(0, 2 * math.pi, m2)
-    xs2 = rr2 * np.cos(th2) * (n / 2) + n / 2; ys2 = rr2 * np.sin(th2) * (n / 2) + n / 2
-    np.add.at(grain, (ys2.astype(int), xs2.astype(int)), rng.uniform(0.1, 0.5, m2).astype(np.float32))
-    knots = gaussian_filter(kn, 1.3) * 6.0
-    grain = gaussian_filter(grain, 0.9) * 1.2
-    lum = disk * (0.35 + 0.9 * arms * (0.6 + 0.6 * n1)) * (1 - 0.75 * dust) + bulge + grain * disk * 0.8
-    R_ = lum * 1.0 + bulge * 0.4 + knots * 0.5
-    G_ = lum * 0.92 + bulge * 0.25 + knots * 0.55
-    B_ = lum * (0.85 + 0.6 * arms * np.clip(r * 2, 0, 1)) + knots * 1.2
-    g = np.stack([R_, G_, B_], -1).astype(np.float32) * (r < 1.0)[..., None] * np.clip((1.0 - r) * 4, 0, 1)[..., None]
-    # stars of the halo
-    g = gaussian_filter(g, (1.5, 1.5, 0))
-    _G['g'] = g / g.max()
+    Image.MAX_IMAGE_PIXELS = None
+    im = Image.open(os.path.join(TOOLS, 'scenes', 'scale', 'milkyway.jpg')).convert('RGB').resize((n, n), Image.LANCZOS)
+    g = (np.asarray(im, np.float32) / 255.0) ** 2.2
+    _G['g'] = np.ascontiguousarray(g)
     return _G['g']
 
 def paste_galaxy(img, cx, cy, size, tilt, ang, gain):

@@ -9,12 +9,15 @@
     const r = window.__rec, V = r.THREE.Vector3, S = r.byId.sun, t = window.__vt() - (window.__t0 || 0);
     const C = S.world ? S.world.clone() : new V(0, 0, 0);
     const R = S.radius, k = Math.min(1, Math.max(0, t / 8.4)), e = ease(k);
-    const az = lerp(-18, -8, e) * D, el = lerp(8, 4, e) * D, dist = lerp(3.55, 3.15, e);
+    const az = lerp(-18, -8, e) * D, el = lerp(8, 4, e) * D, dist = lerp(6.2, 5.3, e);
     const pos = new V(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(dist * R).add(C);
     const cam = r.camera;
     cam.position.copy(pos); cam.up.set(0, 1, 0); cam.lookAt(C); r.controls.target.copy(C);
     const near = Math.max(0.003, (dist - 1) * R * 0.3);
     if (Math.abs(cam.near - near) > near * 0.02) { cam.near = near; cam.updateProjectionMatrix(); }
-    for (const x of r.BODIES) if (x.orbitLine) x.orbitLine.visible = false;
+    for (const x of r.BODIES) {
+      if (x.orbitLine) x.orbitLine.visible = false;
+      if (x !== S) { if (x.group) x.group.visible = false; if (x.mesh) x.mesh.visible = false; if (x.label) x.label.visible = false; }
+    }
   };
 })();

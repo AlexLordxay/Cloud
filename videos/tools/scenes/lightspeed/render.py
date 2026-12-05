@@ -80,38 +80,39 @@ def _sun_assets():
     return _SUN
 
 def sun_at(img, c, centre, R, t, gain=1.0, rot=None, tint=(1.0, 1.0, 1.0), prom=1.0):
-    """the Sun as on the site (sitesun.py: the site's shader ported): surface, corona, prominence arches"""
-    A = _sun_assets()
+    """a fiery Sun: the site's sun texture glowing (limb-darkened, turning), a corona and prominences at the limb"""
     o, f, r, u, k = c
     centre = np.asarray(centre, float)
-    oo = (np.asarray(o, float) - centre) / R
-    rot = np.eye(3) if rot is None else np.asarray(rot, float)
-    SS.k_sun(img, oo[0], oo[1], oo[2], f[0], f[1], f[2], r[0], r[1], r[2], u[0], u[1], u[2], k * 1.0,
-             np.ascontiguousarray(rot), A['tex'], A['spots'], float(t), 1.15 * gain, 0.28, float(tint[0]), float(tint[1]), float(tint[2]))
-    if prom <= 0: return
-    D = np.linalg.norm(oo)
-    rp = k / math.sqrt(max(1e-9, D * D - 1.0))
-    if rp < 30: return
-    for pts, rad, seed in A['proms']:
-        W_ = (rot @ pts.T).T * R + centre
-        # hide what is behind the globe
-        vis = []
-        for P in W_:
-            d_ = P - o; L_ = np.linalg.norm(d_); dd = d_ / L_
-            q = o - centre; bq = q @ dd; cq = q @ q - R * R; ds = bq * bq - cq
-            vis.append(not (ds > 0 and 0 < (-bq - math.sqrt(ds)) < L_ - 1e-6))
-        scr = proj_many(c, W_)
-        scr[~np.array(vis)] = np.nan
-        wpx = max(1.2, rad * rp * 0.55)
-        for m in range(len(scr) - 1):
-            fil = math.sin(m * 0.9 + seed + t * 0.35) * 0.5 + 0.5
-            col = (0.95 + 0.05 * fil, 0.22 + 0.33 * fil, 0.04 + 0.14 * fil)
-            glow_lines(img, scr[m:m + 2], (col[0] * tint[0], col[1] * tint[1], col[2] * tint[2]), w=wpx,
-                       gain=0.32 * gain * prom * (0.2 + 0.9 * fil * fil), halo=0.7)
+    D = np.linalg.norm(np.asarray(o, float) - centre)
+    rp = k * R / math.sqrt(max(1e-9, D * D - R * R))           # radius on screen, px
+    x, y, z = proj1(c, centre)
+    if z <= 0: return
+    # corona: soft glow + rays
+    tc = np.array(tint, np.float32)
+    glow_dot(img, x, y, rp * 1.0, (1.0 * tc[0], 0.55 * tc[1], 0.22 * tc[2]), gain=0.30 * gain, halo=1.10)
+    glow_dot(img, x, y, rp * 1.0, (1.0 * tc[0], 0.6 * tc[1], 0.3 * tc[2]), gain=0.025 * gain, halo=1.45)
+    z_ = zb()
+    rot = np.eye(3) if rot is None else rot
+    B.body(img, z_, c, centre, R, rot, 'sun', np.array([0, 0, 1.0]), gain=1.25 * gain, amb=1.0, lit_k=0.0, limb=0.55,
+           tint=(tint[0], tint[1] * 0.92, tint[2] * 0.85))
+    # prominences: glowing loops standing on the limb (screen-space arcs, they breathe a little)
+    if prom > 0 and rp > 40:
+        rng = np.random.default_rng(11)
+        for q in range(9):
+            a0 = rng.uniform(0, 2 * math.pi); span = rng.uniform(0.04, 0.12); hgt = rng.uniform(0.03, 0.09) * (1 + 0.1 * math.sin(t * 0.7 + q))
+            pts = []
+            for s_ in np.linspace(0, 1, 40):
+                a = a0 + span * (s_ - 0.5)
+                rr = rp * (1.0 + hgt * math.sin(math.pi * s_) ** 0.8)
+                pts.append([x + rr * math.cos(a), y + rr * math.sin(a)])
+            for dd in (-0.004, 0.0, 0.004):
+                pp = [[x + (p_[0] - x) * (1 + dd), y + (p_[1] - y) * (1 + dd)] for p_ in pts]
+                glow_lines(img, np.array(pp), (1.0 * tc[0], 0.40 * tc[1], 0.14 * tc[2]), w=max(1.5, rp * 0.0045), gain=0.9 * gain * prom, halo=0.7)
+
 
 # Betelgeuse as in the «Бетельгейзе» video (scenes/betelgeuse/star.py)
-_spec_b = importlib.util.spec_from_file_location('betel_star', os.path.join(TOOLS, 'scenes', 'betelgeuse', 'star.py'))
-BST = importlib.util.module_from_spec(_spec_b); _spec_b.loader.exec_module(BST)
+sys.path.append(os.path.join(TOOLS, 'scenes', 'betelgeuse'))
+import star as BST
 def betel_img(c, t):
     o, f, r, u, k = c
     fov = 2 * math.atan((H / 2) / k)
@@ -167,13 +168,22 @@ def photon(img, c, A, Bp, u, t, size=1.0, alpha=1.0, packet=0.22, seed=0):
 
 def zb(): return np.full((H, W), 1e30, np.float64)
 
+
+# ---------------------------------------------------------------- SITE: the first shot is the site's own Sun
+# (recorded with rec.js from the live planetarium: scenes/lightspeed_sun, work/lightspeed_sun/frames, 0–8.4 s)
+SITE_DIR = os.path.join(TOOLS, 'work', 'lightspeed_sun', 'frames')
+def shot_site(t):
+    i = min(251, max(0, int(round(t * FPS))))
+    im = np.asarray(Image.open(os.path.join(SITE_DIR, f'f_{i:05d}.jpg')).convert('RGB'), np.float32) / 255.0
+    return im, {'shot': 'site'}
+
 # ---------------------------------------------------------------- SUN: close → pull back → vanish → the last light → back
 EARTH_X = 24.0; EARTH_R = 1.1
 T_VANISH, T_ARRIVE, T_BACK = 10.2, 13.2, 13.45
 def sun_cam(t):
-    c1o = np.array([0.0, -6.2 + 0.9 * ease(min(1.0, t / 7.8)), 0.8]); c1t = np.array([0.0, 0.0, 0.0])
+    c1o = np.array([0.0, -6.6 + 0.8 * ease(min(1.0, t / 8.4)), 0.5]); c1t = np.array([0.0, 0.0, 0.0])
     c2o = np.array([EARTH_X * 0.5, -36.0, 5.0]); c2t = np.array([EARTH_X * 0.5, 0.0, 0.0])
-    k = ease(min(1.0, max(0.0, (t - 7.8) / 2.4)))
+    k = ease(min(1.0, max(0.0, (t - 8.4) / 1.8)))
     kk = k ** 1.6
     o = c1o + (c2o - c1o) * kk
     tg = c1t + (c2t - c1t) * k
@@ -559,8 +569,8 @@ def shot_m31(t):
     c = cam_dir(np.zeros(3), nrm(np.array([0.2, 1.0, 0.1 + 0.05 * k])), [0, 0, 1.0], 46)
     img = np.zeros((H, W, 3), np.float32)
     starsky(img, c, GAL, 0.5, stars=1.0, band=0.15)
-    size = lerp(1150.0, 1500.0, ease(k))
-    B.paste_galaxy(img, W / 2 + 20, H * 0.47, size, 0.32, math.radians(lerp(-38.0, -34.0, k)), 2.2 * ramp(t, T_A0, T_A0 + 0.8) + 0.0)
+    size = lerp(1050.0, 1300.0, ease(k))
+    B.paste_galaxy(img, W / 2 + 20, H * 0.47, size, 0.32, math.radians(lerp(-38.0, -34.0, k)), 1.4 * ramp(t, T_A0, T_A0 + 0.8) + 0.0)
     return post(img, 1.0, bloom_k=0.7, sat_k=1.1), {'shot': 'm31'}
 
 # ---------------------------------------------------------------- NIGHT: the sky over the reservoir
@@ -595,7 +605,7 @@ def shot_night(t):
     return post(img, 1.0, bloom_k=0.6, sat_k=1.05), {'shot': 'night'}
 
 # ---------------------------------------------------------------- the timeline
-SHOTS = [(0.0, 13.9, shot_sun), (13.6, 31.2, shot_wave), (30.9, 36.4, shot_earth), (36.1, 57.0, shot_jupiter),
+SHOTS = [(0.0, 8.4, shot_site), (7.8, 13.9, shot_sun), (13.6, 31.2, shot_wave), (30.9, 36.4, shot_earth), (36.1, 57.0, shot_jupiter),
          (56.7, 60.5, shot_moon), (60.2, 67.0, shot_mars), (66.8, 74.9, shot_voyager), (74.5, 85.7, shot_stars),
          (85.3, 94.9, shot_m31), (94.5, DUR + 1, shot_night)]
 
