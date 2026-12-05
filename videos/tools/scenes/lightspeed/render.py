@@ -81,8 +81,8 @@ def sun_at(img, c, centre, R, t, gain=1.0, rot=None, tint=(1.0, 1.0, 1.0), prom=
     if z <= 0: return
     # corona: soft glow + rays
     tc = np.array(tint, np.float32)
-    glow_dot(img, x, y, rp * 1.0, (1.0 * tc[0], 0.55 * tc[1], 0.22 * tc[2]), gain=0.45 * gain, halo=1.18)
-    glow_dot(img, x, y, rp * 1.0, (1.0 * tc[0], 0.6 * tc[1], 0.3 * tc[2]), gain=0.10 * gain, halo=1.7)
+    glow_dot(img, x, y, rp * 1.0, (1.0 * tc[0], 0.55 * tc[1], 0.22 * tc[2]), gain=0.30 * gain, halo=1.10)
+    glow_dot(img, x, y, rp * 1.0, (1.0 * tc[0], 0.6 * tc[1], 0.3 * tc[2]), gain=0.025 * gain, halo=1.45)
     z_ = zb()
     rot = np.eye(3) if rot is None else rot
     B.body(img, z_, c, centre, R, rot, 'sun', np.array([0, 0, 1.0]), gain=1.25 * gain, amb=1.0, lit_k=0.0, limb=0.55,
@@ -147,7 +147,7 @@ def shot_sun(t):
             pts = np.array([[xs + rr_px * math.cos(a), ys + rr_px * math.sin(a)] for a in np.linspace(0, 2 * math.pi, 361)])
             glow_lines(img, pts, (1.0, 0.85, 0.55), w=1.6, gain=0.7 * (1 - ramp(t, T_ARRIVE, T_ARRIVE + 0.6)), halo=1.4)
             lab['front'] = float(min(1.0, front / EARTH_X))
-    return post(img, 1.0, bloom_k=0.7), lab
+    return post(img, 1.0, bloom_k=0.35, thr=1.6), lab
 
 # ---------------------------------------------------------------- WAVE: flying with the light
 _ST = {}
@@ -489,7 +489,7 @@ def shot_stars(t):
         sun_at(im2, c2, np.zeros(3), 1.0, t, 1.0, rot=rot_axis([0.2, 0.3, 1.0], t * 0.05), tint=(1.0, 0.55, 0.42))
         img = img * (1 - g) + im2 * g
         lab['giant'] = g
-    return post(img, 1.0, bloom_k=0.6, sat_k=1.15), lab
+    return post(img, 1.0, bloom_k=0.35, sat_k=1.15, thr=1.6), lab
 
 # ---------------------------------------------------------------- M31: the Andromeda galaxy
 T_A0, T_A1 = 85.3, 94.9
@@ -519,7 +519,7 @@ def shot_night(t):
     f = np.array([math.sin(yaw) * math.cos(pitch), math.cos(yaw) * math.cos(pitch), math.sin(pitch)])
     c = cam_dir(np.zeros(3), f, [0, 0, 1.0], camg[2])
     st = np.zeros((H, W, 3), np.float32)
-    starsky(st, c, rot_axis([0.5, 0.2, 1.0], 1.1), 1.0, stars=1.6, band=0.45)
+    starsky(st, c, rot_axis([0.5, 0.2, 1.0], 1.1), 1.0, stars=2.0, band=0.12)
     img = img * 2.5 + st * sky_mask[..., None] * 0.9
     return post(img, 1.0, bloom_k=0.6, sat_k=1.05), {'shot': 'night'}
 
