@@ -214,11 +214,11 @@ def shot_earth(t):
     k = (t - T_E0) / (T_E1 - T_E0)
     s = nrm(ll(10.0, -20.0))                              # the Sun over the Atlantic: Europe and Africa by day
     v = nrm(ll(lerp(32.0, 26.0, k), lerp(8.0, 22.0, k)))
-    d = lerp(3.4, 3.0, ease(k)) * E.RE
+    d = lerp(4.4, 3.9, ease(k)) * E.RE
     c = cam(v * d, np.zeros(3), [0, 0, 1.0], 44)
     img = np.zeros((H, W, 3), np.float32)
     starsky(img, c, GAL, 0.6, stars=1.0, band=0.3)
-    E.earth(img, c, s, sun_k=18.0, disc_k=0.0, cloud_k=0.6, night_k=1.2, snow=0.6, expo=0.36, air_k=0.9)
+    E.earth(img, c, s, sun_k=18.0, disc_k=0.0, cloud_k=0.6, night_k=1.2, snow=0.6, expo=0.30, air_k=0.75)
     # the beam: a great circle tilted to the view, 300 km up; 7.5 laps between 31.7 and 35.3
     run = min(1.0, max(0.0, (t - 31.7) / 3.6))
     laps = 7.5 * run
@@ -244,7 +244,7 @@ def shot_earth(t):
             glow_lines(img, scr[m:m + 7], (1.0, 0.9, 0.6), w=3.0, gain=1.8 * fade, halo=1.4)
         if vis[-1]:
             glow_dot(img, scr[-1][0], scr[-1][1], 8.0, (1.0, 0.95, 0.8), gain=4.0, halo=4.0)
-    return post(img, 1.0, bloom_k=0.6, sat_k=1.15), {'shot': 'earth', 'laps': laps}
+    return WS.post(img, 1.0, grade=True), {'shot': 'earth', 'laps': laps}
 
 # ---------------------------------------------------------------- JUPITER: Io into the shadow → Rømer's picture
 T_J0, T_J1 = 36.1, 57.0
@@ -335,8 +335,8 @@ def shot_moon(t):
     if 0 <= u <= 1.25:
         uu = min(1.0, u)
         seg = proj_many(c, np.array([A + (Bp - A) * q for q in np.linspace(max(0.0, uu - 0.35), uu, 30)]))
-        glow_lines(img, seg, (1.0, 0.92, 0.7), w=3.0, gain=1.6 * (1 - ramp(u, 1.0, 1.25)), halo=1.4)
-        hx, hy, _ = proj1(c, A + (Bp - A) * uu); glow_dot(img, hx, hy, 7.0, (1.0, 0.95, 0.8), gain=3.5 * (1 - ramp(u, 1.0, 1.25)), halo=4.0)
+        glow_lines(img, seg, (1.0, 0.92, 0.7), w=2.4, gain=0.9 * (1 - ramp(u, 1.0, 1.25)), halo=0.9)
+        hx, hy, _ = proj1(c, A + (Bp - A) * uu); glow_dot(img, hx, hy, 5.0, (1.0, 0.95, 0.8), gain=1.6 * (1 - ramp(u, 1.0, 1.25)), halo=3.0)
     x, y, _ = proj1(c, Mo); lab['moon'] = [x, y]
     x, y, _ = proj1(c, Em); lab['earth'] = [x, y]
     return post(img, 1.0, bloom_k=0.55, sat_k=1.1), lab
