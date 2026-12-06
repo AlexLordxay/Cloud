@@ -749,14 +749,27 @@ def shot_stars(t):
 
 # ---------------------------------------------------------------- M31: the Andromeda galaxy
 T_A0, T_A1 = 85.3, 94.9
+_M31 = {}
 def shot_m31(t):
-    k = (t - T_A0) / (T_A1 - T_A0)
-    c = cam_dir(np.zeros(3), nrm(np.array([0.2, 1.0, 0.1 + 0.05 * k])), [0, 0, 1.0], 46)
-    img = np.zeros((H, W, 3), np.float32)
-    starsky(img, c, GAL, 0.5, stars=1.0, band=0.15)
-    size = lerp(1050.0, 1300.0, ease(k))
-    B.paste_galaxy(img, W / 2 + 20, H * 0.47, size, 0.32, math.radians(lerp(-38.0, -34.0, k)), 1.4 * ramp(t, T_A0, T_A0 + 0.8) + 0.0)
-    return post(img, 1.0, bloom_k=0.7, sat_k=1.1), {'shot': 'm31'}
+    """the real Andromeda: the photo by Lviatour (CC BY-SA 4.0, Wikimedia Commons; scenes/big_bang/assets/andromeda.jpg),
+    turned so the disc runs steeply across the tall frame, a slow push in and turn"""
+    if 'im' not in _M31:
+        _M31['im'] = Image.open(os.path.join(TOOLS, 'scenes', 'big_bang', 'assets', 'andromeda.jpg')).convert('RGB')
+    im = _M31['im']
+    k = ease((t - T_A0) / (T_A1 - T_A0))
+    w = lerp(1250.0, 1100.0, k); h = w * H / W
+    ph = math.radians(lerp(-38.0, -34.0, k))
+    cx, cy = 1880.0, 1262.0
+    ca, sa = math.cos(ph), math.sin(ph)
+    # output (x, y) -> source: centre + u * (cos, -sin) + v * (sin, cos)   (the frame turned by ph)
+    sx = w / W; sy = h / H
+    a_ = ca * sx; b_ = sa * sy; c_ = cx - a_ * W / 2 - b_ * H / 2
+    d_ = -sa * sx; e_ = ca * sy; f_ = cy - d_ * W / 2 - e_ * H / 2
+    out = im.transform((W, H), Image.AFFINE, (a_, b_, c_, d_, e_, f_), resample=Image.BICUBIC)
+    a = np.asarray(out, np.float32) / 255.0
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    v = 1 - 0.22 * (((xx - W / 2) / W) ** 2 + ((yy - H / 2) / H) ** 2) * 2
+    return np.clip(a * v[..., None], 0, 1), {'shot': 'm31'}
 
 # ---------------------------------------------------------------- NIGHT: the sky over the reservoir
 T_N0 = 94.5
