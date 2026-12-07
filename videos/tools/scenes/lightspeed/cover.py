@@ -6,6 +6,10 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__)); TOOLS = os.path.dirname(os.path.dirname(HERE)); VID = os.path.dirname(TOOLS)
 n = int(sys.argv[1]) if len(sys.argv) > 1 else 150
 im = Image.open(os.path.join(TOOLS, 'work', 'lightspeed', 'frames', f'f_{n:05d}.jpg')).convert('RGBA')
+Z = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0          # zoom in: the corona fills the frame, no dark edges
+if Z > 1:
+    w, h = im.size; cw, ch = int(w / Z), int(h / Z)
+    im = im.crop(((w - cw) // 2, (h - ch) // 2, (w - cw) // 2 + cw, (h - ch) // 2 + ch)).resize((w, h), Image.LANCZOS)
 def font(size, w=700):
     f = ImageFont.truetype(os.path.join(TOOLS, 'fonts', 'Unbounded.ttf'), size)
     try: f.set_variation_by_axes([w])
