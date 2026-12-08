@@ -152,7 +152,7 @@ def shot_kepler(t):
 MAP_C0 = (540.0, 560.0); MAP_R0 = 300.0
 def forest_cam(t):
     u = t - 17.2
-    return 0.0, -4.0 + 0.75 * u, math.radians(10.0 - 3.2 * u)
+    return 0.0, -4.0 + 0.7 * u, math.radians(7.0 - 1.6 * u)
 
 def map_panel(img, cx, cy, R, alpha, trunks, eye, yaw, scale, rays, hits, col_ray, col_hit, dot_col, dot_r):
     """a round top-down map: dark disc, things as dots, sightlines from the centre to their first hit"""
@@ -173,9 +173,10 @@ def map_panel(img, cx, cy, R, alpha, trunks, eye, yaw, scale, rays, hits, col_ra
 
 def shot_forest(t):
     cx, cy, yaw = forest_cam(t)
-    img = FO.render(cx, cy, yaw, moon_i=0.32, amb_i=0.010, haze_d=13.0, star_gain=1.2, t=t)
+    img = FO.render(cx, cy, yaw, moon_i=0.55, amb_i=0.03, haze_d=16.0, star_gain=1.2, t=t)
     lab = {'shot': 'forest'}
-    y = tone(img, expo=2.2, bloom=0.25, thr=0.8, vig=0.22)
+    y = tone(img, expo=1.7, bloom=0.35, thr=0.7, vig=0.26, sat=1.35)
+    y = np.clip((y - 0.03) / 0.97, 0, 1)
     al = ramp(t, 19.2, 19.8)
     if al > 0:
         y = forest_map(y, t, al, cx, cy, yaw, MAP_C0, MAP_R0)
