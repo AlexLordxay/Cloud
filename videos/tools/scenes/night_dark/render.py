@@ -349,9 +349,10 @@ def sun_sky(t, mask):
 def shot_glow(t):
     p = SK.plate('lake')
     img, camg = SK.scene('lake', 22.6, t, (), win=1.0, star_gain=1.8, mw=1.8)
-    k = ramp(t, 31.0, 33.4)
+    e = ramp(t, 38.95, 40.35)                         # «Розгадка»: the suns go out, the night comes back
+    k = ramp(t, 31.0, 33.4) * (1 - e)
     msk = p['mask'][..., None]
-    sky = sun_sky(t, p['mask'])
+    sky = sun_sky(t, p['mask']) * (1 - e) ** 1.5
     # the ground lit warm by a burning sky (kept dim: a glow, not a white-out)
     gl = p['A'] * np.array([1.0, 0.45, 0.16], np.float32) * 8.0 * k
     ground = img * (1 - 0.7 * k) + gl
@@ -368,6 +369,11 @@ def shot_glow(t):
         sh = ys[src] * cover[src]
         y = y * (1 - lake * 0.55 * k) + cv2.GaussianBlur(sh, (0, 0), 2.0) * lake * 0.45 * k
     y *= 1 - 0.22 * win(t, 35.1, 38.5)
+    # under the title: the top of the burning sky darker, so the name reads
+    tw = win(t, 35.0, 38.6)
+    if tw > 0:
+        g = np.clip(1 - np.abs(np.arange(H) - 360.0) / 260.0, 0, 1) ** 1.2
+        y *= (1 - 0.55 * tw * g)[:, None, None]
     return np.clip(y, 0, 1), {'shot': 'glow'}
 
 # ======================================================================= G AGE: a beginning; the cosmic web
@@ -498,8 +504,8 @@ def shot_redshift(t):
     # the far galaxy (top) and the Earth (bottom)
     sp = field() and _FIELD['hero2']
     draw_sprite(img, _FIELD['hero'], 540, 720, 230, 0.32)
-    gy0, gy1 = 810.0, 1560.0
-    glow_dot(img, 540, gy1 + 40, 22, np.array([0.35, 0.6, 1.0]), gain=1.0, halo=1.6)
+    gy0, gy1 = 810.0, 1470.0
+    glow_dot(img, 540, gy1 + 40, 22, np.array([0.35, 0.6, 1.0]), gain=1.0, halo=1.6)  # the Earth
     # the wave: a packet travelling down, its wavelength stretching from blue to red to beyond
     nm = 440.0 * (1.0 + 1.25 * u)
     head = lerp(gy0, gy1, u)
@@ -630,6 +636,9 @@ def shot_horn(t):
     vig = 1 - 0.45 * (((xx - W / 2) / W) ** 2 + ((yy - H / 2) / H) ** 2) * 2.2
     img = img * vig
     tint = np.stack([img * 1.04, img * 0.96, img * 0.84], -1)
+    # the top darker, under the labels
+    g = np.clip(1 - (np.arange(H) - 200.0) / 360.0, 0, 1)
+    tint *= (1 - 0.55 * g)[:, None, None]
     return np.clip(tint, 0, 1), {'shot': 'horn'}
 
 # ======================================================================= N TV: the snow between channels
@@ -729,8 +738,8 @@ SHOTS = [
     (shot_kepler, 9.0, 17.55),
     (shot_forest, 17.2, 22.55),
     (shot_shells, 22.1, 30.95),
-    (shot_glow, 30.55, 39.2),
-    (shot_age, 38.8, 44.75),
+    (shot_glow, 30.55, 40.8),
+    (shot_age, 40.4, 44.75),
     (shot_horizon, 44.35, 48.85),
     (shot_redshift, 48.45, 57.2),
     (shot_land2, 56.8, 60.75),

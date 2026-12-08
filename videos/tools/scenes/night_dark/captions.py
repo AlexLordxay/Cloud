@@ -62,7 +62,7 @@ CREDITS = [(0.2, 4.85, 'Художня візуалізація галактик
            (83.98, 91.6, 'Чорногора вночі — художня візуалізація')]
 CUTS = []
 FADE_IN = 0
-SUBSCRIBE_AT = 45.0
+SUBSCRIBE_AT = 49.3
 END_CARD = 91.9
 END_TITLE = 'Чому вночі\nнебо чорне'
 NEXT_TEASE = 'Не проґав наступне відео'
@@ -114,14 +114,14 @@ def DRAW(img, t, H_):
         e = L.get('earth'); rg = L.get('ring')
         if e: _text(img, (e[0], e[1] + 44), 'Земля', f_sm, ICE, alpha=al)
         if rg: _text(img, (rg[0], rg[1] - 40), 'звідси світло вже долетіло', f_sm, ORANGE, alpha=al)
-        if rg: _text(img, (rg[0], max(330, rg[1] - 250)), 'а звідти — ще в дорозі', f_sm, GREY, alpha=_fade(t, 45.6, 48.3))
+        if rg and e: _text(img, (rg[0], 2 * e[1] - rg[1] + 56), 'а звідти — ще в дорозі', f_sm, GREY, alpha=_fade(t, 45.6, 48.3))
     # I: the spectrum bar and the wave's colour
     if sh == 'redshift':
         al = _fade(t, 48.7, 56.6)
         _text(img, (300, 460), 'видиме світло', f_sm, GREY, alpha=al)
         _text(img, (790, 460), 'інфрачервоне', f_sm, (200, 120, 110), alpha=al)
         _text(img, (540, 862), 'далека галактика', f_sm, GREY, alpha=_fade(t, 48.7, 51.5))
-        _text(img, (540, 1658), 'Земля', f_sm, ICE, alpha=al)
+        _text(img, (540, 1568), 'Земля', f_sm, ICE, alpha=al)
         nm = L.get('nm')
         if nm and nm > 760:
             _text(img, (540, 600), 'невидиме для ока', f_mid, RED, alpha=_fade(t, 54.6, 56.6))
