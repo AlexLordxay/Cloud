@@ -17,3 +17,9 @@
 - «Мільярди галактик, у кожній мільярди зір» — ESA «How many stars are there in the Universe»
   https://www.esa.int/Science_Exploration/Space_Science/How_many_stars_are_there_in_the_Universe
 - НЕ вживати «більше зір, ніж піщинок» — оцінки суперечливі (Scientific American).
+- Карта WMAP 9 років (ILC), NASA / WMAP Science Team — суспільне надбання (Wikimedia Commons «WMAP_2012.png»);
+  у кадрі — `assets/wmap_9yr.png`. Відхилення температури ~±200 мкК при 2,725 K, тобто ~0,001 % → «контраст посилено».
+- Фото рупорної антени в Голмделі (Bell Labs): NASA, червень 1962, суспільне надбання (Commons
+  «Horn_Antenna-in_Holmdel,_New_Jersey.jpeg», з Flickr «NASA on The Commons»). Люди на фото НЕ підписані — не називати їх
+  Пензіасом і Вілсоном (у 1962 Вілсон ще не працював у Bell Labs).
+- Небо в плані «Кеплер»: панорама ESO/S. Brunier (CC BY 4.0), `data/sky/eso0932a.jpg`.
