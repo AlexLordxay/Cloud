@@ -1,0 +1,11 @@
+# Фото для «Твій місяць народження», ч. 1 (звідки й ліцензія)
+- jan_sun_sdo.jpg — NASA/SDO (AIA 304 Å), «Amazing Hi-Def CME [full disk]», images.nasa.gov GSFC_20171208_Archive_e001770 — суспільне надбання
+- feb_zodiacal_paranal.jpg — ESO/Y. Beletsky, «Zodiacal Light Seen from Paranal», 2009, Wikimedia Commons, CC BY 4.0 (мініатюра 1920 px)
+- feb_zodiacal_utah.jpg — NASA/JPL-Caltech, PIA24432, зодіакальне світло, Скалл-Веллі, Юта, 1.03.2021 — суспільне надбання
+- mar_aurora_iss1.jpg / mar_aurora_iss2.jpg — NASA, МКС, iss040e064832 / iss040e064788 — суспільне надбання
+- mar_aurora_iss3.jpg — NASA, МКС, iss072e159172 (зменшено до 4400 px) — суспільне надбання
+- apr_lyrid_iss.jpg — NASA, МКС, ISS030-E-260480, 22.04.2012: метеор Лірид над Мексиканською затокою (метеор ≈ x 1645, y 1305) — суспільне надбання
+- may_halley_1986.jpg — NASA/W. Liller, комета Галлея 1986, «Lspn comet halley.jpg», Wikimedia Commons — суспільне надбання
+- jun_nlc_kyiv.jpg — Alexey laa, «Noctilucent clouds in Kyiv.jpg», Wikimedia Commons, CC BY-SA 4.0 (мініатюра 1920 px)
+- jun_nlc_iss.jpg — NASA, МКС, iss070e090457 (зменшено до 4400 px) — суспільне надбання
+- Квадрантиди — художня візуалізація (справжні зорі каталогу d3-celestial, радіант у Волопасі RA 230°, Dec +49°)

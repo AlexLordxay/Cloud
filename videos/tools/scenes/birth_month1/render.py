@@ -1,0 +1,452 @@
+# «Твій місяць народження» (ч. 1 і 2) — every frame (1080x1920, 30 fps) from real photos (NASA, ESO, Wikimedia).
+# Video time = the voice's own time + 0.3 s. Each month: a photo (or two) with a slow push-in (Ken Burns); shots
+# dissolve into each other (no dips to black). The hook: a grid of the six months, a highlight runs over the tiles
+# like a roulette and lands on the first month, the camera dives into it. The outro: the grid again, all twelve months.
+# Labels (screen positions of things captions.py names) go to work/<scene>/labels.json.
+#   python3 render.py <1|2> [workers] [frame …]  |  python3 render.py <1|2> still t1 t2 …
+import math, os, sys, json
+import numpy as np
+import cv2
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from multiprocessing import Pool
+
+HERE = os.path.dirname(os.path.abspath(__file__)); TOOLS = os.path.dirname(os.path.dirname(HERE))
+PART = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1] in ('1', '2') else 1
+NAME = f'birth_month{PART}'
+SC = os.path.join(TOOLS, 'scenes', NAME)
+WORK = os.path.join(TOOLS, 'work', NAME); OUT = os.path.join(WORK, 'frames')
+CFG = json.load(open(os.path.join(SC, 'scene.json'))); DUR = CFG['duration']
+W, H, FPS = 1080, 1920, 30
+SUN = (243, 185, 100)
+FONTS = os.path.join(TOOLS, 'fonts')
+
+def sm(x): x = min(1.0, max(0.0, x)); return x * x * (3 - 2 * x)
+def ease(x): x = min(1.0, max(0.0, x)); return 4 * x ** 3 if x < 0.5 else 1 - (-2 * x + 2) ** 3 / 2
+def lerp(a, b, k): return a + (b - a) * k
+
+def font(file, size, wght):
+    f = ImageFont.truetype(os.path.join(FONTS, file), size)
+    try: f.set_variation_by_axes([wght if a['name'] in (b'Weight', 'Weight') else a['default'] for a in f.get_variation_axes()])
+    except Exception: pass
+    return f
+
+# ---------------------------------------------------------------- photos
+# A photo: file in assets/, the push-in (zoom z0 -> z1 over the cover size, centre c0 -> c1 in 0..1 of the photo),
+# gain (exposure, kept <= 1.1 so nothing burns out)
+class Photo:
+    _cache = {}
+    def __init__(self, file, z0=1.0, z1=1.12, c0=(0.5, 0.5), c1=None, gain=1.0, sat=1.0, gamma=1.0, src=None, fit=False):
+        # fit: the whole photo across the width (a disc on black space, e.g. the Sun), not cropped to fill the screen
+        self.fit = fit
+        self.file, self.z0, self.z1, self.c0, self.c1 = file, z0, z1, c0, c1 or c0
+        self.gain, self.sat, self.gamma = gain, sat, gamma
+        self.src = src or os.path.join(SC, 'assets', file)
+
+    def img(self):
+        k = self.src
+        if k not in Photo._cache:
+            im = np.asarray(Image.open(k).convert('RGB'), np.float32) / 255.0
+            h, w = im.shape[:2]
+            # pre-shrink (area filter: no shimmering stars) so the warp below only ever scales by ~0.8..1.25
+            s = self.base(w, h) * max(self.z0, self.z1) * 1.05
+            if s < 1.0:
+                im = cv2.resize(im, (max(1, int(w * s)), max(1, int(h * s))), interpolation=cv2.INTER_AREA)
+            Photo._cache[k] = im
+        return Photo._cache[k]
+
+    def base(self, w, h):
+        return W / w if self.fit else max(W / w, H / h)
+
+    def view(self, u):
+        # u: 0..1 through the shot -> (zoom, centre)
+        z = lerp(self.z0, self.z1, u); cx = lerp(self.c0[0], self.c1[0], u); cy = lerp(self.c0[1], self.c1[1], u)
+        return z, cx, cy
+
+    def render(self, u):
+        im = self.img()
+        s, x, y = self.render_geom(u)
+        M = np.float32([[s, 0, W / 2 - s * x], [0, s, H / 2 - s * y]])
+        out = cv2.warpAffine(im, M, (W, H), flags=cv2.INTER_CUBIC,
+                             borderMode=cv2.BORDER_CONSTANT if self.fit else cv2.BORDER_REFLECT, borderValue=(0, 0, 0))
+        if self.gamma != 1.0: out = np.power(np.clip(out, 0, 1), self.gamma)
+        if self.sat != 1.0:
+            l = out.mean(axis=2, keepdims=True); out = l + (out - l) * self.sat
+        return np.clip(out * self.gain, 0, 1), (s, x, y)
+
+    def to_screen(self, u, px, py):
+        # a point of the photo (pixels of the original file) -> screen
+        im = self.img(); h, w = im.shape[:2]
+        W0, H0 = Image.open(self.src).size
+        s, x, y = self.render_geom(u)
+        return W / 2 + s * (px * w / W0 - x), H / 2 + s * (py * h / H0 - y)
+
+    def render_geom(self, u):
+        im = self.img(); h, w = im.shape[:2]
+        z, cx, cy = self.view(u); s = self.base(w, h) * z
+        if self.fit: return s, cx * w, cy * h
+        # keep the crop inside the photo (no empty edges)
+        hw, hh = W / 2 / s, H / 2 / s
+        return s, min(max(cx * w, hw), w - hw), min(max(cy * h, hh), h - hh)
+
+# a soft darkening at the very top and bottom (under the titles and captions) — a gradient, never a band
+_YY = np.linspace(0, 1, H, dtype=np.float32)
+SHADE = (1 - 0.38 * np.clip((0.27 - _YY) / 0.27, 0, 1) ** 1.6) * (1 - 0.30 * np.clip((_YY - 0.66) / 0.34, 0, 1) ** 1.4)
+SHADE = SHADE[:, None, None]
+
+# ---------------------------------------------------------------- the months (part 1)
+MONTHS1 = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень']
+MONTHS2 = ['Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень']
+LYRID = (1645, 1305)    # the meteor on ISS030-E-260480 (pixels of the file)
+
+if PART == 1:
+    MONTHS = MONTHS1
+    # shots: (name, photo, start, end) — they overlap and dissolve
+    SHOTS = [
+        ('jan', Photo('jan_sun_sdo.jpg', 1.0, 1.28, (0.50, 0.505), (0.50, 0.505), fit=True), 3.3, 12.2),
+        ('jan2', 'shower', 11.6, 17.8),     # Quadrantids: artist's view
+        ('feb', Photo('feb_zodiacal_paranal.jpg', 1.0, 1.18, (0.5, 0.78), (0.5, 0.52)), 17.2, 24.8),
+        ('feb2', Photo('feb_zodiacal_utah.jpg', 1.05, 1.22, (0.5, 0.62), (0.5, 0.5)), 24.2, 27.9),
+        ('mar', Photo('mar_aurora_iss2.jpg', 1.05, 1.25, (0.62, 0.42), (0.55, 0.40)), 27.4, 32.3),
+        ('mar2', Photo('mar_aurora_iss3.jpg', 1.0, 1.2, (0.55, 0.45), (0.45, 0.45)), 31.7, 36.9),
+        ('apr', Photo('apr_lyrid_iss.jpg', 1.0, 1.9, (0.42, 0.42), (0.386, 0.46)), 36.3, 47.4),
+        ('may', Photo('may_halley_1986.jpg', 1.05, 1.3, (0.32, 0.47), (0.40, 0.47)), 46.9, 55.7),
+        ('jun', Photo('jun_nlc_kyiv.jpg', 1.0, 1.15, (0.55, 0.45), (0.6, 0.42)), 55.2, 61.8),
+        ('jun2', Photo('jun_nlc_iss.jpg', 1.05, 1.25, (0.45, 0.55), (0.55, 0.55)), 61.3, 65.4),
+    ]
+    TILES = ['jan', 'feb', 'mar', 'apr', 'may', 'jun']     # which shot each tile of the grid shows
+    TILE_U = {'jan': 0.0, 'apr': 0.35}
+else:
+    raise SystemExit('part 2: not yet')
+
+SHOT = {n: (p, a, b) for n, p, a, b in SHOTS}
+
+# ---------------------------------------------------------------- the grid
+GX0, GY0, TW, TH, GAP = 70, 610, 455, 360, 30
+def tile_rect(k, cols=2):
+    r, c = divmod(k, cols)
+    x = GX0 + c * (TW + GAP); y = GY0 + r * (TH + GAP)
+    return (x, y, x + TW, y + TH)
+
+_STARS = None
+def starfield():
+    global _STARS
+    if _STARS is None:
+        rng = np.random.default_rng(7)
+        img = np.zeros((H, W, 3), np.float32)
+        n = 2200
+        xs, ys = rng.uniform(0, W, n), rng.uniform(0, H, n)
+        mag = rng.power(3.0, n)
+        b = 0.15 + 0.85 * (1 - mag) ** 6
+        for x, y, v in zip(xs, ys, b):
+            img[int(y), int(x)] += v * np.array([0.9, 0.95, 1.0])
+        img = cv2.GaussianBlur(img, (0, 0), 0.8) * 2.2
+        g = np.exp(-((np.arange(H)[:, None] - 900) ** 2 / 9e5 + (np.arange(W)[None] - 700) ** 2 / 4e5))
+        img += g[..., None] * np.array([0.05, 0.035, 0.07], np.float32)
+        _STARS = np.clip(img + np.array([0.012, 0.014, 0.028], np.float32), 0, 1)
+    return _STARS
+
+_TILE_IMG = {}
+def tile_source(name):
+    # the full-screen picture a tile shows (its shot at the start, or at TILE_U)
+    if name not in _TILE_IMG:
+        p, a, b = SHOT[name]
+        _TILE_IMG[name] = p.render(TILE_U.get(name, 0.0))[0]
+    return _TILE_IMG[name]
+
+def cover_into(src, rect, extra=1.0):
+    # the full-screen picture src cropped (cover) into the rectangle rect -> (patch, x0, y0)
+    x0, y0, x1, y1 = rect; w, h = max(2, int(round(x1 - x0))), max(2, int(round(y1 - y0)))
+    s = max(w / W, h / H) * extra
+    M = np.float32([[s, 0, w / 2 - s * W / 2], [0, s, h / 2 - s * H / 2]])
+    patch = cv2.warpAffine(src, M, (w, h), flags=cv2.INTER_AREA if s < 0.6 else cv2.INTER_LINEAR)
+    return patch, int(round(x0)), int(round(y0))
+
+def round_mask(w, h, r):
+    m = np.zeros((h * 2, w * 2), np.uint8)
+    cv2.rectangle(m, (2 * r, 0), (2 * w - 2 * r, 2 * h), 255, -1); cv2.rectangle(m, (0, 2 * r), (2 * w, 2 * h - 2 * r), 255, -1)
+    for cx, cy in ((2 * r, 2 * r), (2 * w - 2 * r, 2 * r), (2 * r, 2 * h - 2 * r), (2 * w - 2 * r, 2 * h - 2 * r)):
+        cv2.circle(m, (cx, cy), 2 * r, 255, -1, lineType=cv2.LINE_AA)
+    return cv2.resize(m, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+
+def paste(img, patch, x0, y0, alpha):
+    h, w = patch.shape[:2]
+    X0, Y0, X1, Y1 = max(0, x0), max(0, y0), min(W, x0 + w), min(H, y0 + h)
+    if X1 <= X0 or Y1 <= Y0: return
+    p = patch[Y0 - y0:Y1 - y0, X0 - x0:X1 - x0]; a = alpha[Y0 - y0:Y1 - y0, X0 - x0:X1 - x0, None]
+    img[Y0:Y1, X0:X1] = img[Y0:Y1, X0:X1] * (1 - a) + p * a
+
+def glow_rect(img, rect, col, a, r=28, width=6):
+    # a sun-coloured frame with a soft glow (the roulette's pointer)
+    if a <= 0: return
+    x0, y0, x1, y1 = [int(round(v)) for v in rect]
+    lay = np.zeros((H, W), np.float32)
+    cv2.rectangle(lay, (x0, y0), (x1, y1), 1.0, width, lineType=cv2.LINE_AA)
+    glow = cv2.GaussianBlur(lay, (0, 0), 16) * 3.0
+    m = np.clip(lay * 0.95 + glow * 0.5, 0, 1) * a
+    c = np.asarray(col, np.float32) / 255
+    img[:] = img * (1 - m[..., None]) + c * m[..., None]
+
+_LAB_FONT = {}
+def text_patch(s, size, col=(255, 255, 255)):
+    k = (s, size, col)
+    if k not in _LAB_FONT:
+        f = font('Unbounded.ttf', size, 600)
+        d0 = ImageDraw.Draw(Image.new('L', (1, 1))); b = d0.textbbox((0, 0), s, font=f)
+        w, h = b[2] - b[0] + 40, b[3] - b[1] + 40
+        im = Image.new('RGBA', (w, h), (0, 0, 0, 0)); ImageDraw.Draw(im).text((20 - b[0], 20 - b[1]), s, font=f, fill=col + (255,))
+        sh = Image.new('RGBA', (w, h), (0, 0, 0, 0)); ImageDraw.Draw(sh).text((20 - b[0], 22 - b[1]), s, font=f, fill=(0, 0, 0, 230))
+        sh = sh.filter(ImageFilter.GaussianBlur(6))
+        a = np.asarray(im, np.float32) / 255; sa = np.asarray(sh, np.float32)[..., 3] / 255
+        _LAB_FONT[k] = (a[..., :3], a[..., 3], sa)
+    return _LAB_FONT[k]
+
+def draw_label(img, s, x, y, size, alpha, col=(255, 255, 255)):
+    rgb, a, sa = text_patch(s, size, col)
+    h, w = a.shape
+    x0, y0 = int(x) - 20, int(y) - h + 20
+    paste(img, np.zeros_like(rgb), x0, y0, sa * 0.85 * alpha)
+    paste(img, rgb, x0, y0, a * alpha)
+
+def grid(t, names, labels, focus=None, zoom=0.0, live=None, hi=None, appear=None, dim_all=1.0, cols=2):
+    # names: the shot each tile shows (None: an empty, 'coming soon' tile); focus: the tile the camera dives into,
+    # zoom 0..1; live: the full-screen picture the focus tile grows into; hi: (tile, strength) of the highlight
+    img = starfield().copy()
+    n = len(names)
+    rects = [tile_rect(k, cols) for k in range(n)]
+    # the camera: scales the grid about the focus tile's centre as it grows
+    if focus is not None and zoom > 0:
+        fx = (rects[focus][0] + rects[focus][2]) / 2; fy = (rects[focus][1] + rects[focus][3]) / 2
+        cz = 1 + 1.6 * zoom
+        def cam(r): return (W / 2 + (r[0] - fx) * cz, H / 2 + (r[1] - fy) * cz, W / 2 + (r[2] - fx) * cz, H / 2 + (r[3] - fy) * cz)
+    else:
+        def cam(r): return r
+    order = [k for k in range(n) if k != focus] + ([focus] if focus is not None else [])
+    for k in order:
+        r = cam(rects[k])
+        if k == focus and zoom > 0:
+            r = tuple(lerp(r[j], (0, 0, W, H)[j], ease(zoom)) for j in range(4))
+        ap = 1.0 if appear is None else appear(k)
+        if ap <= 0: continue
+        if k != focus: ap *= 1 - sm(zoom * 1.6)
+        if ap <= 0: continue
+        # each tile pops in: a little scale from its centre
+        sc = 0.86 + 0.14 * ease(ap) if appear is not None else 1.0
+        cx, cy = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
+        r = (cx + (r[0] - cx) * sc, cy + (r[1] - cy) * sc, cx + (r[2] - cx) * sc, cy + (r[3] - cy) * sc)
+        hk = hi[1] if hi and hi[0] == k else 0.0
+        if hk > 0:   # the highlighted tile grows a little
+            g = 1 + 0.045 * hk
+            r = (cx + (r[0] - cx) * g, cy + (r[1] - cy) * g, cx + (r[2] - cx) * g, cy + (r[3] - cy) * g)
+        nm = names[k]
+        src = live if (k == focus and live is not None) else (tile_source(nm) if nm else None)
+        w, h = int(round(r[2] - r[0])), int(round(r[3] - r[1]))
+        if w < 4 or h < 4: continue
+        if src is not None:
+            patch, x0, y0 = cover_into(src, r, extra=1.0 + 0.03 * math.sin(t * 0.7 + k))
+        else:
+            patch = np.zeros((h, w, 3), np.float32) + np.array([0.05, 0.06, 0.10], np.float32); x0, y0 = int(round(r[0])), int(round(r[1]))
+        # tiles not under the pointer are dimmed while the roulette runs
+        bright = dim_all if hi is None else lerp(0.55, 1.0, hk) * dim_all
+        if k == focus and zoom > 0: bright = lerp(bright, 1.0, sm(zoom * 2))
+        if bright != 1.0: patch = patch * bright
+        rad = int(lerp(26, 0, sm(zoom * 1.3))) if k == focus else 26
+        m = round_mask(patch.shape[1], patch.shape[0], max(1, rad)) * ap if rad > 0 else np.full(patch.shape[:2], ap, np.float32)
+        # a soft dark foot for the month's name
+        hh = patch.shape[0]; foot = np.clip((np.arange(hh) / hh - 0.55) / 0.45, 0, 1)[:, None, None] ** 1.5
+        lab_a = (1 - sm(zoom * 2.2)) if k == focus else 1.0
+        patch = patch * (1 - 0.55 * foot * lab_a)
+        paste(img, patch, x0, y0, m)
+        if hk > 0: glow_rect(img, r, SUN, hk * ap * (1 - sm(zoom * 2)))
+        if lab_a * ap > 0.01:
+            fs = int(36 * (r[2] - r[0]) / TW)
+            if 8 < fs < 200:
+                draw_label(img, labels[k], r[0] + 22 * (r[2] - r[0]) / TW, r[3] - 18 * (r[3] - r[1]) / TH, fs,
+                           lab_a * ap, SUN if hk > 0.5 else (255, 255, 255))
+    return img
+
+# ---------------------------------------------------------------- a meteor shower (artist's view, real stars)
+# The real sky (stars.6.json, d3-celestial) around a radiant, gnomonic projection; meteors fly out of the radiant,
+# a dark mountain ridge and a little dawn glow at the bottom. Rate rises to a short peak.
+_SKY = None
+def sky_stars():
+    global _SKY
+    if _SKY is None:
+        d = json.load(open(os.path.join(TOOLS, 'data', 'sky', 'stars.6.json')))
+        ra = np.array([f['geometry']['coordinates'][0] for f in d['features']]); de = np.array([f['geometry']['coordinates'][1] for f in d['features']])
+        mag = np.array([f['properties']['mag'] for f in d['features']])
+        bv = np.array([float(f['properties'].get('bv') or 0.6) for f in d['features']])
+        _SKY = (radec_vec(ra, de), mag, bv)
+    return _SKY
+
+def radec_vec(ra, de):
+    ra, de = np.radians(ra), np.radians(de)
+    return np.stack([np.cos(de) * np.cos(ra), np.cos(de) * np.sin(ra), np.sin(de)], -1)
+
+def cam_basis(ra, de, roll=0.0):
+    f = radec_vec(np.array(ra), np.array(de)).reshape(3)
+    up0 = np.array([0, 0, 1.0]); r = np.cross(f, up0); r /= np.linalg.norm(r); u = np.cross(r, f)
+    c, s_ = math.cos(roll), math.sin(roll)
+    return f, r * c + u * s_, u * c - r * s_
+
+def proj(V, basis, fov_v):
+    f, r, u = basis; z = V @ f
+    k = (H / 2) / math.tan(math.radians(fov_v) / 2)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        x = W / 2 + k * (V @ r) / z; y = H / 2 - k * (V @ u) / z
+    return x, y, z
+
+def bv_rgb(bv):
+    t = np.clip((bv + 0.2) / 1.8, 0, 1)[:, None]
+    return np.array([0.75, 0.85, 1.0]) * (1 - t) + np.array([1.0, 0.82, 0.6]) * t
+
+_RIDGE = None
+def ridge():
+    global _RIDGE
+    if _RIDGE is None:
+        rng = np.random.default_rng(3); x = np.arange(W)
+        y = 1700 + sum(a * np.sin(x / l + rng.uniform(0, 6)) for a, l in ((60, 190), (28, 70), (12, 23), (5, 7)))
+        y -= 120 * np.exp(-((x - 760) / 220.0) ** 2)
+        _RIDGE = y
+    return _RIDGE
+
+def make_meteors(seed, t0, t1, n, peak, width, rad, spread=38):
+    rng = np.random.default_rng(seed); mets = []
+    while len(mets) < n:
+        t = rng.uniform(t0, t1)
+        if rng.uniform() > 0.25 + 0.75 * math.exp(-((t - peak) / width) ** 2): continue
+        ang = rng.uniform(0, 2 * math.pi); off = rng.uniform(4, spread); ln = rng.uniform(6, 18)
+        mets.append((t, rng.uniform(0.45, 0.9), ang, off, ln, rng.uniform(0.5, 1.0) ** 1.5, rng.uniform()))
+    return mets
+
+def gc_point(a, b, ang):
+    # the point ang degrees from a along the great circle towards b
+    b = b - a * (a @ b); b /= np.linalg.norm(b); g = math.radians(ang)
+    return a * math.cos(g) + b * math.sin(g)
+
+def shot_shower(t, t0, t1, rad_radec, cen, fov, mets, roll=0.0, drift=(0, 0)):
+    u = (t - t0) / (t1 - t0)
+    basis = cam_basis(cen[0] + drift[0] * u, cen[1] + drift[1] * u, roll)
+    img = np.zeros((H, W, 3), np.float32)
+    V, mag, bv = sky_stars()
+    x, y, z = proj(V, basis, fov)
+    ok = (z > 0.2) & (x > -5) & (x < W + 5) & (y > -5) & (y < H + 5)
+    br = np.clip(10 ** (-0.4 * (mag[ok] - 3.2)), 0.10, 3.0) * 0.8
+    col = bv_rgb(bv[ok])
+    lay = np.zeros((H, W, 3), np.float32)
+    for xi, yi, b, c in zip(x[ok], y[ok], br, col):
+        r = 1.0 + 1.5 * min(1.5, b) ** 0.5
+        cv2.circle(lay, (int(xi * 4), int(yi * 4)), int(r * 4), tuple(float(v) for v in c * min(b, 1.6)), -1, cv2.LINE_AA, 2)
+    img += cv2.GaussianBlur(lay, (0, 0), 0.7) + cv2.GaussianBlur(lay, (0, 0), 5) * 0.25
+    # faint Milky-Way-free sky: a deep blue, lighter towards the dawn at the bottom
+    yy = np.arange(H, dtype=np.float32)[:, None, None] / H
+    img += np.array([0.010, 0.016, 0.040], np.float32) + np.array([0.03, 0.07, 0.15], np.float32) * np.clip((yy - 0.5) / 0.5, 0, 1) ** 2.0
+    # the meteors
+    R = radec_vec(np.array(rad_radec[0]), np.array(rad_radec[1])).reshape(3)
+    ml = np.zeros((H, W, 3), np.float32)
+    for (ts, dur, ang, off, ln, b, hue) in mets:
+        k = (t - ts) / dur
+        if not 0 <= k <= 1.35: continue
+        far = gc_point(R, R + np.array([math.cos(ang), math.sin(ang), 0.3 * math.cos(3 * ang)]), 90)
+        head = gc_point(R, far, off + ln * min(k, 1.0)); tail = gc_point(R, far, off + ln * max(0.0, min(k, 1.0) - 0.55))
+        hx, hy, hz = proj(head[None], basis, fov); tx, ty, tz = proj(tail[None], basis, fov)
+        if hz[0] <= 0 or tz[0] <= 0: continue
+        fade = (math.sin(math.pi * min(k, 1.0)) ** 0.7 if k <= 1 else 0.0)
+        c = np.array([0.85, 1.0, 0.9]) if hue < 0.3 else np.array([1.0, 0.95, 0.85])
+        steps = 14
+        for j in range(steps):
+            a0, a1 = j / steps, (j + 1) / steps
+            p0 = (tx[0] + (hx[0] - tx[0]) * a0, ty[0] + (hy[0] - ty[0]) * a0); p1 = (tx[0] + (hx[0] - tx[0]) * a1, ty[0] + (hy[0] - ty[0]) * a1)
+            v = b * fade * a1 ** 1.6 * 1.4
+            cv2.line(ml, (int(p0[0] * 4), int(p0[1] * 4)), (int(p1[0] * 4), int(p1[1] * 4)), tuple(float(q) for q in c * v), 3 * 4 // 2, cv2.LINE_AA, 2)
+        if k > 1:   # the train glows on a moment after the head's gone
+            g = b * 0.25 * max(0.0, 1 - (k - 1) / 0.35)
+            cv2.line(ml, (int(tx[0] * 4), int(ty[0] * 4)), (int(hx[0] * 4), int(hy[0] * 4)), tuple(float(q) for q in np.array([0.5, 0.9, 0.7]) * g), 4, cv2.LINE_AA, 2)
+    img += cv2.GaussianBlur(ml, (0, 0), 1.0) + cv2.GaussianBlur(ml, (0, 0), 9) * 0.6
+    # the ridge (a dark mountain line)
+    ry = ridge()
+    m = (np.arange(H)[:, None] > ry[None, :]).astype(np.float32)
+    m = cv2.GaussianBlur(m, (0, 0), 1.2)[..., None]
+    img = img * (1 - m) + np.array([0.006, 0.008, 0.014], np.float32) * m
+    return np.clip(img, 0, 1)
+
+# ---------------------------------------------------------------- shots
+QUA = make_meteors(11, 11.4, 17.8, 46, 15.2, 1.8, None)
+def shot_photo(name, t):
+    p, a, b = SHOT[name]
+    if p == 'shower':
+        return shot_shower(t, a, b, (230.0, 49.0), (215.0, 40.0), 82.0, QUA, roll=0.15, drift=(4, -3)) * SHADE, {'shot': name}
+    u = (t - a) / (b - a)
+    u = 0.75 * u + 0.25 * sm(u)          # nearly constant speed, soft ends
+    y, geo = p.render(u)
+    lab = {'shot': name}
+    if name == 'apr':
+        x, yy = p.to_screen(u, *LYRID); lab['lyrid'] = [round(x, 1), round(yy, 1)]
+    return y * SHADE, lab
+
+# the roulette: the pointer steps over the tiles slower and slower and lands on the first one
+R_T0, R_T1, R_STEPS = 0.25, 3.05, 12
+def roulette(t):
+    if t < R_T0: return None
+    i = 0
+    while i < R_STEPS and t >= R_T0 + (R_T1 - R_T0) * ((i + 1) / R_STEPS) ** 1.7: i += 1
+    k = (i + 1) % 6 if i < R_STEPS else 0
+    ti = R_T0 + (R_T1 - R_T0) * (i / R_STEPS) ** 1.7 if i else R_T0
+    return k, (1.0 if i >= R_STEPS else 0.55 + 0.45 * math.exp(-(t - ti) * 6)), i >= R_STEPS
+
+HOOK_Z0, HOOK_Z1 = 3.35, 4.75
+def shot_hook(t):
+    first = TILES[0]
+    live = shot_photo(first, t)[0] if t > HOOK_Z0 - 0.05 else None
+    z = (t - HOOK_Z0) / (HOOK_Z1 - HOOK_Z0)
+    r = roulette(t)
+    if r is None: hi = None
+    else:
+        k, s, done = r
+        pulse = 1.0 if not done else 1.0
+        hi = (k, s * pulse)
+    labels = MONTHS
+    img = grid(t, TILES, labels, focus=0, zoom=max(0.0, min(1.0, z)), live=live, hi=hi)
+    return img, {'shot': 'hook'}
+
+def frame(t):
+    act = [('hook', 0.0, HOOK_Z1 + 0.01)] if t < HOOK_Z1 + 0.01 else []
+    act += [(n, a, b) for n, p, a, b in SHOTS if a <= t < b and t >= HOOK_Z1 + 0.01]
+    if not act: act = [(SHOTS[-1][0], SHOTS[-1][2], SHOTS[-1][3])]
+    out = None; lab = {}
+    for n, a, b in act:
+        y, l = shot_hook(t) if n == 'hook' else shot_photo(n, t)
+        if out is None: out, lab = y, l; continue
+        prev_end = min(bb for nn, aa, bb in act if nn != n)
+        k = sm((t - a) / max(1e-3, prev_end - a))
+        out = out * (1 - k) + y * k
+        if k > 0.5: lab = l
+    return np.clip(out, 0, 1), lab
+
+def save(i):
+    t = i / FPS
+    p = os.path.join(OUT, f'f_{i:05d}.jpg')
+    if os.path.exists(p) and os.path.exists(os.path.join(OUT, f'l_{i:05d}.json')): return
+    y, lab = frame(t)
+    Image.fromarray((y * 255 + 0.5).astype(np.uint8)).save(p, quality=93)
+    json.dump(lab, open(os.path.join(OUT, f'l_{i:05d}.json'), 'w'))
+
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True)
+    args = sys.argv[2:]
+    if args and args[0] == 'still':
+        for a in args[1:]:
+            t = float(a); y, lab = frame(t)
+            Image.fromarray((y * 255 + 0.5).astype(np.uint8)).save(os.path.join(WORK, f'still_{t:06.2f}.jpg'), quality=92)
+            print(t, lab, flush=True)
+        sys.exit()
+    nw = int(args[0]) if args else 3
+    frames = [int(a) for a in args[1:]] or list(range(int(DUR * FPS)))
+    with Pool(nw) as p:
+        for k, _ in enumerate(p.imap_unordered(save, frames, chunksize=4)):
+            if k % 100 == 0: print(k, '/', len(frames), flush=True)
+    labs = {}
+    for i in range(int(DUR * FPS)):
+        q = os.path.join(OUT, f'l_{i:05d}.json')
+        if os.path.exists(q): labs[str(i)] = json.load(open(q))
+    json.dump(labs, open(os.path.join(WORK, 'labels.json'), 'w'))
+    print('done')

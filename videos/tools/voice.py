@@ -18,8 +18,9 @@ os.makedirs(work, exist_ok=True)
 
 chains, labels = [], []
 n_parts = len(nar['parts'])
-# the recording feeds every phrase: split it explicitly (an implicit split can drop the later phrases)
-chains.append('[0:a]asplit=' + str(n_parts) + ''.join(f'[in{i}]' for i in range(n_parts)) if n_parts > 1 else '[0:a]anull[in0]')
+# the recording is opened once per phrase (an asplit of one input can stall ffmpeg when a later phrase sits after
+# a long gap; an implicit split can drop the later phrases)
+for i in range(n_parts): chains.append(f'[{i}:a]anull[in{i}]')
 for i, (a, b, at) in enumerate(nar['parts']):
     tempo = nar.get('tempo', 1.0)
     d = (b - a) / tempo
@@ -28,6 +29,6 @@ for i, (a, b, at) in enumerate(nar['parts']):
     labels.append(f'[p{i}]')
 graph = ';'.join(chains) + f';{"".join(labels)}amix=inputs={len(labels)}:normalize=0,' \
         f'highpass=f=70,volume={nar.get("level", 1.0)},apad,atrim=0:{cfg["duration"] + 1},aformat=sample_rates=44100:channel_layouts=stereo[v]'
-subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-y', '-loglevel', 'error', '-i', os.path.join(scene, nar['file']),
+subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-y', '-loglevel', 'error'] + ['-i', os.path.join(scene, nar['file'])] * n_parts + [
                 '-filter_complex', graph, '-map', '[v]', os.path.join(work, 'voice.wav')], check=True)
 print('voice.wav written')
