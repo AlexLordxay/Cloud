@@ -155,22 +155,118 @@ def ridge(x, y, s):
 
 @njit(fastmath=True, cache=True)
 def bark2(ci, cj, a, h, r0):
-    """birch bark albedo: chalk white, thin black lenticels across the trunk, dark scars, a dark cracked base"""
-    alb = 0.80 + 0.06 * vnoise(a * 3.0, h * 2.0, 50)
-    u = a * r0 * 6.0
-    band = vnoise(u * 0.7 + ci * 5.3, h * 16.0 + cj * 2.1, 51)
-    seg = vnoise(u * 2.4 + cj, h * 2.2 + ci, 52)
-    if band > 0.84 and seg > 0.38: alb = 0.10
-    elif band > 0.80 and seg > 0.50: alb = 0.30
-    sc = vnoise(u * 1.1 + cj * 3.0, h * 0.9 + ci * 1.7, 53)
-    if sc > 0.87: alb = min(alb, 0.09 + 0.1 * (1.0 - (sc - 0.87) / 0.13))
-    base = 1.6 + 1.2 * h2(ci, cj, 54)
+    """birch bark: (albedo, tint r, g, b). Chalk-white with peach where it peels, thin black lenticels, black streaks,
+    branch scars with their dark 'eyebrows', and a black, deeply cracked base with white islands."""
+    C = 6.2832 * r0
+    u = (a % 6.2832) / 6.2832 * C                     # metres around the trunk
+    alb = 0.80 + 0.07 * (vnoise(u * 3.0 + ci, h * 0.9, 50) - 0.5) + 0.04 * (vnoise(u * 12.0, h * 0.25 + cj, 49) - 0.5)
+    tr = 0.97; tg = 0.985; tb = 1.0
+    if vnoise(u * 2.2 + cj * 2.0, h * 0.7 + ci, 57) > 0.72:     # peeled patches: warm, a touch pink
+        tr = 1.0; tg = 0.90; tb = 0.84
+    # lenticels: thin horizontal dashes, 1-2 cm tall, 3-12 cm long
+    band = vnoise(u * 5.0 + ci * 5.3, h * 45.0 + cj * 2.1, 51)
+    seg = vnoise(u * 11.0 + cj, h * 3.0 + ci, 52)
+    if band > 0.88 and seg > 0.42: alb = 0.07
+    elif band > 0.84 and seg > 0.55: alb = 0.22
+    # black streaks and patches
+    st = vnoise(u * 2.6 + cj * 3.0, h * 0.75 + ci * 1.7, 53)
+    if st > 0.84: alb = min(alb, 0.06 + 0.5 * (1.0 - (st - 0.84) / 0.16) ** 3)
+    # branch scars: a knot and a dark chevron ('eyebrow') above it, every metre or so
+    hc = math.floor(h / 1.15); hv = h2(ci * 31 + int(hc), cj, 58)
+    if hv > 0.45 and h > 2.0:
+        u0 = h2(ci, cj * 17 + int(hc), 59) * C; h0 = (hc + 0.3 + 0.4 * hv) * 1.15
+        du = u - u0
+        if du > C / 2: du -= C
+        if du < -C / 2: du += C
+        dh = h - h0
+        w = 0.07 + 0.08 * hv
+        if abs(du) < w:
+            ch = dh - (0.35 * abs(du) - 0.01)
+            if abs(ch) < 0.012 + 0.012 * (1 - abs(du) / w): alb = 0.05
+        if du * du / 0.0009 + dh * dh / 0.0016 < 1.0: alb = 0.04
+    # the base: black, furrowed vertically, with white islands; its upper edge is ragged
+    base = 0.6 + 1.1 * h2(ci, cj, 54) + 0.45 * (vnoise(u * 4.0, 0.3 + ci, 56) - 0.5)
     if h < base:
-        k = (1.0 - h / base) ** 0.8
-        fur = ridge(u * 3.0, h * 1.5, 55)
-        dark = 0.05 + 0.10 * fur ** 3
-        if vnoise(u * 1.3, h * 3.0, 56) < 0.55 + 0.45 * k: alb = alb * (1 - k) + dark * k
-    return alb
+        k = min(1.0, (base - h) / 0.5)
+        crack = ridge(u * 14.0 + ci, h * 1.1, 55) ** 5
+        isl = vnoise(u * 6.0, h * 3.0 + cj, 48)
+        dark = 0.06 + 0.26 * (1 - crack) * isl
+        if isl > 0.78 and h > base - 0.6: dark = 0.55
+        alb = alb * (1 - k) + dark * k
+        tr = tr * (1 - k) + 1.0 * k; tg = tg * (1 - k) + 0.93 * k; tb = tb * (1 - k) + 0.86 * k
+    return alb, tr, tg, tb
+
+@njit(fastmath=True, cache=True)
+def snow_shade(px, py, zg, mx, my, mz, moon_i, amb_i, seed_t):
+    """the snow at ground point (px, py) seen from zg metres: drifts, wind ripples, mounds and hollows at the trunks,
+    the trunks' shadows, fallen sticks and leaves, sparkles -> (r, g, b)"""
+    e0 = vnoise(px * 0.35, py * 0.35, 80); ex = vnoise(px * 0.35 + 0.05, py * 0.35, 80); ey = vnoise(px * 0.35, py * 0.35 + 0.05, 80)
+    gx = (ex - e0) * 7.0; gy = (ey - e0) * 7.0
+    f0 = vnoise(px * 0.09, py * 0.09, 84); fx_ = vnoise(px * 0.09 + 0.02, py * 0.09, 84); fy_ = vnoise(px * 0.09, py * 0.09 + 0.02, 84)
+    gx += (fx_ - f0) * 9.0; gy += (fy_ - f0) * 9.0
+    if zg < 30:
+        rp = ridge(px * 2.2 + py * 0.8, py * 0.5 - px * 0.2, 85)
+        rq = ridge(px * 2.2 + py * 0.8 + 0.03, py * 0.5 - px * 0.2, 85)
+        gx += (rq - rp) * 0.9 * (1 - zg / 30); gy += (rq - rp) * 0.3 * (1 - zg / 30)
+    nz = 1.0 / math.sqrt(1 + gx * gx + gy * gy)
+    ndl = (-gx * mx - gy * my + mz) * nz
+    sh = shadow(px, py, mx, my, mz, 30.0) if zg < 70 else 0.7
+    if zg < 25:
+        sh = (sh + shadow(px + 0.22, py + 0.09, mx, my, mz, 30.0) + shadow(px - 0.18, py + 0.15, mx, my, mz, 30.0)) / 3.0
+    ao = 1.0
+    i0 = int(math.floor(px / 2.6)); j0 = int(math.floor(py / 2.6))
+    for di in range(-1, 2):
+        for dj in range(-1, 2):
+            ok2, x2, y2, r2, h22 = tree(i0 + di, j0 + dj)
+            if ok2:
+                dd = math.sqrt((px - x2) ** 2 + (py - y2) ** 2) + 1e-4
+                rb = r2 * 1.6
+                ao = min(ao, 0.62 + 0.38 * min(1.0, max(0.0, (dd - rb) / 0.9)) ** 0.7)
+                # the snow mound around the foot: its slope faces outward
+                mh2 = 0.08 + 0.14 * h2(i0 + di, j0 + dj, 65)
+                dm_ = max(0.0, dd - rb)
+                if dm_ < 1.4:
+                    sl = mh2 / 0.4 * math.exp(-dm_ / 0.4)
+                    gx -= sl * (px - x2) / dd; gy -= sl * (py - y2) / dd
+    sn = 0.74 + 0.10 * vnoise(px * 1.2, py * 1.2, 81) + 0.06 * vnoise(px * 6.0, py * 6.0, 83) + 0.04 * vnoise(px * 25.0, py * 25.0, 86)
+    li = moon_i * max(0.0, ndl) * sh + amb_i * (0.8 + 0.5 * nz)
+    glint = 0.0
+    sp = h2(int(px * 70.0), int(py * 70.0), 82)
+    if sh > 0.5 and sp > 0.9986 and zg < 12: glint = 2.2 * (1 - zg / 12) * (0.6 + 0.4 * math.sin(seed_t * 9.0 + sp * 5000.0))
+    dr = 1.0; dg = 1.0; db = 1.0
+    if zg < 35:
+        # fallen twigs (thin dark lines) and a few half-buried leaves
+        tw = 0.0
+        ic = int(math.floor(px / 0.7)); jc = int(math.floor(py / 0.7))
+        for di in range(-1, 2):
+            for dj in range(-1, 2):
+                hh = h2(ic + di, jc + dj, 87)
+                if hh > 0.30: continue
+                sx0 = (ic + di + h2(ic + di, jc + dj, 88)) * 0.7; sy0 = (jc + dj + h2(ic + di, jc + dj, 89)) * 0.7
+                an = h2(ic + di, jc + dj, 93) * 3.1416; ln = 0.12 + 0.35 * h2(ic + di, jc + dj, 94)
+                ux_ = math.cos(an); uy_ = math.sin(an)
+                qx = px - sx0; qy = py - sy0
+                tt = max(0.0, min(ln, qx * ux_ + qy * uy_))
+                dd2 = math.sqrt((qx - ux_ * tt) ** 2 + (qy - uy_ * tt) ** 2)
+                wdt = 0.006 + 0.006 * (1 - tt / ln)
+                if dd2 < wdt: tw = max(tw, 1.0)
+                # a side twig from the middle
+                bx = sx0 + ux_ * ln * 0.5; by = sy0 + uy_ * ln * 0.5
+                an2 = an + 0.6; ln2 = ln * 0.4
+                vx_ = math.cos(an2); vy_ = math.sin(an2)
+                qx = px - bx; qy = py - by
+                tt = max(0.0, min(ln2, qx * vx_ + qy * vy_))
+                if math.sqrt((qx - vx_ * tt) ** 2 + (qy - vy_ * tt) ** 2) < 0.005: tw = max(tw, 1.0)
+        tw *= (1 - zg / 35)
+        dr = 1 - tw * 0.82; dg = 1 - tw * 0.84; db = 1 - tw * 0.86
+        lc = h2(int(px * 4.0), int(py * 4.0), 92)
+        if lc > 0.990:
+            lx_ = (px * 4.0 - math.floor(px * 4.0) - 0.5) / 0.11; ly_ = (py * 4.0 - math.floor(py * 4.0) - 0.5) / 0.065
+            if lx_ * lx_ + ly_ * ly_ < 1.0:
+                dr = 0.45; dg = 0.33; db = 0.24
+    cr = (sn * li * 0.86 * ao) * dr + glint; cg = (sn * li * 0.94 * ao) * dg + glint; cb = (sn * li * 1.14 * ao) * db + glint * 1.05
+
+    return cr, cg, cb
 
 @njit(parallel=True, fastmath=True, cache=True)
 def render2_k(out, cx, cy, yaw, eye, f, mx, my, mz, moon_i, amb_i, haze_d, star_gain, seed_t, mrow, mcol, mrad):
@@ -204,8 +300,14 @@ def render2_k(out, cx, cy, yaw, eye, f, mx, my, mz, moon_i, amb_i, haze_d, star_
                 bend = 0.10 * math.sin(h * 0.32 + ph)
                 ccx = tx + lx * h + bend * 0.7; ccy = ty + ly * h + bend * 0.7
                 dp = (ccx - cx) * (-dy) + (ccy - cy) * dx
-                rr = r0 * (1.0 - 0.55 * min(1.0, max(0.0, h / hgt)))
+                flare = 1.0 + 0.6 * math.exp(-max(h, 0.0) / 0.30)
+                wob = 1.0 + 0.07 * (vnoise(h * 0.9, ci_[k] * 1.3, 66) - 0.5)
+                rr = r0 * (1.0 - 0.55 * min(1.0, max(0.0, h / hgt))) * flare * wob
                 fog = math.exp(-z / haze_d)
+                mh = (0.08 + 0.14 * h2(ci_[k], cj_[k], 65))
+                if h >= 0.0 and h < mh * 1.3:
+                    # the snow at the foot reaches out past the bark
+                    rr = rr * (1.0 + 0.9 * (1.0 - h / (mh * 1.3)) ** 2)
                 if h >= 0.0 and h <= hgt and abs(dp) < rr:
                     s = -dp / rr
                     c0 = math.sqrt(max(0.0, 1.0 - s * s))
@@ -216,11 +318,26 @@ def render2_k(out, cx, cy, yaw, eye, f, mx, my, mz, moon_i, amb_i, haze_d, star_
                     sh = 1.0
                     if lam > 0: sh = shadow(tx + nx_ * rr * 1.5, ty + ny_ * rr * 1.5, mx, my, mz, 25.0)
                     a = math.asin(max(-1.0, min(1.0, s))) + h2(ci_[k], cj_[k], 63) * 6.28
-                    alb = bark2(ci_[k], cj_[k], a, h, r0)
-                    bounce = 0.35 * math.exp(-h / 2.5)
-                    li = moon_i * (lam + rim) * sh
-                    am = amb_i * (2.2 + bounce * 9.0)
-                    cr = alb * (li * 0.90 + am * 0.70); cg = alb * (li * 0.96 + am * 0.82); cb = alb * (li * 1.06 + am * 1.25)
+                    # the snow piled at the foot (a collar, ragged around the trunk)
+                    mh_a = mh * (0.6 + 0.8 * vnoise(a * 1.6, ci_[k] * 0.7, 67))
+                    if h < mh_a:
+                        # snow: the same as the ground at this spot (its own shadows and slope), a soft line under the bark
+                        gpx = tx - dx * r0 * 1.9; gpy = ty - dy * r0 * 1.9      # the snow just in front of the foot
+                        cr, cg, cb = snow_shade(gpx, gpy, z, mx, my, mz, moon_i, amb_i, seed_t)
+                        lk = 0.85 + 0.3 * max(0.0, ndl)
+                        cr *= lk; cg *= lk; cb *= lk
+                        ck = 0.62 + 0.38 * min(1.0, (mh_a - h) / 0.05)
+                        cr *= ck; cg *= ck; cb *= ck
+                    else:
+                        alb, tr, tg, tb = bark2(ci_[k], cj_[k], a, h, r0)
+                        bounce = 0.35 * math.exp(-h / 2.5)
+                        lw = max(0.0, (ndl + 0.25) / 1.25)               # wrapped: bark scatters a little
+                        li = moon_i * (0.7 * lam + 0.3 * lw + rim) * sh
+                        am = amb_i * (2.2 + bounce * 9.0) * (0.72 + 0.28 * c0)
+                        cs = min(1.0, (h - mh_a) / 0.14)                    # the dark line where bark meets snow
+                        cs = 0.45 + 0.55 * cs
+                        li *= cs; am *= cs
+                        cr = alb * tr * (li * 0.90 + am * 0.70); cg = alb * tg * (li * 0.96 + am * 0.82); cb = alb * tb * (li * 1.06 + am * 1.25)
                     r_ += T * (cr * fog + fr * (1 - fog)); g_ += T * (cg * fog + fgc * (1 - fog)); b_ += T * (cb * fog + fb * (1 - fog))
                     T = 0.0
                     break
@@ -246,27 +363,7 @@ def render2_k(out, cx, cy, yaw, eye, f, mx, my, mz, moon_i, amb_i, haze_d, star_
             if T > 0.0:
                 if v < 0:
                     px = cx + ddx * zg; py = cy + ddy * zg
-                    e0 = vnoise(px * 0.35, py * 0.35, 80); ex = vnoise(px * 0.35 + 0.05, py * 0.35, 80); ey = vnoise(px * 0.35, py * 0.35 + 0.05, 80)
-                    gx = (ex - e0) * 6.0; gy = (ey - e0) * 6.0
-                    nz = 1.0 / math.sqrt(1 + gx * gx + gy * gy)
-                    ndl = (-gx * mx - gy * my + mz) * nz
-                    sh = shadow(px, py, mx, my, mz, 30.0) if zg < 70 else 0.7
-                    if zg < 25:
-                        sh = (sh + shadow(px + 0.22, py + 0.09, mx, my, mz, 30.0) + shadow(px - 0.18, py + 0.15, mx, my, mz, 30.0)) / 3.0
-                    ao = 1.0
-                    i0 = int(math.floor(px / 2.6)); j0 = int(math.floor(py / 2.6))
-                    for di in range(-1, 2):
-                        for dj in range(-1, 2):
-                            ok2, x2, y2, r2, h22 = tree(i0 + di, j0 + dj)
-                            if ok2:
-                                dd = math.sqrt((px - x2) ** 2 + (py - y2) ** 2)
-                                ao = min(ao, 0.45 + 0.55 * min(1.0, max(0.0, (dd - r2) / 0.7)))
-                    sn = 0.74 + 0.10 * vnoise(px * 1.2, py * 1.2, 81) + 0.06 * vnoise(px * 6.0, py * 6.0, 83)
-                    li = moon_i * max(0.0, ndl) * sh + amb_i * 1.1
-                    glint = 0.0
-                    sp = h2(int(px * 60.0), int(py * 60.0), 82)
-                    if sh > 0.5 and sp > 0.9992 and zg < 9: glint = 2.5 * (1 - zg / 9)
-                    cr = sn * li * 0.86 * ao + glint; cg = sn * li * 0.94 * ao + glint; cb = sn * li * 1.14 * ao + glint
+                    cr, cg, cb = snow_shade(px, py, zg, mx, my, mz, moon_i, amb_i, seed_t)
                     fog = math.exp(-zg / haze_d)
                     r_ += T * (cr * fog + fr * (1 - fog)); g_ += T * (cg * fog + fgc * (1 - fog)); b_ += T * (cb * fog + fb * (1 - fog))
                 else:
