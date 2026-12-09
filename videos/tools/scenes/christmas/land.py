@@ -42,7 +42,7 @@ def belts(x, y):
     """field windbreaks (лісосмуги): rows of trees across the fields 0.8–1.6 km away, with gaps; 0..1"""
     sf = x * 0.8829 + y * 0.4695; sl = -x * 0.4695 + y * 0.8829
     k = 0.0
-    for c, w in ((820.0, 9.0), (1180.0, 11.0), (1560.0, 12.0)):
+    for c, w in ((820.0, 9.0),):
         dd = abs(sf - c - 25.0 * math.sin(sl / 260.0 + c))
         if dd < w:
             g = vn(sl / 60.0, c, 31)
@@ -53,6 +53,19 @@ def belts(x, y):
 # The camera stands at the top of a gentle slope (≈ 6 m above the village street); the village lies in a broad
 # shallow valley ahead (east-north-east); beyond it fields rise to forested ridges 1.5–4 km away; a church on a knoll.
 @njit(fastmath=True, inline='always', cache=True)
+def forest(x, y):
+    """the forest behind the church: a broad wooded hill 1–2.5 km away across the east; 0..1 (ragged edges)"""
+    d = math.sqrt(x * x + y * y)
+    if d < 900.0: return 0.0
+    az = math.degrees(math.atan2(x, y))
+    w = min(1.0, max(0.0, (az - 22.0) / 10.0)) * min(1.0, max(0.0, (104.0 - az) / 10.0))
+    k = min(1.0, max(0.0, (d - 980.0) / 120.0)) * w
+    # a ragged forest edge and a few clearings
+    e = fbm(x / 90.0, y / 90.0, 3, 61)
+    k *= min(1.0, max(0.0, (e - 0.30) * 4.0))
+    return k * k * (3 - 2 * k)
+
+@njit(fastmath=True, inline='always', cache=True)
 def height(x, y, detail):
     d = math.sqrt(x * x + y * y)
     # the slope down from the camera into the valley, then fields rising again far off
@@ -60,16 +73,17 @@ def height(x, y, detail):
     sf = x * 0.8829 + y * 0.4695                       # the distance forward (towards azimuth 62°)
     h = 9.0 * math.exp(-max(0.0, sf - 4.0) / 12.0) - 1.5 * (1 - math.exp(-(d / 300.0) ** 2))
     q = min(1.0, max(0.0, (d - 700.0) / 1600.0)); h += 18.0 * q * q * (3 - 2 * q) * (0.8 + 0.4 * fbm(x / 900.0, y / 900.0, 2, 3))
-    # the far forested ridges (crowns as a rough canopy on top)
-    if d > 1000.0:
+    # the wooded hill behind the church: the ground rises gently, the forest's crowns stand on it (spiky spruce tips)
+    if d > 800.0:
         r = fbm(x / 700.0, y / 700.0, 3, 11)
-        h += max(0.0, d - 1000.0) * 0.022 * (0.5 + 1.0 * r)
-        if detail > 1:
-            fm = fbm(x / 260.0, y / 260.0, 3, 17)
-            if fm > 0.42 and d > 1500.0:
-                k = min(1.0, (fm - 0.42) * 2.5) * min(1.0, (d - 1500.0) / 800.0)
-                k = k * k * (3 - 2 * k)
-                h += k * (9.0 + 5.0 * vn(x / 5.5, y / 5.5, 19) + 3.0 * vn(x / 2.1, y / 2.1, 23))
+        hq = min(1.0, max(0.0, (d - 800.0) / 600.0))
+        h += 26.0 * hq * hq * (3 - 2 * hq) * (0.75 + 0.5 * r)
+        fk = forest(x, y)
+        if fk > 0:
+            crowns = 18.0 + 4.0 * vn(x / 9.0, y / 9.0, 19)
+            if detail > 1:
+                crowns += 3.5 * (vn(x / 3.2, y / 3.2, 23) - 0.5) + 2.0 * (vn(x / 1.4, y / 1.4, 29) - 0.5)
+            h += fk * crowns
     # the windbreaks' crowns (soft, ragged tops)
     bk = belts(x, y)
     if bk > 0:
@@ -498,12 +512,11 @@ def render(cam, fw, rt, up, fov, W, H, ss, moon, west, H_, F_, TC, TB, HG, FG, C
                             if bk > 0.05:
                                 kb = min(1.0, bk * 2.0) * (0.7 + 0.3 * vn(px / 2.5, py / 2.5, 43))
                                 ar = ar * (1 - kb) + 0.06 * kb; ag = ag * (1 - kb) + 0.05 * kb; ab = ab * (1 - kb) + 0.05 * kb
-                        if kind == 1 and t > 900.0:
-                            # the far forests: dark crowns with snow caught in them
-                            fm = fbm(px / 260.0, py / 260.0, 3, 17)
-                            dd_ = math.sqrt(px * px + py * py)
-                            if fm > 0.42 and dd_ > 1500.0:
-                                kk = min(1.0, (fm - 0.42) * 2.5) * min(1.0, (dd_ - 1500.0) / 800.0) * (0.75 + 0.25 * vn(px / 3.0, py / 3.0, 29))
+                        if kind == 1 and t > 800.0:
+                            # the forest: dark crowns with snow caught in them
+                            fk = forest(px, py)
+                            if fk > 0.02:
+                                kk = min(1.0, fk * 1.6) * (0.72 + 0.28 * vn(px / 3.0, py / 3.0, 29))
                                 ar = ar * (1 - kk) + 0.05 * kk; ag = ag * (1 - kk) + 0.06 * kk; ab = ab * (1 - kk) + 0.07 * kk
                         if kind == 1:
                             # wind drifts and sastrugi; the trodden road with two ruts; the path to the hero хата
