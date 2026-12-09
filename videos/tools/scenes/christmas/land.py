@@ -649,6 +649,19 @@ def window_lights(HG):
             rows.append([px, py, g + 1.45, fx, fy, grp])
     return np.array(rows, np.float64)
 
+def window_quads(HG):
+    """every window's glass in world space: (house, i) -> centre, u-axis (along the wall), up, outward normal"""
+    out = []
+    for h, g in zip(HOUSES, HG):
+        x, y, rot, A, B, Hw, grp = h
+        for i in range(3):
+            wu = -A + A * 2 * (i + 1) / 4.0
+            if i == 1: wu = -A * 0.55
+            v = -B - 0.002
+            cx = x + wu * math.cos(rot) - v * math.sin(rot); cy = y - wu * math.sin(rot) - v * math.cos(rot)
+            out.append([cx, cy, g + 1.45, math.cos(rot), -math.sin(rot), math.sin(rot), math.cos(rot)])
+    return np.array(out)
+
 def chimneys(HG):
     out = []
     for h, g in zip(HOUSES, HG):
@@ -673,5 +686,5 @@ if __name__ == '__main__':
     render(cam, fw, rt, up, math.radians(p['fov']), W, H, ss, moon, west, HOUSES, FIRS, TCAPS, TBOUNDS, HG, FG, CG, WL, ROAD, PATH,
            A, C, W0, W1, W2, E, M, S, depth)
     np.savez_compressed(os.path.join(WK, f'plate_{name}.npz'), A=A, C=C, W0=W0, W1=W1, W2=W2, E=E, M=M, S=S, depth=depth,
-                        fw=fw, rt=rt, up=up, fov=p['fov'], moon=moon, cam=cam, W=W, H=H, chim=chimneys(HG))
+                        fw=fw, rt=rt, up=up, fov=p['fov'], moon=moon, cam=cam, W=W, H=H, chim=chimneys(HG), wins=window_quads(HG))
     print(name, W, H, ss, 'done', round(time.time() - t0), 's')

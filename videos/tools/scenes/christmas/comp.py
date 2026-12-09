@@ -207,6 +207,63 @@ def snowfall(W, H, t, scale=1.0, n=90, seed=11):
         cv2.circle(near if zi > 0.5 else far, (int(x * 4), int(y * 4)), max(1, int(r * 4)), 0.3 + 0.6 * zi, -1, cv2.LINE_AA, 2)
     return cv2.GaussianBlur(far, (0, 0), 0.6 * scale) + cv2.GaussianBlur(near, (0, 0), 2.4 * scale) * 0.7
 
+# ---------------------------------------------------------------- the child at the window
+def child_mask(n=512, t=0.0):
+    """the silhouette in glass coordinates (0..1 across, 0..1 down): a child seen from the chest up, the head tilted
+    up to the sky, both palms pressed flat on the pane (fingers spread); returns (body, hands) masks"""
+    im = np.zeros((n, n), np.float32); hd = np.zeros((n, n), np.float32)
+    S = n / 1.0
+    def ell(cx, cy, rx, ry, ang=0.0, val=1.0, m=im):
+        cv2.ellipse(m, (int(cx * S * 16), int(cy * S * 16)), (int(rx * S * 16), int(ry * S * 16)), ang, 0, 360, val, -1, cv2.LINE_AA, 4)
+    sway = 0.006 * math.sin(t * 0.9)
+    # shoulders and chest (below the bar), the neck, the head (a little up, tilted), hair
+    ell(0.50 + sway, 1.02, 0.34, 0.30)
+    ell(0.50 + sway, 0.70, 0.075, 0.10)
+    ell(0.51 + sway, 0.50, 0.17, 0.20, -8)
+    ell(0.49 + sway, 0.42, 0.18, 0.15, -8)             # the hair, a little fuller on top
+    # the ears
+    ell(0.33 + sway, 0.52, 0.03, 0.045); ell(0.69 + sway, 0.51, 0.03, 0.045)
+    # the hands: palms flat on the glass at both sides of the face, fingers spread, thumbs turned in towards the face
+    def cap(x0, y0, x1, y1, w, m):
+        cv2.line(m, (int(x0 * S * 16), int(y0 * S * 16)), (int(x1 * S * 16), int(y1 * S * 16)), 1.0, max(1, int(w * S)), cv2.LINE_AA, 4)
+    for side in (-1, 1):
+        px, py = 0.50 + side * 0.30, 0.50
+        ell(px, py, 0.052, 0.062, side * 10, m=hd)                        # the palm
+        cap(0.50 + side * 0.22, 0.98, px + side * 0.01, py + 0.05, 0.075, im)          # the forearm up to it
+        # four fingers from the top of the palm, fanning out (the outer ones lean away from the face)
+        for k, (ang, ln) in enumerate(((-22, 0.075), (-7, 0.088), (8, 0.084), (22, 0.068))):
+            a_ = math.radians(ang * side + side * 8)
+            bx = px + side * (k - 1.5) * 0.022; by = py - 0.045
+            cap(bx, by, bx + math.sin(a_) * ln, by - math.cos(a_) * ln, 0.024, hd)
+        # the thumb, low on the inner side, pointing up and in
+        tx, ty = px - side * 0.045, py + 0.01
+        cap(tx, ty, tx - side * 0.045, ty - 0.04, 0.026, hd)
+    return np.clip(cv2.GaussianBlur(im, (0, 0), 1.2), 0, 1), np.clip(cv2.GaussianBlur(hd, (0, 0), 0.8), 0, 1)
+
+def draw_child(img, P, W, H, win, t, glass_hw=(0.36, 0.43)):
+    """the silhouette over one window's glass (world quad -> screen), dark against the warm room, the palms a shade
+    lighter where they touch the cold pane"""
+    cx, cy, cz, ux, uy, nx, ny = win
+    cam = P['cam']
+    hw, hh = glass_hw
+    corners = []
+    for su, sv in ((-1, 1), (1, 1), (1, -1), (-1, -1)):          # top-left, top-right, bottom-right, bottom-left
+        p = np.array([cx + su * hw * ux, cy + su * hw * uy, cz + sv * hh]) - cam
+        x, y, z = project(P, W, H, p / np.linalg.norm(p))
+        corners.append([float(x[0]), float(y[0])])
+    corners = np.float32(corners)
+    if (corners[:, 0].max() < 0) or (corners[:, 0].min() > W): return
+    n = 512
+    body, hands = child_mask(n, t)
+    src = np.float32([[0, 0], [n, 0], [n, n], [0, n]])
+    M = cv2.getPerspectiveTransform(src, corners)
+    b = cv2.warpPerspective(body, M, (W, H)); h_ = cv2.warpPerspective(hands, M, (W, H))
+    sil = np.array([0.020, 0.010, 0.006], np.float32); palm = np.array([0.10, 0.045, 0.02], np.float32)
+    a = np.clip(b * 0.92, 0, 1)[..., None]
+    img[:] = img * (1 - a) + sil * a
+    a2 = np.clip(h_ * 0.9, 0, 1)[..., None]
+    img[:] = img * (1 - a2) + palm * a2
+
 def tone(img, expo):
     y = img * expo
     y = y / (1 + y * 0.6)
@@ -236,6 +293,8 @@ def frame(plate, t, minute, P=None, light=1.0):
             + (P['W0'] * flicker(t, 0) + P['W1'] * flicker(t, 1) + P['W2'] * flicker(t, 2)) * WARM * 2.6 * light
             + P['E'] * 1.0 * light)
     img = img * skym[..., None] + land * (1 - skym[..., None])
+    # the child at the right window of the nearest хата (window 2 of house 0)
+    if 'wins' in P: draw_child(img, P, W, H, P['wins'][2], t)
     # haze by distance (the colour of the sky low down in that direction)
     dep = np.where(skym > 0.5, 1e5, P['depth'])
     hz = np.repeat(sky_radiance(np.stack([D[..., 0], D[..., 1], np.full_like(D[..., 2], 0.012)], -1) /
