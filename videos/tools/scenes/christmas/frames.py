@@ -43,7 +43,7 @@ def shot(name, t):
         k = ease(u)
         return comp.frame('village', t, hm(16, 34) + 3 * u, view=dict(zoom=1.0 + 0.07 * k, dpitch=0.4 * k), mlim=-2.0)
     if name == 'win1':
-        return comp.frame('window', t, hm(16, 37), view=dict(zoom=1.0 + 0.06 * ease(u)), close=True, mlim=-2.0)
+        return comp.frame('window', t, hm(16, 37), view=dict(zoom=1.07 + 0.06 * ease(u), dpitch=-2.0), close=True, mlim=-2.0)
     if name == 'bands':
         k = ease(u)
         return comp.frame('village', t, hm(16, 37) + 4 * u, view=dict(zoom=1.0 + 0.30 * k, dpitch=3.0 * k, daz=-3.0 * k), mlim=-2.0)
@@ -62,9 +62,9 @@ def shot(name, t):
         return comp.tone(img, 1.45), lab
     if name == 'ray':
         k = ease(u)
-        return comp.frame('village', t, hm(16, 46), view=dict(zoom=1.0 + 0.04 * k, dpitch=1.5), mlim=1.6)
+        return comp.frame('village', t, hm(16, 46), view=dict(zoom=1.0 + 0.04 * k, dpitch=1.5), mlim=1.6, cap_glow=0.7)
     if name == 'win2':
-        return comp.frame('window', t, hm(16, 47), view=dict(zoom=1.08 + 0.10 * ease(u), dpitch=0.6 * ease(u)), close=True)
+        return comp.frame('window', t, hm(16, 47), view=dict(zoom=1.14 + 0.10 * ease(u), dpitch=-2.0 - 0.8 * ease(u), daz=0.9 * ease(u)), close=True)
     if name == 'moon':
         return comp.frame('moonrise', t, hm(16, 48) + 9 * u, view=dict(zoom=1.0 + 0.05 * ease(u)))
     if name == 'magi':
@@ -90,26 +90,33 @@ def screen_add(out, lay, k=2.5):
     return 1 - (1 - out) * np.exp(-lay * k)
 
 def light_ray(out, lab, t):
-    """Capella's light coming down to the child's window: a thin golden thread drawn from the star, a bright head
-    running down it, the window answering with a soft flare as it arrives (41.4 -> 44.4 s)"""
+    """Capella's light coming down to the child's window: a faint golden beam that grows from the star (brightest at
+    the star, so it doesn't read as a falling meteor), sparks of light running down it, the window answering with a
+    soft flare as it arrives (41.5 -> 44.5 s)"""
     c, w = lab.get('capella'), lab.get('win0')
     if not c or not w: return out
     p = sm((t - 41.5) / 3.0); fade = 1 - sm((t - 44.9) / 0.5)
     if p <= 0 or fade <= 0: return out
-    lay = np.zeros((H, W), np.float32)
     x0, y0 = c; x1, y1 = w
-    xh, yh = x0 + (x1 - x0) * p, y0 + (y1 - y0) * p
-    cv2.line(lay, (int(x0 * 16), int(y0 * 16)), (int(xh * 16), int(yh * 16)), 0.22, 2, cv2.LINE_AA, 4)
-    lay = cv2.GaussianBlur(lay, (0, 0), 1.0) + cv2.GaussianBlur(lay, (0, 0), 6.0) * 1.2
-    yy, xx = np.ogrid[0:H, 0:W]
-    lay += np.exp(-((xx - xh) ** 2 + (yy - yh) ** 2) / (2 * 7.0 ** 2)) * 0.9 * (1 - sm((p - 0.97) / 0.03))
+    L = math.hypot(x1 - x0, y1 - y0); ux, uy = (x1 - x0) / L, (y1 - y0) / L
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    s_ = (xx - x0) * ux + (yy - y0) * uy                     # along the beam (px)
+    d_ = np.abs(-(xx - x0) * uy + (yy - y0) * ux)            # across it
+    head = p * L
+    along = np.clip(1 - s_ / max(head, 1.0), 0, 1) ** 0.7 * (s_ > 0) * comp.sm((head - s_) / 40.0)
+    lay = along * (np.exp(-d_ / 1.4) * 0.16 + np.exp(-d_ / 9.0) * 0.05)
+    # sparks running down the beam behind the front, one after another
+    for k in range(7):
+        sk = (t * 260 + k * L / 7) % max(head, 1.0)
+        bx, by = x0 + ux * sk, y0 + uy * sk
+        lay += np.exp(-((xx - bx) ** 2 + (yy - by) ** 2) / (2 * 3.2 ** 2)) * 0.35 * (1 - sk / max(head, 1.0))
     arr = sm((t - 44.2) / 0.35) * (1 - sm((t - 44.7) / 0.6))
-    if arr > 0: lay += np.exp(-((xx - x1) ** 2 + (yy - y1) ** 2) / (2 * 22.0 ** 2)) * 0.7 * arr
-    col = np.array([1.0, 0.82, 0.55], np.float32)
+    if arr > 0: lay += np.exp(-((xx - x1) ** 2 + (yy - y1) ** 2) / (2 * 26.0 ** 2)) * 0.55 * arr
+    col = np.array([1.0, 0.84, 0.58], np.float32)
     return screen_add(out, lay[..., None] * col * fade)
 
 def magi_overlay(out, t, lab):
-    u = (t - 66.5) / 7.4
+    u = (t - 68.6) / 5.3
     if u <= 0 or t > 74.6: return out, {}
     lay = np.zeros((H, W, 3), np.float32)
     lb = illus.bethlehem(lay, t, min(1.0, u), W, H, cx=640, cy=640)

@@ -211,6 +211,8 @@ def smoke(img, P, W, H, chim, t, depth, scale=1.0):
             hgt = 0.35 + age * 9.0                       # metres up, from just above the hood
             dx = (age ** 1.7) * 5.0 + 0.3 * math.sin(age * 8 + n + t * 0.4)   # rises, then drifts in a light breeze
             px_, py_ = x + dx * mpx, y - hgt * mpx
+            ix, iy = int(px_), int(py_)
+            if 0 <= ix < W and 0 <= iy < H and 0 < depth[iy, ix] < dist * 0.95: continue     # behind a nearer roof or wall
             r = (0.30 + 1.6 * age) * mpx
             a = (1 - age) ** 1.4 * min(1.0, age * 6) * 0.22
             if r < 0.6: continue
@@ -240,12 +242,13 @@ def snowfall(W, H, t, scale=1.0, n=90, seed=11):
     return cv2.GaussianBlur(far, (0, 0), 0.6 * scale) + cv2.GaussianBlur(near, (0, 0), 2.4 * scale) * 0.7
 
 # ---------------------------------------------------------------- the child at the window
-def child_mask(n=512, t=0.0):
+def child_mask(n=512, t=0.0, ox=0.0, oy=0.0, spread=0.30):
     """the silhouette in glass coordinates (0..1 across, 0..1 down): a child seen from the chest up, the head tilted
     up to the sky, both palms pressed flat on the pane (fingers spread); returns (body, hands) masks"""
     im = np.zeros((n, n), np.float32); hd = np.zeros((n, n), np.float32)
     S = n / 1.0
     def ell(cx, cy, rx, ry, ang=0.0, val=1.0, m=im):
+        cx += ox; cy += oy
         cv2.ellipse(m, (int(cx * S * 16), int(cy * S * 16)), (int(rx * S * 16), int(ry * S * 16)), ang, 0, 360, val, -1, cv2.LINE_AA, 4)
     sway = 0.006 * math.sin(t * 0.9)
     # shoulders and chest (below the bar), the neck, the head (a little up, tilted), hair
@@ -257,11 +260,12 @@ def child_mask(n=512, t=0.0):
     ell(0.33 + sway, 0.52, 0.03, 0.045); ell(0.69 + sway, 0.51, 0.03, 0.045)
     # the hands: palms flat on the glass at both sides of the face, fingers spread, thumbs turned in towards the face
     def cap(x0, y0, x1, y1, w, m):
+        x0 += ox; x1 += ox; y0 += oy; y1 += oy
         cv2.line(m, (int(x0 * S * 16), int(y0 * S * 16)), (int(x1 * S * 16), int(y1 * S * 16)), 1.0, max(1, int(w * S)), cv2.LINE_AA, 4)
     for side in (-1, 1):
-        px, py = 0.50 + side * 0.30, 0.50
+        px, py = 0.50 + side * spread, 0.50
         ell(px, py, 0.052, 0.062, side * 10, m=hd)                        # the palm
-        cap(0.50 + side * 0.22, 0.98, px + side * 0.01, py + 0.05, 0.075, im)          # the forearm up to it
+        cap(0.50 + side * spread * 0.73, 0.98, px + side * 0.01, py + 0.05, 0.075, im)          # the forearm up to it
         # four fingers from the top of the palm, fanning out (the outer ones lean away from the face)
         for k, (ang, ln) in enumerate(((-22, 0.075), (-7, 0.088), (8, 0.084), (22, 0.068))):
             a_ = math.radians(ang * side + side * 8)
@@ -353,6 +357,55 @@ def frost_layer(Tw, Th, S):
     _FROST[key] = F
     return F
 
+# a child's head and shoulders in profile, facing +u, in head units (x right, y down; ~1 from crown to chin)
+PROFILE = [(0.05, 0.0), (0.25, 0.03), (0.42, 0.12), (0.53, 0.28), (0.56, 0.46), (0.50, 0.64), (0.40, 0.77),
+           (0.34, 0.90), (0.36, 1.04), (0.58, 1.12), (0.78, 1.26), (0.90, 3.00), (-0.66, 3.00), (-0.52, 1.30),
+           (-0.30, 1.10), (-0.16, 1.00), (-0.17, 0.90), (-0.25, 0.86), (-0.33, 0.83), (-0.39, 0.78), (-0.41, 0.73),
+           (-0.39, 0.69), (-0.41, 0.665), (-0.38, 0.645), (-0.42, 0.615), (-0.43, 0.58), (-0.445, 0.555),
+           (-0.51, 0.53), (-0.49, 0.50), (-0.45, 0.45), (-0.43, 0.40), (-0.44, 0.35), (-0.43, 0.30), (-0.39, 0.20),
+           (-0.29, 0.08), (-0.13, 0.01)]
+
+def child_profile(Tw, Th, S, t, hu=-0.225, hz=0.035, size=0.185):
+    """the child at the window in profile (in glass texture pixels): looking up and out (the chin raised), soft
+    hair, one palm flat on the glass in front of the face, fingers spread. -> (body, hand, mouth (u, z))"""
+    body = np.zeros((Th, Tw), np.float32); hand = np.zeros((Th, Tw), np.float32)
+    tilt = math.radians(-14 + 1.5 * math.sin(t * 0.7))            # the chin up (looking at the sky)
+    bob = 0.002 * math.sin(t * 1.3)
+    piv = np.array([0.0, 0.95])                                     # the neck
+    def to_px(pts, rot=True):
+        out = []
+        for x, y in pts:
+            p = np.array([-x, y], float)                            # face towards -x in the list -> flip to face +u
+            if rot and y < 1.0:
+                d = p - np.array([-piv[0], piv[1]])
+                c, s_ = math.cos(tilt), math.sin(tilt)
+                p = np.array([-piv[0], piv[1]]) + np.array([c * d[0] - s_ * d[1], s_ * d[0] + c * d[1]])
+            u = hu + p[0] * size; z = hz - p[1] * size + bob
+            out.append([(u + 0.36) * S * 8, (0.43 - z) * S * 8])
+        return np.int32(out)
+    cv2.fillPoly(body, [to_px(PROFILE)], 1.0, cv2.LINE_AA, 3)
+    # soft hair: small tufts round the crown and the back of the head
+    rng = np.random.default_rng(31)
+    for a in np.linspace(-0.2, 2.2, 22):
+        x = 0.05 + 0.50 * math.cos(math.pi / 2 - a) * 0.95; y = 0.42 - 0.44 * math.sin(math.pi / 2 - a + 0.0) * 0.98
+        if y > 0.75: continue
+        r = 0.035 + 0.02 * rng.random()
+        p = to_px([(x * 1.02, y)])[0]
+        cv2.circle(body, (int(p[0]), int(p[1])), int(r * size * S * 8), 1.0, -1, cv2.LINE_AA, 3)
+    # the palm on the glass in front of the face (fingers spread), the forearm down out of view
+    pc = np.array([hu + 0.78 * size, hz - 0.66 * size])
+    def P2(u, z): return (int((u + 0.36) * S * 8), int((0.43 - z) * S * 8))
+    cv2.ellipse(hand, P2(*pc), (int(0.030 * S * 8), int(0.036 * S * 8)), 0, 0, 360, 1.0, -1, cv2.LINE_AA, 3)
+    for k, (ang, ln) in enumerate(((-26, 0.034), (-8, 0.042), (8, 0.040), (25, 0.032))):
+        a = math.radians(ang); bx = pc[0] + (k - 1.5) * 0.0125; bz = pc[1] + 0.024
+        cv2.line(hand, P2(bx, bz), P2(bx + math.sin(a) * ln, bz + math.cos(a) * ln), 1.0, max(1, int(0.0125 * S)), cv2.LINE_AA, 3)
+    cv2.line(hand, P2(pc[0] - 0.022, pc[1] - 0.008), P2(pc[0] - 0.046, pc[1] + 0.016), 1.0, max(1, int(0.014 * S)), cv2.LINE_AA, 3)
+    cv2.line(body, P2(pc[0] + 0.003, pc[1] - 0.02), P2(pc[0] - 0.03, hz - 3.0 * size), 1.0, max(1, int(0.040 * S)), cv2.LINE_AA, 3)
+    body = cv2.GaussianBlur(body, (0, 0), 1.0); hand = cv2.GaussianBlur(hand, (0, 0), 0.8)
+    m = to_px([(-0.40, 0.66)])[0]
+    mouth = ((m[0] / 8) / S - 0.36, 0.43 - (m[1] / 8) / S)
+    return np.clip(body, 0, 1), np.clip(hand, 0, 1), mouth
+
 def window_tex(t, S=1200):
     """the window seen up close, in glass coordinates (u -0.36..0.36 across, z 0.43..-0.43 down, metres): the warm room
     (candles on the table far behind, out of focus; a lampadka's red glow in the icon corner), a lace valance at the
@@ -383,24 +436,23 @@ def window_tex(t, S=1200):
     fold = 0.75 + 0.25 * np.sin(U * 2 * math.pi / 0.055)
     gx = (U / 0.024) % 1 - 0.5; gz = ((Z - 0.335) / 0.024) % 1 - 0.5
     rr = np.sqrt(gx * gx + gz * gz)
-    pat = 0.78 + 0.22 * np.clip(1 - np.abs(rr - 0.32) / 0.08, 0, 1) - 0.12 * np.clip(1 - rr / 0.12, 0, 1)
+    pat = 0.86 + 0.14 * np.clip(1 - np.abs(rr - 0.32) / 0.10, 0, 1) - 0.08 * np.clip(1 - rr / 0.12, 0, 1)
     room = room * (1 - on[..., None] * 0.6) + (on * fold * pat * 0.042)[..., None] * np.array([1.0, 0.70, 0.40], np.float32)
     # the child: a dark silhouette; the candle lights the edge facing it
-    body, hands = child_mask(512, t)
-    body = cv2.resize(body, (Tw, Th), interpolation=cv2.INTER_LINEAR); hands = cv2.resize(hands, (Tw, Th), interpolation=cv2.INTER_LINEAR)
+    body, hands, mouth = child_profile(Tw, Th, S, t)
     sil = np.maximum(body, hands)
-    shift = np.roll(np.roll(sil, -int(0.008 * S), axis=1), -int(0.003 * S), axis=0)
-    rim = np.clip(sil - shift, 0, 1) * np.exp(-dc / 0.22)
+    shift = np.roll(np.roll(sil, -int(0.005 * S), axis=1), int(0.002 * S), axis=0)
+    rim = np.clip(sil - shift, 0, 1) * (0.15 + np.exp(-dc / 0.22))
     img = room * (1 - sil[..., None] * 0.97) + np.array([0.0035, 0.0018, 0.0012], np.float32) * sil[..., None]
-    img += cv2.GaussianBlur(rim, (0, 0), 1.5)[..., None] * np.array([1.0, 0.48, 0.16], np.float32) * 0.30
+    img += cv2.GaussianBlur(rim, (0, 0), 1.4)[..., None] * np.array([1.0, 0.50, 0.18], np.float32) * 0.20
     # palms pressed flat on the cold glass: where they touch, a shade lighter and sharper
     core = cv2.erode(hands, np.ones((5, 5), np.uint8))
-    img = img + core[..., None] * np.array([0.010, 0.0045, 0.0028], np.float32)
+    img = img + core[..., None] * np.array([0.006, 0.0028, 0.0018], np.float32)
     # the breath's mist on the glass at the mouth, slowly breathing
     br = 0.5 + 0.5 * math.sin(t * 1.3)
-    dm = np.sqrt(((U - 0.01) / 1.4) ** 2 + (Z + 0.07) ** 2)
-    mist = np.exp(-(dm / (0.030 + 0.008 * br)) ** 2) * (0.10 + 0.10 * br)
-    img = img + mist[..., None] * np.array([0.020, 0.012, 0.008], np.float32)
+    dm = np.sqrt(((U - mouth[0] - 0.02) / 1.2) ** 2 + (Z - mouth[1]) ** 2)
+    mist = np.exp(-(dm / (0.026 + 0.008 * br)) ** 2) * (0.12 + 0.12 * br)
+    img = img + mist[..., None] * np.array([0.030, 0.018, 0.011], np.float32)
     # the candle on the inner sill: a cream stick and a teardrop flame, a glow round it
     stick = np.clip((0.013 - np.abs(U - 0.215)) / 0.0015, 0, 1) * (Z < -0.352)
     sc_ = np.array([0.30, 0.19, 0.09], np.float32) * (1.0 - 0.6 * np.clip((-0.352 - Z) / 0.08, 0, 1))[..., None] * fl
@@ -429,9 +481,11 @@ def draw_window(img, P, W, H, win, t):
     tex, a = window_tex(t)
     Th, Tw = a.shape
     M = cv2.getPerspectiveTransform(np.float32([[0, 0], [Tw, 0], [Tw, Th], [0, Th]]), np.float32(corners))
-    tw = cv2.warpPerspective(tex, M, (W, H), flags=cv2.INTER_LINEAR)
-    aw = cv2.warpPerspective(a, M, (W, H), flags=cv2.INTER_LINEAR)[..., None]
-    img[:] = img * (1 - aw) + tw * aw
+    tw = cv2.warpPerspective(tex, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    # the glass as the plate drew it (it glowed there; the bars and the frame didn't), a pixel wider
+    glass = np.clip(P['E'].mean(axis=2) / 0.12, 0, 1).astype(np.float32)
+    glass = cv2.dilate(glass, np.ones((3, 3), np.uint8))[..., None]
+    img[:] = img * (1 - glass) + tw * glass
 
 def draw_star(img, P, W, H, pos, t, size=0.40):
     """the carolers' star (звізда) on its pole: eight sharp golden points round a round middle (an icon of paper),
@@ -440,6 +494,8 @@ def draw_star(img, P, W, H, pos, t, size=0.40):
     x, y, z = project(P, W, H, V / dist)
     if z[0] <= 0: return
     x, y = float(x[0]), float(y[0])
+    ix, iy = int(x), int(y)
+    if 0 <= ix < W and 0 <= iy < H and 0 < P['depth'][iy, ix] < dist * 0.9: return      # behind a wall
     k = (H / 2) / math.tan(math.radians(float(P['fov'])) / 2)
     R = max(2.5, size * k / dist)                       # px
     pad = int(R * 3.2) + 6
@@ -522,13 +578,13 @@ def frame(plate, t, minute, P=None, light=1.0, view=None, close=False, expo=6.5,
     mlight = max(0.0, math.sin(math.radians(max(malt, 0)))) ** 0.6 * 0.10
     dim = math.exp(-max(0.0, -salt - 4.0) / 3.2)
     land = (P['A'] * (0.55 + 0.45 * dim) + P['C'] * np.array([1.0, 0.55, 0.32]) * mlight
-            + (P['W0'] * flicker(t, 0) + P['W1'] * flicker(t, 1) + P['W2'] * flicker(t, 2)) * WARM * 2.6 * light
+            + (P['W0'] * flicker(t, 0) + P['W1'] * flicker(t, 1) + P['W2'] * flicker(t, 2)) * WARM * 2.6 * light * (0.45 if close else 1.0)
             + P['E'] * 1.0 * light)
     img = img * skym[..., None] + land * (1 - skym[..., None])
     # the child at the left window of the nearest хата (window 0 of house 0); up close: the whole window
     if close: draw_window(img, P, W, H, P['wins'][0], t)
     elif 'wins' in P: draw_child(img, P, W, H, P['wins'][0], t)
-    if 'star' in P:
+    if 'star' in P and not close:
         for k_, sp in enumerate(np.atleast_2d(P['star'])): draw_star(img, P, W, H, sp, t + k_ * 1.7)
     # haze by distance (the colour of the sky low down in that direction)
     dep = np.where(skym > 0.5, 1e5, P['depth'])
@@ -538,7 +594,7 @@ def frame(plate, t, minute, P=None, light=1.0, view=None, close=False, expo=6.5,
     f = np.where(skym > 0.5, 0, f)[..., None]
     img = img * (1 - f) + hz * f
     # wood smoke
-    if 'chim' in P:
+    if 'chim' in P and not close:
         sl = smoke(img, P, W, H, P['chim'], t, P['depth'], scale)
         img = img * (1 - sl[..., None]) + np.array([0.060, 0.064, 0.085], np.float32) * sl[..., None]
     # glints on the snow, the windows' glow in the frosty air (bloom), falling snow

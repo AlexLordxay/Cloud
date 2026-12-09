@@ -4,5 +4,23 @@
   "fps": 30,
   "width": 1080,
   "height": 1920,
-  "audio": {"music": "scene"}
+  "audio": {
+    "music": "scene"
+  },
+  "narration": {
+    "file": "voice_raw.mp3",
+    "level": 1.0,
+    "parts": [
+      [
+        0.0,
+        73.85,
+        0.3
+      ],
+      [
+        73.95,
+        76.93,
+        76.25
+      ]
+    ]
+  }
 }

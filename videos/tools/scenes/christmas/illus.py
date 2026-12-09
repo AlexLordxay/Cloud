@@ -96,7 +96,7 @@ def capella(t, u, W=1080, H=1920):
     star_disc(img, sx, sy, rs, (1.0, 0.86, 0.60), t, 13, spin=0.02, glow=0.7)
     lab['sun'] = (sx, sy, rs)
     # the red dwarfs H and L, a pale pair far off (upper right), fading in later
-    k = sm((u - 0.62) / 0.12)
+    k = sm((u - 0.79) / 0.08)
     if k > 0:
         for (x, y, R) in ((900, 470, 7.5), (930, 492, 6.0)):
             star_disc(img, x, y, R * z, (1.0, 0.42, 0.22), t, 14, glow=1.6 * k, depth_dim=k)
@@ -111,8 +111,8 @@ def capella(t, u, W=1080, H=1920):
 
 # ---------------------------------------------------------------- the Star of Bethlehem guesses (over the sky)
 def bethlehem(img, t, u, W, H, cx=560, cy=560):
-    """drawn into the linear sky of a frame: 0..0.38 Jupiter and Saturn drawing together, 0.36..0.66 a comet,
-    0.64..1 a nova flaring up. u: 0..1 through the part of the voice that names them. Returns label anchors."""
+    """drawn into the linear sky of a frame: 0..0.44 Jupiter and Saturn drawing together, 0.42..0.64 a comet,
+    0.62..1 a nova flaring up. u: 0..1 through the part of the voice that names them. Returns label anchors."""
     lab = {}
     yy, xx = np.ogrid[0:H, 0:W]
     def dot(x, y, b, col, s=2.2, spikes=0.0):
@@ -123,15 +123,15 @@ def bethlehem(img, t, u, W, H, cx=560, cy=560):
             g = g + (np.exp(-dx / 1.1) * np.exp(-dy / 55) + np.exp(-dy / 1.1) * np.exp(-dx / 55)) * spikes * b * 0.08
         img[:] += g[..., None] * np.asarray(col, np.float32)
     # 1) the conjunction: two points slide together
-    a1 = sm(u / 0.06) * (1 - sm((u - 0.33) / 0.06))
+    a1 = sm(u / 0.06) * (1 - sm((u - 0.40) / 0.05))
     if a1 > 0:
-        k = sm(u / 0.34)
+        k = sm(u / 0.40)
         sep = 70 * (1 - k) + 16
         dot(cx - sep / 2, cy + sep * 0.25, 1.4 * a1, (1.0, 0.95, 0.86), 2.6, 1.0)      # Jupiter
         dot(cx + sep / 2, cy - sep * 0.25, 0.75 * a1, (1.0, 0.86, 0.62), 2.2, 0.6)     # Saturn
         lab['conj'] = (cx, cy, a1)
     # 2) a comet: the head and a long, faintly curved tail away from (an imagined) Sun below the horizon
-    a2 = sm((u - 0.36) / 0.06) * (1 - sm((u - 0.62) / 0.06))
+    a2 = sm((u - 0.42) / 0.05) * (1 - sm((u - 0.62) / 0.05))
     if a2 > 0:
         hx, hy = cx - 40, cy + 40
         tail = np.zeros((H, W), np.float32)
@@ -145,9 +145,9 @@ def bethlehem(img, t, u, W, H, cx=560, cy=560):
         dot(hx, hy, 0.9 * a2, (0.85, 1.0, 0.95), 3.0)
         lab['comet'] = (hx, hy, a2)
     # 3) a nova: a faint point that flares up
-    a3 = sm((u - 0.64) / 0.05)
+    a3 = sm((u - 0.63) / 0.05)
     if a3 > 0:
-        b = 0.15 + 1.6 * sm((u - 0.68) / 0.12) * (0.92 + 0.08 * math.sin(t * 11))
+        b = 0.15 + 1.6 * sm((u - 0.67) / 0.14) * (0.92 + 0.08 * math.sin(t * 11))
         dot(cx + 10, cy - 10, b * a3, (0.92, 0.95, 1.0), 2.4, 1.6)
         lab['nova'] = (cx + 10, cy - 10, a3)
     return lab
