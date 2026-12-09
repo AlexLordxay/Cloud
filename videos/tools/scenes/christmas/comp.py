@@ -30,6 +30,38 @@ def project(P, W, H, V):
     V = np.atleast_2d(V); z = V @ fw
     return W / 2 + k * (V @ rt) / z, H / 2 - k * (V @ up) / z, z
 
+def look(az, pitch, roll=0.0):
+    a, p = math.radians(az), math.radians(pitch)
+    fw = np.array([math.sin(a) * math.cos(p), math.cos(a) * math.cos(p), math.sin(p)])
+    rt = np.array([math.cos(a), -math.sin(a), 0.0]); up = np.cross(rt, fw)
+    if roll:
+        r = math.radians(roll); rt, up = rt * math.cos(r) + up * math.sin(r), -rt * math.sin(r) + up * math.cos(r)
+    return fw, rt, up
+
+PASSES3 = ('A', 'C', 'W0', 'W1', 'W2', 'E')
+def view_plate(P, view, Wo=1080, Ho=1920):
+    """the plate seen by a camera turned and zoomed at the same spot: a pure rotation, so the remap is exact (no
+    parallax); the sky is drawn for the new view anyway. view: daz, dpitch (degrees), zoom (>1 closer), roll.
+    Beyond the plate's edges it counts as sky: only tilt up past the top."""
+    fw0 = P['fw']; fov0 = float(P['fov'])
+    az0 = math.degrees(math.atan2(fw0[0], fw0[1])); p0 = math.degrees(math.asin(max(-1.0, min(1.0, fw0[2]))))
+    zoom = float(view.get('zoom', 1.0))
+    fov = math.degrees(2 * math.atan(math.tan(math.radians(fov0) / 2) / zoom))
+    fw, rt, up = look(az0 + view.get('daz', 0.0), p0 + view.get('dpitch', 0.0), view.get('roll', 0.0))
+    Hp, Wp = P['M'].shape
+    Q = dict(P); Q.update(fw=fw, rt=rt, up=up, fov=fov, W=Wo, H=Ho)
+    D = pixel_dirs(Q, Wo, Ho).reshape(-1, 3)
+    x, y, z = project(P, Wp, Hp, D)
+    bad = z <= 1e-6
+    mx = np.where(bad, -1e4, x - 0.5).reshape(Ho, Wo).astype(np.float32)
+    my = np.where(bad, -1e4, y - 0.5).reshape(Ho, Wo).astype(np.float32)
+    for k in PASSES3:
+        Q[k] = cv2.remap(P[k], mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0))
+    Q['M'] = cv2.remap(P['M'], mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=1.0)
+    Q['S'] = cv2.remap(P['S'], mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0.0)
+    Q['depth'] = cv2.remap(P['depth'], mx, my, cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=0.0)
+    return Q
+
 def altaz_vec(az, alt):
     a, e = np.radians(az), np.radians(alt)
     return np.stack([np.sin(a) * np.cos(e), np.cos(a) * np.cos(e), np.sin(e)], -1)
@@ -264,6 +296,143 @@ def draw_child(img, P, W, H, win, t, glass_hw=(0.36, 0.43)):
     a2 = np.clip(h_ * 0.9, 0, 1)[..., None]
     img[:] = img * (1 - a2) + palm * a2
 
+_FROST = {}
+def frost_layer(Tw, Th, S):
+    """морозні візерунки on the inside of the glass: a granular crust along the bottom and in the corners of every
+    pane, and fern-like feathers (a stem with short shoots on alternate sides at ~60°, shorter towards the tip)
+    growing up and in from it. Seeded: the frost doesn't move. Texture coords as in window_tex."""
+    key = (Tw, Th)
+    if key in _FROST: return _FROST[key]
+    rng = np.random.default_rng(24)
+    u = (np.arange(Tw) + 0.5) / S - 0.36; z = 0.43 - (np.arange(Th) + 0.5) / S
+    U, Z = np.meshgrid(u, z)
+    panes = [(-0.36, -0.03, 0.15, 0.43), (0.03, 0.36, 0.15, 0.43), (-0.36, -0.03, -0.43, 0.09), (0.03, 0.36, -0.43, 0.09)]
+    F = np.zeros((Th, Tw), np.float32)
+    noise = cv2.resize(rng.random((Th // 10 + 2, Tw // 10 + 2)).astype(np.float32), (Tw, Th), interpolation=cv2.INTER_CUBIC)
+    grain = cv2.GaussianBlur(rng.random((Th, Tw)).astype(np.float32), (0, 0), 0.9)
+    for u0, u1, z0, z1 in panes:
+        inside = (U > u0) & (U < u1) & (Z > z0) & (Z < z1)
+        db = Z - z0; ds = np.minimum(U - u0, u1 - U); dt_ = z1 - Z
+        crust = np.exp(-db / 0.030) + 0.7 * np.exp(-ds / 0.014) * np.exp(-db / 0.16) + 0.4 * np.exp(-dt_ / 0.012) * np.exp(-ds / 0.04)
+        F = np.where(inside, np.maximum(F, crust), F)
+    F = np.clip(F * (0.45 + 1.0 * noise) - 0.30, 0, 1) * (0.55 + 0.9 * grain)
+    SS = 3                                               # supersampled lines
+    lay = np.zeros((Th * SS, Tw * SS), np.float32)
+    def px(uu, zz): return (int((uu + 0.36) * S * SS * 4), int((0.43 - zz) * S * SS * 4))
+    def line(u0_, z0_, u1_, z1_, v, w):
+        cv2.line(lay, px(u0_, z0_), px(u1_, z1_), v, max(1, int(w * S * SS)), cv2.LINE_AA, 2)
+    def frond(uu, zz, ang, L, w, level):
+        """a stem from (uu, zz) heading `ang` (0 = up), L long, with alternating shoots"""
+        n = max(3, int(L / 0.0025)); a = ang; side = 1
+        for i in range(n):
+            a += rng.normal(0, 0.035)
+            st = L / n
+            u2 = uu + math.sin(a) * st; z2 = zz + math.cos(a) * st
+            line(uu, zz, u2, z2, 0.95 - 0.2 * level, w)
+            f = 1 - i / n                                 # the fern's taper
+            if level < 2 and i > 1:
+                sl = L * (0.30 if level == 0 else 0.45) * f * rng.uniform(0.7, 1.1)
+                if sl > 0.0025:
+                    frond(u2, z2, a + side * math.radians(rng.uniform(50, 66)), sl, w * 0.65, level + 1)
+                side = -side
+            uu, zz = u2, z2
+    for u0, u1, z0, z1 in panes:
+        low = z0 < 0.0
+        for _ in range(26 if low else 12):
+            e = rng.random()
+            if e < 0.6:    # up from the bottom, fanning
+                uu = rng.uniform(u0 + 0.01, u1 - 0.01)
+                frond(uu, z0 + 0.003, rng.normal(0, 0.45), rng.uniform(0.04, 0.13 if low else 0.07), 0.0011, 0)
+            else:          # in from a side, low down, curving up
+                left = e < 0.8
+                frond(u0 + 0.003 if left else u1 - 0.003, z0 + (z1 - z0) * rng.uniform(0.0, 0.55) ** 1.5,
+                      (1 if left else -1) * rng.uniform(0.7, 1.4), rng.uniform(0.03, 0.09), 0.0010, 0)
+    lay = cv2.resize(lay, (Tw, Th), interpolation=cv2.INTER_AREA)
+    lay = lay + cv2.GaussianBlur(lay, (0, 0), 3.0) * 0.6        # the frost glows a little round its lines
+    F = np.clip(np.maximum(F, lay * 0.9), 0, 1)
+    _FROST[key] = F
+    return F
+
+def window_tex(t, S=1200):
+    """the window seen up close, in glass coordinates (u -0.36..0.36 across, z 0.43..-0.43 down, metres): the warm room
+    (candles on the table far behind, out of focus; a lampadka's red glow in the icon corner), a lace valance at the
+    top, the child with both palms on the pane, a candle on the inner sill, frost over it all.
+    -> (radiance, alpha: 0 on the glazing bars)"""
+    Tw, Th = int(0.72 * S), int(0.86 * S)
+    u = (np.arange(Tw) + 0.5) / S - 0.36; z = 0.43 - (np.arange(Th) + 0.5) / S
+    U, Z = np.meshgrid(u, z)
+    fl = flicker(t, 7)
+    cu, cz = 0.215 + 0.0015 * math.sin(t * 3.1), -0.338          # the flame's middle
+    dc = np.sqrt((U - cu) ** 2 + (Z - cz) ** 2)
+    WR = np.array([1.0, 0.45, 0.13], np.float32)
+    # the room: dim warm, darker up in the corners, brighter low down and round the candle
+    room = (0.022 + 0.030 * sm((0.25 - Z) / 0.6) + 0.13 * np.exp(-dc / 0.18) * fl)[..., None] * WR
+    room *= (1 - 0.35 * sm((np.abs(U) - 0.15) / 0.25))[..., None]
+    # far in the room, out of focus: the candles on the святвечірній table, soft warm discs
+    for bu, bz, br_, bi, sd in ((-0.17, -0.12, 0.030, 0.10, 1), (-0.07, -0.16, 0.024, 0.07, 2), (0.10, -0.14, 0.028, 0.09, 3),
+                                 (0.27, -0.10, 0.022, 0.06, 4), (-0.30, -0.20, 0.020, 0.05, 5)):
+        d_ = np.sqrt((U - bu) ** 2 + (Z - bz) ** 2)
+        disc = np.clip((br_ - d_) / 0.008 + 0.5, 0, 1) * (0.75 + 0.25 * np.clip(d_ / br_, 0, 1) ** 4)
+        room += (disc * bi * 0.6 * (0.85 + 0.15 * flicker(t, sd)))[..., None] * np.array([1.0, 0.58, 0.22], np.float32)
+    # the lampadka in the icon corner, top left, a tiny red flame
+    dl = np.sqrt((U + 0.25) ** 2 + (Z - 0.26) ** 2)
+    room += (np.exp(-(dl / 0.010) ** 2) * 0.45 + np.exp(-dl / 0.04) * 0.05)[..., None] * np.array([1.0, 0.22, 0.06], np.float32) * flicker(t, 9)
+    # the lace valance at the top: soft folds, a fine pattern, a scalloped hem; lit from the room
+    hem = 0.335 - 0.012 * np.abs(np.sin(U * math.pi / 0.03))
+    on = sm((Z - hem) / 0.003)
+    fold = 0.75 + 0.25 * np.sin(U * 2 * math.pi / 0.055)
+    gx = (U / 0.024) % 1 - 0.5; gz = ((Z - 0.335) / 0.024) % 1 - 0.5
+    rr = np.sqrt(gx * gx + gz * gz)
+    pat = 0.78 + 0.22 * np.clip(1 - np.abs(rr - 0.32) / 0.08, 0, 1) - 0.12 * np.clip(1 - rr / 0.12, 0, 1)
+    room = room * (1 - on[..., None] * 0.6) + (on * fold * pat * 0.042)[..., None] * np.array([1.0, 0.70, 0.40], np.float32)
+    # the child: a dark silhouette; the candle lights the edge facing it
+    body, hands = child_mask(512, t)
+    body = cv2.resize(body, (Tw, Th), interpolation=cv2.INTER_LINEAR); hands = cv2.resize(hands, (Tw, Th), interpolation=cv2.INTER_LINEAR)
+    sil = np.maximum(body, hands)
+    shift = np.roll(np.roll(sil, -int(0.008 * S), axis=1), -int(0.003 * S), axis=0)
+    rim = np.clip(sil - shift, 0, 1) * np.exp(-dc / 0.22)
+    img = room * (1 - sil[..., None] * 0.97) + np.array([0.0035, 0.0018, 0.0012], np.float32) * sil[..., None]
+    img += cv2.GaussianBlur(rim, (0, 0), 1.5)[..., None] * np.array([1.0, 0.48, 0.16], np.float32) * 0.30
+    # palms pressed flat on the cold glass: where they touch, a shade lighter and sharper
+    core = cv2.erode(hands, np.ones((5, 5), np.uint8))
+    img = img + core[..., None] * np.array([0.010, 0.0045, 0.0028], np.float32)
+    # the breath's mist on the glass at the mouth, slowly breathing
+    br = 0.5 + 0.5 * math.sin(t * 1.3)
+    dm = np.sqrt(((U - 0.01) / 1.4) ** 2 + (Z + 0.07) ** 2)
+    mist = np.exp(-(dm / (0.030 + 0.008 * br)) ** 2) * (0.10 + 0.10 * br)
+    img = img + mist[..., None] * np.array([0.020, 0.012, 0.008], np.float32)
+    # the candle on the inner sill: a cream stick and a teardrop flame, a glow round it
+    stick = np.clip((0.013 - np.abs(U - 0.215)) / 0.0015, 0, 1) * (Z < -0.352)
+    sc_ = np.array([0.30, 0.19, 0.09], np.float32) * (1.0 - 0.6 * np.clip((-0.352 - Z) / 0.08, 0, 1))[..., None] * fl
+    img = img * (1 - stick[..., None]) + sc_ * stick[..., None]
+    fy = (Z - cz) / 0.020; fx = (U - cu) / (0.0075 * (1.0 - 0.6 * np.clip(fy, -1, 1)))
+    flame = np.clip(1.2 - np.sqrt(fx * fx + fy * fy), 0, 1)
+    img += flame[..., None] * np.array([3.0, 2.0, 0.8], np.float32) * fl
+    img += (np.exp(-(dc / 0.025) ** 2) * 0.45)[..., None] * np.array([1.0, 0.62, 0.25], np.float32) * fl
+    # the frost: white crystals catching the room's light from behind and a little of the cold sky
+    F = frost_layer(Tw, Th, S)
+    lum = room.mean(axis=2, keepdims=True) + (np.exp(-dc / 0.10) * 0.25 * fl)[..., None]
+    lit = lum * np.array([1.6, 1.15, 0.80], np.float32) + np.array([0.010, 0.013, 0.020], np.float32)
+    img = img * (1 - F[..., None] * 0.45) + lit * F[..., None] * 0.95
+    # alpha: the glass only (not the glazing bars)
+    a = np.clip((np.abs(U) - 0.03) / 0.002, 0, 1) * np.clip((np.abs(Z - 0.12) - 0.03) / 0.002, 0, 1)
+    return img.astype(np.float32), a.astype(np.float32)
+
+def draw_window(img, P, W, H, win, t):
+    """the close-up window: window_tex laid onto the glass quad in perspective"""
+    cx, cy, cz, ux, uy, nx, ny = win
+    cam = P['cam']; corners = []
+    for su, sv in ((-1, 1), (1, 1), (1, -1), (-1, -1)):
+        p = np.array([cx + su * 0.36 * ux, cy + su * 0.36 * uy, cz + sv * 0.43]) - cam
+        x, y, z = project(P, W, H, p / np.linalg.norm(p))
+        corners.append([float(x[0]), float(y[0])])
+    tex, a = window_tex(t)
+    Th, Tw = a.shape
+    M = cv2.getPerspectiveTransform(np.float32([[0, 0], [Tw, 0], [Tw, Th], [0, Th]]), np.float32(corners))
+    tw = cv2.warpPerspective(tex, M, (W, H), flags=cv2.INTER_LINEAR)
+    aw = cv2.warpPerspective(a, M, (W, H), flags=cv2.INTER_LINEAR)[..., None]
+    img[:] = img * (1 - aw) + tw * aw
+
 def draw_star(img, P, W, H, pos, t, size=0.40):
     """the carolers' star (звізда) on its pole: eight sharp golden points round a round middle (an icon of paper),
     turning slowly on the pole (it narrows and widens as it turns), a candle glowing inside, a small soft glow"""
@@ -307,8 +476,20 @@ def tone(img, expo):
     y = y * y * (3 - 2 * y) * 0.4 + y * 0.6
     return y
 
-def frame(plate, t, minute, P=None, light=1.0):
-    P = P or dict(np.load(os.path.join(WK, f'plate_{plate}.npz')))
+_PLATES = {}
+def load_plate(plate):
+    if plate not in _PLATES: _PLATES[plate] = dict(np.load(os.path.join(WK, f'plate_{plate}.npz')))
+    return _PLATES[plate]
+
+def screen_of(P, W, H, az, alt):
+    x, y, z = project(P, W, H, altaz_vec(np.array([az]), np.array([alt])))
+    return (float(x[0]), float(y[0])) if z[0] > 0 else None
+
+def frame(plate, t, minute, P=None, light=1.0, view=None, close=False, expo=6.5, Wo=1080, Ho=1920, mlim=None, cap_glow=0.0):
+    """one finished frame (0..1 RGB) and where things landed on it (the Moon, Capella, the sky bands)
+    view: turn/zoom the camera (see view_plate); close: the window close-up (frost, candle, the child)"""
+    P = dict(P or load_plate(plate))
+    if view is not None: P = view_plate(P, view, Wo, Ho)
     if 'wins' not in P or 'star' not in P:
         # an older plate: take the windows and the star from the scene description
         import importlib.util
@@ -325,8 +506,17 @@ def frame(plate, t, minute, P=None, light=1.0):
     skym = P['M']
     img = sky.copy()
     # stars: the limiting magnitude grows as it darkens (Capella first)
-    mlim = float(np.clip(-0.6 + (-salt - 4.0) * 0.55, -1.0, 5.5))
+    if mlim is None: mlim = float(np.clip(-0.6 + (-salt - 4.0) * 0.55, -1.0, 5.5))
     draw_stars(img, P, W, H, dt, mlim, t, skym, scale)
+    if cap_glow > 0:
+        # Capella lighting up as the first star: a soft glow and four fine rays round it
+        ra, de, mag, bv = catalog(); j = int(np.argmin((ra - 79.17) ** 2 + (de - 45.998) ** 2))
+        az_, alt_, _, _ = star_altaz(dt); cp = screen_of(P, W, H, az_[j], alt_[j])
+        if cp is not None:
+            yy, xx = np.ogrid[0:H, 0:W]; dx_ = xx - cp[0]; dy_ = yy - cp[1]; r2 = dx_ * dx_ + dy_ * dy_
+            g = np.exp(-r2 / (2 * (6 * scale) ** 2)) * 0.30 + np.exp(-r2 / (2 * (40 * scale) ** 2)) * 0.035
+            ray = (np.exp(-np.abs(dx_) / (1.2 * scale)) * np.exp(-np.abs(dy_) / (70 * scale)) + np.exp(-np.abs(dy_) / (1.2 * scale)) * np.exp(-np.abs(dx_) / (70 * scale))) * 0.05
+            img += ((g + ray) * cap_glow * skym)[..., None] * np.array([1.0, 0.90, 0.72], np.float32)
     moon = draw_moon(img, P, W, H, dt, skym)
     maz, malt = body_altaz(AE.Body.Moon, dt)
     mlight = max(0.0, math.sin(math.radians(max(malt, 0)))) ** 0.6 * 0.10
@@ -335,8 +525,9 @@ def frame(plate, t, minute, P=None, light=1.0):
             + (P['W0'] * flicker(t, 0) + P['W1'] * flicker(t, 1) + P['W2'] * flicker(t, 2)) * WARM * 2.6 * light
             + P['E'] * 1.0 * light)
     img = img * skym[..., None] + land * (1 - skym[..., None])
-    # the child at the right window of the nearest хата (window 2 of house 0)
-    if 'wins' in P: draw_child(img, P, W, H, P['wins'][0], t)
+    # the child at the left window of the nearest хата (window 0 of house 0); up close: the whole window
+    if close: draw_window(img, P, W, H, P['wins'][0], t)
+    elif 'wins' in P: draw_child(img, P, W, H, P['wins'][0], t)
     if 'star' in P:
         for k_, sp in enumerate(np.atleast_2d(P['star'])): draw_star(img, P, W, H, sp, t + k_ * 1.7)
     # haze by distance (the colour of the sky low down in that direction)
@@ -355,17 +546,31 @@ def frame(plate, t, minute, P=None, light=1.0):
     lum = np.clip(img - 0.05, 0, None)
     img += cv2.GaussianBlur(lum, (0, 0), 6 * scale) * 0.35 + cv2.GaussianBlur(lum, (0, 0), 28 * scale) * 0.25
     img += snowfall(W, H, t, scale)[..., None] * np.array([0.050, 0.055, 0.075], np.float32)
-    out = tone(img, 6.5)
+    out = tone(img, expo)
     # a gentle vignette
     yy, xx = np.ogrid[0:H, 0:W]
     v = 1 - 0.22 * (((xx - W / 2) / (W / 2)) ** 2 + ((yy - H * 0.55) / (H * 0.6)) ** 2)
     out = np.clip(out * np.clip(v, 0.6, 1)[..., None], 0, 1)
-    return out, dict(moon=moon)
+    # where things are on the frame, for the labels
+    lab = dict(moon=moon, sun_alt=salt)
+    ra, de, mag, bv = catalog()
+    j = int(np.argmin((ra - 79.17) ** 2 + (de - 45.998) ** 2))
+    az_, alt_, _, _ = star_altaz(dt)
+    lab['capella'] = screen_of(P, W, H, az_[j], alt_[j])
+    fw = P['fw']; vaz = math.degrees(math.atan2(fw[0], fw[1]))
+    lab['shadow'] = screen_of(P, W, H, vaz, 0.9 * -salt)
+    lab['belt'] = screen_of(P, W, H, vaz, 0.9 * -salt + 5.0)
+    if 'wins' in P:
+        w0 = np.asarray(P['wins'][0][:3], float) - P['cam']
+        x_, y_, z_ = project(P, W, H, w0 / np.linalg.norm(w0))
+        lab['win0'] = (float(x_[0]), float(y_[0])) if z_[0] > 0 else None
+    return out, lab
 
 if __name__ == '__main__':
     plate, t = sys.argv[1], float(sys.argv[2])
     minute = float(sys.argv[3]) if len(sys.argv) > 3 else 16 * 60 + 45
-    out, lab = frame(plate, t, minute)
+    view = json.loads(sys.argv[4]) if len(sys.argv) > 4 else None
+    out, lab = frame(plate, t, minute, view=view, close=(plate == 'window'))
     H, W = out.shape[:2]
     im = Image.fromarray((out * 255 + 0.5).astype(np.uint8))
     if W != 1080: im = im.resize((1080, 1920), Image.LANCZOS)
