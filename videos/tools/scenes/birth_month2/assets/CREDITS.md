@@ -1,0 +1,11 @@
+# Фото для «Твій місяць народження», ч. 2 (звідки й ліцензія)
+- jul_milkyway_eso.jpg — ESO/S. Brunier, панорама Чумацького Шляху eso0932a, CC BY 4.0 (копія `data/sky/eso0932a.jpg`)
+- jul_center_spitzer.jpg — NASA/JPL-Caltech, PIA13932, центр Галактики в інфрачервоному (Spitzer; зменшено до 6000 px) — суспільне надбання
+- jul_sgra_eht.jpg — EHT Collaboration, Стрілець A* (2022), eso2208-eht-mwa, CC BY 4.0 (копія `scenes/blackhole2/eht.jpg`)
+- aug_perseids1.jpg / aug_perseids2.jpg — NASA/Bill Ingalls, Персеїди 2021, Спрус-Ноб, NHQ202108110003 / NHQ202108100009 (зменшено до 4400 px)
+- sep_harvest_moon_iss.jpg — NASA, iss071e675220, «Місяць урожаю» з МКС над Пекіном, 18.09.2024 (зменшено до 5000 px; Місяць ≈ x 0,504, y 0,497)
+- sep_moonrise_maf.jpg — NASA, MAF_20240819_SuperBlueMoon01, схід повні 19.08.2024 (НЕ «Місяць урожаю» — у підписі чесно дата)
+- oct_orionids.jpg — Wacool, «Orionids Meteor shower.jpg», 22.10.2018, Wikimedia Commons, CC BY-SA 4.0 (мініатюра 1920 px)
+- oct_halley_1986.jpg — NASA/W. Liller, комета Галлея 8.03.1986 (о. Пасхи, IHW) — суспільне надбання
+- dec_geminid_fireball.jpg — Jianfeng Dai/IAU OAE, «The Geminid Fireball (ann23043v)», 13.12.2022, Юньнань, Китай, CC BY 4.0 (мініатюра 1920 px)
+- Буря Леонід — художня візуалізація (справжні зорі каталогу d3-celestial, радіант у Леві RA 152°, Dec +22°); схема орбіт — малюнок

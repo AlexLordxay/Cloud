@@ -42,6 +42,8 @@ class Photo:
         self.file, self.z0, self.z1, self.c0, self.c1 = file, z0, z1, c0, c1 or c0
         self.gain, self.sat, self.gamma = gain, sat, gamma
         self.src = src or os.path.join(SC, 'assets', file)
+        if not os.path.exists(self.src):   # a photo of the other part (the outro's grid)
+            self.src = os.path.join(TOOLS, 'scenes', 'birth_month1', 'assets', file)
 
     def img(self):
         k = self.src
@@ -99,12 +101,25 @@ MONTHS1 = ['Січень', 'Лютий', 'Березень', 'Квітень', '
 MONTHS2 = ['Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень']
 LYRID = (1645, 1305)    # the meteor on ISS030-E-260480 (pixels of the file)
 
+# defaults (part 1); a part may override them
+R_T0, R_T1, R_STEPS = 0.25, 3.05, 12          # the roulette
+HOOK_Z0, HOOK_Z1 = 3.35, 4.75                  # the dive into the first month
+STREAKS = True                                 # a drawn meteor across the screen at each change of month
+ZOOM_ALSO = set()                              # shots (besides a new month) that come in with the fly-through
+EXTRA = {}                                     # shots that only show on tiles (the other part's months)
+
+def shower_jan(t, a, b):
+    return shot_shower(t, a, b, (230.0, 49.0), (215.0, 40.0), 82.0, QUA, roll=0.15, drift=(4, -3)), {}
+
+def orbit_shot(t, a, b): return shot_orbit(t, a, b)
+def shower_nov(t, a, b): return shot_storm(t, a, b)
+
 if PART == 1:
     MONTHS = MONTHS1
     # shots: (name, photo, start, end) — they overlap and dissolve
     SHOTS = [
         ('jan', Photo('jan_sun_sdo.jpg', 1.0, 1.28, (0.50, 0.505), (0.50, 0.505), fit=True), 3.3, 12.2),
-        ('jan2', 'shower', 11.6, 17.8),     # Quadrantids: artist's view
+        ('jan2', shower_jan, 11.6, 17.8),     # Quadrantids: artist's view
         ('feb', Photo('feb_zodiacal_paranal.jpg', 1.0, 1.18, (0.5, 0.78), (0.5, 0.52)), 17.2, 24.8),
         ('feb2', Photo('feb_zodiacal_utah.jpg', 1.05, 1.22, (0.5, 0.62), (0.5, 0.5)), 24.2, 27.9),
         ('mar', Photo('mar_aurora_iss2.jpg', 1.05, 1.25, (0.62, 0.42), (0.55, 0.40)), 27.4, 32.3),
@@ -123,10 +138,49 @@ if PART == 1:
     OUT_SHOW = (65.25, 0.16)           # the other part's tiles pop in from here, one every 0.16 s
     OUT_END = 73.3                     # the end card (captions.py END_CARD 73.6)
     OUT_RUN = (69.55, 71.35)           # the pointer runs over all twelve in the pause before the question
+    OUT_LIGHT = None
 else:
-    raise SystemExit('part 2: not yet')
+    MONTHS = MONTHS2
+    R_T0, R_T1 = 0.3, 3.75
+    HOOK_Z0, HOOK_Z1 = 4.3, 5.75
+    STREAKS = False                    # the author: no meteors across the cuts in part 2
+    ZOOM_ALSO = {'jul2', 'jul3'}       # into the centre of the Galaxy: Milky Way -> Spitzer -> Sgr A*
+    SHOTS = [
+        ('jul', Photo('jul_milkyway_eso.jpg', 1.0, 2.05, (0.5, 0.5), (0.5, 0.5)), 4.2, 9.75),
+        ('jul2', Photo('jul_center_spitzer.jpg', 1.0, 2.3, (0.5, 0.5), (0.494, 0.492)), 9.25, 12.55),
+        ('jul3', Photo('jul_sgra_eht.jpg', 1.0, 1.18, (0.5, 0.5), (0.5, 0.5)), 12.05, 15.2),
+        ('aug', Photo('aug_perseids1.jpg', 1.0, 1.2, (0.40, 0.45), (0.46, 0.40)), 14.6, 19.3),
+        ('aug2', Photo('aug_perseids2.jpg', 1.0, 1.18, (0.62, 0.40), (0.66, 0.34)), 18.8, 25.5),
+        ('sep', Photo('sep_harvest_moon_iss.jpg', 1.0, 2.6, (0.46, 0.497), (0.5037, 0.497)), 25.0, 29.9),
+        ('sep2', Photo('sep_moonrise_maf.jpg', 1.0, 1.25, (0.38, 0.40), (0.40, 0.34)), 29.4, 35.6),
+        ('oct', Photo('oct_orionids.jpg', 1.0, 1.15, (0.5, 0.5), (0.5, 0.45)), 35.1, 38.0),
+        ('oct2', Photo('oct_halley_1986.jpg', 1.05, 1.3, (0.32, 0.47), (0.40, 0.47)), 37.4, 40.1),
+        ('oct3', orbit_shot, 39.6, 45.2),
+        ('nov', shower_nov, 44.7, 55.3),
+        ('dec', Photo('dec_geminid_fireball.jpg', 1.0, 1.3, (0.5, 0.42), (0.52, 0.5)), 54.9, 63.9),
+    ]
+    TILES = ['jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+    TILE_U = {'jul': 0.0, 'sep': 0.55, 'nov': 0.85}
+    EXTRA = {   # the first part's months, for the outro's grid (as on their own tiles there)
+        'jan': (Photo('jan_sun_sdo.jpg', 1.0, 1.28, (0.50, 0.505), (0.50, 0.505), fit=True), 0, 1),
+        'feb': (Photo('feb_zodiacal_paranal.jpg', 1.0, 1.18, (0.5, 0.78), (0.5, 0.52)), 0, 1),
+        'mar': (Photo('mar_aurora_iss2.jpg', 1.05, 1.25, (0.62, 0.42), (0.55, 0.40)), 0, 1),
+        'apr': (Photo('apr_lyrid_iss.jpg', 1.0, 1.9, (0.42, 0.42), (0.386, 0.46)), 0, 1),
+        'may': (Photo('may_halley_1986.jpg', 1.05, 1.3, (0.32, 0.47), (0.40, 0.47)), 0, 1),
+        'jun': (Photo('jun_nlc_kyiv.jpg', 1.0, 1.15, (0.55, 0.45), (0.6, 0.42)), 0, 1),
+    }
+    TILE_U.update({'apr': 0.35})
+    NO_STREAK = set()
+    OUTRO_T0, OUTRO_Z1 = 63.35, 64.55
+    OUT_FOCUS, OUT_LIVE = 11, 'dec'
+    OUT_TILES = ['jan', 'feb', 'mar', 'apr', 'may', 'jun'] + TILES
+    OUT_SHOW = (0, 0)
+    OUT_END = 71.3                     # the end card (captions.py END_CARD 71.6)
+    OUT_RUN = (67.85, 69.6)
+    OUT_LIGHT = (63.75, 66.3)          # «Січень — червень — у першій частині»: the first six light up in turn
 
 SHOT = {n: (p, a, b) for n, p, a, b in SHOTS}
+SHOT.update(EXTRA)
 MONTH_START = [n for i, (n, p, a, b) in enumerate(SHOTS) if i > 0 and month_of(n) != month_of(SHOTS[i - 1][0])]
 
 # ---------------------------------------------------------------- the grid
@@ -162,7 +216,8 @@ def tile_source(name):
     # the full-screen picture a tile shows (its shot at the start, or at TILE_U)
     if name not in _TILE_IMG:
         p, a, b = SHOT[name]
-        _TILE_IMG[name] = p.render(TILE_U.get(name, 0.0))[0]
+        u = TILE_U.get(name, 0.0)
+        _TILE_IMG[name] = p(lerp(a, b, u), a, b)[0] if callable(p) else p.render(u)[0]
     return _TILE_IMG[name]
 
 def cover_into(src, rect, extra=1.0):
@@ -245,7 +300,7 @@ def grid(t, names, labels, focus=None, zoom=0.0, live=None, hi=None, appear=None
         sc = 0.86 + 0.14 * ease(ap) if appear is not None else 1.0
         cx, cy = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
         r = (cx + (r[0] - cx) * sc, cy + (r[1] - cy) * sc, cx + (r[2] - cx) * sc, cy + (r[3] - cy) * sc)
-        hk = hi[1] if hi and hi[0] == k else 0.0
+        hk = (hi.get(k, 0.0) if isinstance(hi, dict) else (hi[1] if hi and hi[0] == k else 0.0))
         if hk > 0:   # the highlighted tile grows a little
             g = 1 + 0.045 * hk
             r = (cx + (r[0] - cx) * g, cy + (r[1] - cy) * g, cx + (r[2] - cx) * g, cy + (r[3] - cy) * g)
@@ -344,7 +399,7 @@ def gc_point(a, b, ang):
     b = b - a * (a @ b); b /= np.linalg.norm(b); g = math.radians(ang)
     return a * math.cos(g) + b * math.sin(g)
 
-def shot_shower(t, t0, t1, rad_radec, cen, fov, mets, roll=0.0, drift=(0, 0)):
+def shot_shower(t, t0, t1, rad_radec, cen, fov, mets, roll=0.0, drift=(0, 0), soft=False):
     u = (t - t0) / (t1 - t0)
     basis = cam_basis(cen[0] + drift[0] * u, cen[1] + drift[1] * u, roll)
     img = np.zeros((H, W, 3), np.float32)
@@ -382,7 +437,9 @@ def shot_shower(t, t0, t1, rad_radec, cen, fov, mets, roll=0.0, drift=(0, 0)):
         if k > 1:   # the train glows on a moment after the head's gone
             g = b * 0.25 * max(0.0, 1 - (k - 1) / 0.35)
             cv2.line(ml, (int(tx[0] * 4), int(ty[0] * 4)), (int(hx[0] * 4), int(hy[0] * 4)), tuple(float(q) for q in np.array([0.5, 0.9, 0.7]) * g), 4, cv2.LINE_AA, 2)
-    img += cv2.GaussianBlur(ml, (0, 0), 1.0) + cv2.GaussianBlur(ml, (0, 0), 9) * 0.6
+    mm = cv2.GaussianBlur(ml, (0, 0), 1.0) + cv2.GaussianBlur(ml, (0, 0), 9) * 0.6
+    if soft: mm = mm / (1 + 0.8 * mm)
+    img += mm
     # the ridge (a dark mountain line)
     ry = ridge()
     m = (np.arange(H)[:, None] > ry[None, :]).astype(np.float32)
@@ -390,12 +447,93 @@ def shot_shower(t, t0, t1, rad_radec, cen, fov, mets, roll=0.0, drift=(0, 0)):
     img = img * (1 - m) + np.array([0.006, 0.008, 0.014], np.float32) * m
     return np.clip(img, 0, 1)
 
+# ---- November: the Leonids, then the storm of 17 Nov 1966 (artist's view): radiant in Leo (RA 152°, Dec +22°)
+def make_mets(seed, n, t0, t1, density, dur=(0.25, 0.5), off=(3, 40), ln=(5, 16), bright=(0.45, 1.0)):
+    # density(t): relative rate 0..1 (rejection sampling)
+    rng = np.random.default_rng(seed); out = []
+    while len(out) < n:
+        t = rng.uniform(t0, t1)
+        if rng.uniform() > density(t): continue
+        out.append((t, rng.uniform(*dur), rng.uniform(0, 2 * math.pi), rng.uniform(*off), rng.uniform(*ln),
+                    rng.uniform(*bright) ** 1.5, rng.uniform()))
+    return out
+
+STORM_T = (50.6, 54.9)       # «справжня зоряна буря» … «сорок метеорів щосекунди»
+LEO = make_mets(21, 24, 44.6, 55.3, lambda t: 1.0, dur=(0.3, 0.55)) + \
+      make_mets(22, 1700, STORM_T[0] - 0.4, 55.3, lambda t: min(1.0, max(0.0, (t - STORM_T[0] + 0.4) / (STORM_T[1] - STORM_T[0])) ** 1.2),
+                dur=(0.28, 0.6), off=(2, 44), ln=(4, 20), bright=(0.4, 1.0))
+def shot_storm(t, a, b):
+    return shot_shower(t, a, b, (152.0, 22.0), (150.0, 8.0), 84.0, LEO, roll=-0.1, drift=(-3, 2), soft=True), {}
+
+# ---- October: the Earth crosses the dust of Halley's comet twice a year (a schematic, not to scale)
+ORB_SUN = (540.0, 1010.0); ORB_R = 300.0
+ORB_E = 0.9; ORB_Q = 0.649 * ORB_R; ORB_P = ORB_Q * (1 + ORB_E)    # crossings at ν = ±75° from the perihelion
+ORB_X = math.radians(75.0)
+def orb_pt(nu):
+    r = ORB_P / (1 + ORB_E * np.cos(nu))
+    return ORB_SUN[0] + r * np.sin(nu), ORB_SUN[1] + r * np.cos(nu)
+def earth_ang(t):
+    # one loop (a year) every 2.4 s; the May crossing (+75°) at 43.15 s, October (−75°) a second later
+    return ORB_X - (t - 43.15) * math.radians(150.0)
+_DUST = None
+def dust():
+    global _DUST
+    if _DUST is None:
+        rng = np.random.default_rng(5); n = 9000
+        nu = rng.uniform(-2.75, 2.75, n); off = rng.normal(0, 1, n) * (6 + 10 * np.abs(np.sin(nu / 2)))
+        _DUST = (nu, off, rng.uniform(0.3, 1.0, n), rng.uniform(0, 1, n))
+    return _DUST
+
+def shot_orbit(t, a, b):
+    img = starfield().copy() * 0.8
+    lay = np.zeros((H, W, 3), np.float32)
+    k = 4
+    # the Earth's orbit
+    cv2.circle(lay, (int(ORB_SUN[0] * k), int(ORB_SUN[1] * k)), int(ORB_R * k), (0.25, 0.45, 0.85), 2 * k // 2 + 2, cv2.LINE_AA, 2)
+    # the comet's orbit (thin) and its dust along it (drifting slowly)
+    nu_l = np.linspace(-2.75, 2.75, 600); x, y = orb_pt(nu_l)
+    pts = np.stack([x * k, y * k], -1).astype(np.int32)
+    cv2.polylines(lay, [pts], False, (0.55, 0.45, 0.30), 4, cv2.LINE_AA, 2)
+    nu, off, br, ph = dust()
+    nu2 = ((nu + 0.06 * t + 2.75) % 5.5) - 2.75
+    x, y = orb_pt(nu2)
+    # spread across the orbit (along the normal)
+    dx, dy = np.gradient(x), np.gradient(y)
+    nx = np.cos(nu2); ny = -np.sin(nu2)
+    x = x + nx * off; y = y + ny * off
+    ok = (x > 0) & (x < W) & (y > 0) & (y < H)
+    tw = 0.7 + 0.3 * np.sin(t * 3 + ph * 30)
+    np.add.at(lay, (y[ok].astype(int), x[ok].astype(int)), (np.array([1.0, 0.85, 0.6])[None] * (br * tw)[ok, None] * 0.55))
+    img += cv2.GaussianBlur(lay, (0, 0), 0.9) * 1.4 + cv2.GaussianBlur(lay, (0, 0), 6) * 0.8
+    # the Sun
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    d2 = (xx - ORB_SUN[0]) ** 2 + (yy - ORB_SUN[1]) ** 2
+    img += (np.exp(-d2 / (2 * 22 ** 2)) * 1.6 + np.exp(-d2 / (2 * 90 ** 2)) * 0.35)[..., None] * np.array([1.0, 0.78, 0.45], np.float32)
+    # the Earth, and a burst of meteors when it's in the dust
+    ea = earth_ang(t)
+    ex, ey = ORB_SUN[0] + ORB_R * math.sin(ea), ORB_SUN[1] + ORB_R * math.cos(ea)
+    el = np.zeros((H, W, 3), np.float32)
+    cv2.circle(el, (int(ex * k), int(ey * k)), 13 * k, (0.35, 0.65, 1.0), -1, cv2.LINE_AA, 2)
+    img += cv2.GaussianBlur(el, (0, 0), 1.2) + cv2.GaussianBlur(el, (0, 0), 14) * 0.9
+    for xa in (ORB_X, -ORB_X):
+        dd = math.atan2(math.sin(ea - xa), math.cos(ea - xa))
+        g = math.exp(-(dd / math.radians(14)) ** 2)
+        if g > 0.02:
+            px, py = ORB_SUN[0] + ORB_R * math.sin(xa), ORB_SUN[1] + ORB_R * math.cos(xa)
+            d2c = (xx - px) ** 2 + (yy - py) ** 2
+            img += (np.exp(-d2c / (2 * 40 ** 2)) * 0.9 * g)[..., None] * np.array([1.0, 0.85, 0.55], np.float32)
+    may = orb_pt(ORB_X); octo = orb_pt(-ORB_X)
+    lab = {'sun': list(ORB_SUN), 'earth': [ex, ey], 'may': [float(may[0]), float(may[1])], 'oct': [float(octo[0]), float(octo[1])],
+           'trail': [float(orb_pt(1.55)[0]) - 30, float(orb_pt(1.55)[1]) - 20]}
+    return np.clip(img, 0, 1), lab
+
 # ---------------------------------------------------------------- shots
 QUA = make_meteors(11, 11.4, 17.8, 46, 15.2, 1.8, None)
 def shot_photo(name, t):
     p, a, b = SHOT[name]
-    if p == 'shower':
-        return shot_shower(t, a, b, (230.0, 49.0), (215.0, 40.0), 82.0, QUA, roll=0.15, drift=(4, -3)) * SHADE, {'shot': name}
+    if callable(p):
+        y, lab = p(t, a, b); lab = dict(lab, shot=name)
+        return y * SHADE, lab
     u = (t - a) / (b - a)
     u = 0.75 * u + 0.25 * sm(u)          # nearly constant speed, soft ends
     y, geo = p.render(u)
@@ -405,7 +543,6 @@ def shot_photo(name, t):
     return y * SHADE, lab
 
 # the roulette: the pointer steps over the tiles slower and slower and lands on the first one
-R_T0, R_T1, R_STEPS = 0.25, 3.05, 12
 def roulette(t):
     if t < R_T0: return None
     i = 0
@@ -414,7 +551,6 @@ def roulette(t):
     ti = R_T0 + (R_T1 - R_T0) * (i / R_STEPS) ** 1.7 if i else R_T0
     return k, (1.0 if i >= R_STEPS else 0.55 + 0.45 * math.exp(-(t - ti) * 6)), i >= R_STEPS
 
-HOOK_Z0, HOOK_Z1 = 3.35, 4.75
 def shot_hook(t):
     first = TILES[0]
     live = shot_photo(first, t)[0] if t > HOOK_Z0 - 0.05 else None
@@ -444,6 +580,8 @@ def shot_outro(t):
         if k not in other: return gone
         return sm((t - OUT_SHOW[0] - other.index(k) * OUT_SHOW[1]) / 0.35) * gone
     hi = None
+    if OUT_LIGHT and OUT_LIGHT[0] - 0.3 <= t < OUT_LIGHT[1] + 0.4:
+        hi = {k: sm((t - OUT_LIGHT[0] - k * 0.22) / 0.3) * (1 - sm((t - OUT_LIGHT[1]) / 0.4)) for k in range(6)}
     if OUT_RUN[0] <= t < OUT_RUN[1]:
         hi = (int((t - OUT_RUN[0]) * 8.5) % 12, 1.0)
     img = grid(t, OUT_TILES, MONTHS1 + MONTHS2, focus=OUT_FOCUS, zoom=z, live=live, hi=hi, appear=appear, cols=3)
@@ -496,7 +634,7 @@ def frame(t):
         prev = [(nn, aa, bb) for nn, aa, bb in act if nn != n]
         prev_end = min(bb for nn, aa, bb in prev)
         k = sm((t - a) / max(1e-3, prev_end - a))
-        if n != 'hook' and prev[0][0] != 'hook' and month_of(prev[0][0]) != month_of(n):
+        if n != 'hook' and prev[0][0] != 'hook' and (month_of(prev[0][0]) != month_of(n) or n in ZOOM_ALSO):
             # a new month: the camera flies through — the old shot rushes on, the new one settles in, a zoom blur
             # at the crossing; a meteor crosses the screen
             out = zoom_img(out, 1 + 0.16 * k ** 1.5, 0.05 * math.sin(math.pi * k))
@@ -504,7 +642,7 @@ def frame(t):
         out = out * (1 - k) + y * k
         if k > 0.5: lab = l
     # the meteors of the month changes
-    for j, (n, p, a, b) in enumerate([sh for sh in SHOTS if sh[0] in MONTH_START]):
+    for j, (n, p, a, b) in enumerate([sh for sh in SHOTS if sh[0] in MONTH_START] if STREAKS else []):
         if n in NO_STREAK: continue
         pa, pb = _MET_PATHS[j % len(_MET_PATHS)]
         prev_end = max(bb for nn, pp, aa, bb in SHOTS if aa < a)
