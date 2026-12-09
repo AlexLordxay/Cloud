@@ -110,7 +110,7 @@ def DRAW(img, t, H_):
     # Capella: a ring round the first star as it lights up
     if shot == 'first' and 'capella' in L:
         x, y = L['capella']
-        al = _fade(t, 27.0, 30.9, 0.5)
+        al = _fade(t, 27.0, 30.6, 0.5) * min(1.0, max(0.0, (y - 300) / 150))
         _ring(img, x, y, 46 + 6 * math.sin(t * 2.0), SUN_C, al * 0.85)
         if al > 0: _text(img, (x, y + 92), 'перша зоря', f_sm, SUN_C, alpha=al, blur=6)
     # the four stars of Capella (the illustration)

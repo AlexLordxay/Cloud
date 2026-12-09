@@ -78,7 +78,7 @@ def capella(t, u, W=1080, H=1920):
     if _BG is None: _BG = space_bg(W, H)
     img = _BG.copy()
     # the camera eases back from the glare we zoomed into
-    z = 1.0 + 1.6 * (1 - sm(u / 0.22)) ** 2
+    z = 1.0 + 0.9 * (1 - sm(u / 0.22)) ** 2
     cx0, cy0 = 540, 930
     # the pair turns slowly round its middle (orbit seen at a slant)
     th = math.radians(200 + 18 * u)
@@ -106,7 +106,7 @@ def capella(t, u, W=1080, H=1920):
     if fl > 0:
         yy, xx = np.ogrid[0:H, 0:W]
         r2 = (xx - cx0) ** 2 + (yy - cy0) ** 2
-        img += (np.exp(-r2 / (2 * 260.0 ** 2)) * 2.5 * fl + 0.20 * fl)[..., None] * np.array([1.0, 0.86, 0.66], np.float32)
+        img += (np.exp(-r2 / (2 * 70.0 ** 2)) * 3.0 * fl + np.exp(-r2 / (2 * 220.0 ** 2)) * 0.25 * fl)[..., None] * np.array([1.0, 0.86, 0.66], np.float32)
     return img, lab
 
 # ---------------------------------------------------------------- the Star of Bethlehem guesses (over the sky)

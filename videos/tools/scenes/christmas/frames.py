@@ -48,14 +48,17 @@ def shot(name, t):
         k = ease(u)
         return comp.frame('village', t, hm(16, 37) + 4 * u, view=dict(zoom=1.0 + 0.30 * k, dpitch=3.0 * k, daz=-3.0 * k), mlim=-2.0)
     if name == 'first':
-        # from where 'bands' ended up to Capella in the middle, then a dive into it
-        k = ease((t - 26.3) / 4.6)
+        # from where 'bands' ended up, rise till Capella stands in the upper middle with a strip of the village below,
+        # then dive into it (the view's middle slides onto the star as the zoom grows)
+        k = ease((t - 26.0) / 2.9)
         dive = sm((t - 30.9) / 1.3) ** 1.6
         caz, calt = capella_altaz(hm(16, 41) + 3 * u)
-        daz = lerp(-3.0, caz - 62.0, k); dp = lerp(3.0, calt - 4.0, k)
-        zoom = lerp(1.30, 1.75, k) * (1 + 2.6 * dive)
+        # (sideways only as far as the plate reaches while the village is in view; centred on the star in the dive)
+        daz = lerp(-3.0, -3.6, k) + (caz - 62.0 + 3.6) * sm((t - 30.6) / 1.2)
+        dp = lerp(3.0, calt - 13.0, k) + 9.0 * sm((t - 30.6) / 1.2)
+        zoom = lerp(1.30, 1.40, k) * (1 + 3.2 * dive)
         ml = lerp(-2.0, 0.35, sm((t - 26.5) / 1.6)) + 1.2 * sm((t - 28.6) / 2.5)
-        glow = sm((t - 26.6) / 1.2) * (1 + 3.5 * dive)
+        glow = sm((t - 26.6) / 1.2) * (1 + 3.0 * dive)
         return comp.frame('village', t, hm(16, 41) + 3 * u, view=dict(zoom=zoom, dpitch=dp, daz=daz), mlim=ml, cap_glow=glow)
     if name == 'capella':
         img, lab = illus.capella(t, u)
