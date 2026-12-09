@@ -158,13 +158,18 @@ def hata(px, py, pz, hx, hy, rot, A, B, Hw, gz):
     if sn < d: d = sn; m = 1
     # the chimney on the ridge, white-washed, a snow cap
     ridge = Hw + (B + ov) * k
-    # a squat white-washed chimney (комин) on the ridge: a solid stack, flush capstone (nothing overhangs: no dark
-    # shadow line under it), a soft pillow of snow on top, a little narrower than the stack
+    # a squat white-washed chimney (комин) on the ridge, a little wooden hood (дашок) on four posts, snow on it
     cu = u - 1.3; cv = v - 0.3
-    ch = box(cu, cv, z - (ridge + 0.14), 0.34, 0.30, 0.74) - 0.02
-    if ch < d: d = ch; m = 17
-    snc = max(box(cu, cv, z - (ridge + 0.95), 0.26, 0.22, 0.05) - 0.035, (ridge + 0.89) - z)
-    if snc < d: d = snc; m = 1
+    ch = box(cu, cv, z - (ridge + 0.45), 0.34, 0.30, 0.75) - 0.02
+    if ch < d: d = ch; m = 2
+    hood = max((z - (ridge + 1.42)) + abs(cv) * 0.30, max(abs(cu) - 0.42, (ridge + 1.32) - z))
+    if hood < d: d = hood; m = 3
+    hsn = max((z - (ridge + 1.50)) + abs(cv) * 0.30, max(abs(cu) - 0.44, (ridge + 1.40) - z)) - 0.02
+    if hsn < d: d = hsn; m = 1
+    for pu in (-0.28, 0.28):
+        for pv in (-0.24, 0.24):
+            pp = box(cu - pu, cv - pv, z - (ridge + 1.26), 0.03, 0.03, 0.08)
+            if pp < d: d = pp; m = 3
     # windows: carved frames (лиштви) and snowy sills, standing a little proud of the front wall
     for i in range(3):
         wu = -A + A * 2 * (i + 1) / 4.0 + (0.35 if i == 1 else 0.0)
@@ -308,7 +313,7 @@ WELL = (28.0 * math.sin(math.radians(53.0)), 28.0 * math.cos(math.radians(53.0))
 @njit(fastmath=True, inline='always', cache=True)
 def well(px, py, pz, gz):
     x = px - WELL[0]; y = py - WELL[1]; z = pz - gz
-    if x * x + y * y > 64.0 or z > 7.5: return 3.0, 0
+    if x * x + y * y > 64.0 or z > 7.5: return max(0.01, max(math.sqrt(x * x + y * y) - 5.0, z - 7.0)), 0
     # the log well box with a snow lid
     bx = box(x - 2.6, y, z - 0.45, 0.55, 0.55, 0.45)
     d = bx; m = 3
@@ -439,7 +444,8 @@ def carolers(px, py, pz, CR, gz, fx, fy):
     """the group: figures, the star on its pole, the вертеп; (fx, fy) — the direction they face (to the house)"""
     cx = CR[3, 0]; cy = CR[3, 1]
     if (px - cx) ** 2 + (py - cy) ** 2 > 64.0 or pz - gz > 5.0:
-        return math.sqrt((px - cx) ** 2 + (py - cy) ** 2) - 6.0, 0
+        # outside their bounding cylinder (r 6 m, up to 5 m): a lower bound of the distance, never negative
+        return max(0.01, max(math.sqrt((px - cx) ** 2 + (py - cy) ** 2) - 6.0, (pz - gz) - 5.0)), 0
     d = 1e9; m = 0
     z = pz - gz
     for i in range(CR.shape[0]):
@@ -493,7 +499,7 @@ def scene(px, py, pz, H_, F_, TC, TB, HG, FG, CG):
             dh, mh, u, v, z = hata(px, py, pz, hx, hy, H_[i, 2], H_[i, 3], H_[i, 4], H_[i, 5], HG[i])
             if dh < d: d = dh; m = mh
         else:
-            dd = math.sqrt((px - hx) ** 2 + (py - hy) ** 2) - 9.0
+            dd = max(0.01, max(math.sqrt((px - hx) ** 2 + (py - hy) ** 2) - 9.0, pz - (HG[i] + 11.0)))
             if dd < d: d = dd; m = 0
     for i in range(F_.shape[0]):
         fx = F_[i, 0]; fy = F_[i, 1]; hf = F_[i, 2]
@@ -576,7 +582,7 @@ def soft_shadow(px, py, pz, lx, ly, lz, maxt, H_, F_, TC, TB, HG, FG, CG):
 def ao(px, py, pz, nx, ny, nz, H_, F_, TC, TB, HG, FG, CG):
     occ = 0.0; w = 1.0
     for i in range(1, 6):
-        hh = 0.07 * i
+        hh = 0.18 * i
         qx = px + nx * hh; qy = py + ny * hh; qz = pz + nz * hh
         ds, ms = scene(qx, qy, qz, H_, F_, TC, TB, HG, FG, CG)
         if ms == 0: ds = 1e3
@@ -614,22 +620,6 @@ def render(cam, fw, rt, up, fov, W, H, ss, moon, west, H_, F_, TC, TB, HG, FG, C
                         nn = math.sqrt(d0 * d0 + d1 * d1 + d2 * d2) + 1e-12
                         nx = d0 / nn; ny = d1 / nn; nz = d2 / nn
                         mt = kind - 10
-                        if mt == 17:
-                            # the chimney: its faces' normals from the box itself (no numeric noise on such a small block)
-                            for h in range(H_.shape[0]):
-                                hx = H_[h, 0]; hy = H_[h, 1]
-                                if abs(px - hx) < 8.0 and abs(py - hy) < 8.0:
-                                    rot = H_[h, 2]
-                                    u_ = (px - hx) * math.cos(rot) - (py - hy) * math.sin(rot)
-                                    v_ = -((px - hx) * math.sin(rot) + (py - hy) * math.cos(rot))
-                                    cu_ = (u_ - 1.3) / 0.36; cv_ = (v_ - 0.3) / 0.32
-                                    if abs(cu_) > abs(cv_):
-                                        lu, lv = (1.0 if cu_ > 0 else -1.0), 0.0
-                                    else:
-                                        lu, lv = 0.0, (1.0 if cv_ > 0 else -1.0)
-                                    # local (u, v) -> world: d(u) = (cos, -sin), d(v) = (-sin, -cos)
-                                    nx = lu * math.cos(rot) - lv * math.sin(rot); ny = -lu * math.sin(rot) - lv * math.cos(rot); nz = 0.0
-                            mt = 2; flat = 1
                     # albedo
                     win = 0.0; bar = 0.0; cur = 1.0; grp = 0
                     if mt == 1:            # snow
@@ -841,7 +831,7 @@ def chimneys(HG):
         x, y, rot, A, B, Hw, grp = h
         ridge = Hw + (B + 0.6) * 1.05
         u, v = 1.3, 0.3                                   # the chimney in house coordinates (see hata)
-        out.append([x + u * math.cos(rot) - v * math.sin(rot), y - u * math.sin(rot) - v * math.cos(rot), g + ridge + 1.0])
+        out.append([x + u * math.cos(rot) - v * math.sin(rot), y - u * math.sin(rot) - v * math.cos(rot), g + ridge + 1.34])
     return np.array(out)
 
 if __name__ == '__main__':
