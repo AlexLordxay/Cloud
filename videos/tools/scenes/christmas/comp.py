@@ -30,6 +30,12 @@ def project(P, W, H, V):
     V = np.atleast_2d(V); z = V @ fw
     return W / 2 + k * (V @ rt) / z, H / 2 - k * (V @ up) / z, z
 
+def soft_blur(img, sigma, f=4):
+    H, W = img.shape[:2]
+    if sigma < 2 * f: return cv2.GaussianBlur(img, (0, 0), sigma)
+    sm_ = cv2.resize(img, (W // f, H // f), interpolation=cv2.INTER_AREA)
+    return cv2.resize(cv2.GaussianBlur(sm_, (0, 0), sigma / f), (W, H), interpolation=cv2.INTER_LINEAR)
+
 def look(az, pitch, roll=0.0):
     a, p = math.radians(az), math.radians(pitch)
     fw = np.array([math.sin(a) * math.cos(p), math.cos(a) * math.cos(p), math.sin(p)])
@@ -146,7 +152,7 @@ def draw_stars(img, P, W, H, dt, mlim, t, skymask, scale=1.0):
         tw = 1.0 + 0.18 * math.sin(t * 9.1 + xi * 0.37) * math.sin(t * 5.3 + yi * 0.21)
         r = (0.9 + 0.9 * min(b * 8, 1.6) ** 0.5) * scale
         cv2.circle(lay, (int(xi * 16), int(yi * 16)), max(1, int(r * 16)), tuple(float(v) for v in ci * b * tw), -1, cv2.LINE_AA, 4)
-    lay = cv2.GaussianBlur(lay, (0, 0), 0.6 * scale) * 1.0 + cv2.GaussianBlur(lay, (0, 0), 5 * scale) * 0.6
+    lay = cv2.GaussianBlur(lay, (0, 0), 0.6 * scale) * 1.0 + soft_blur(lay, 5 * scale, 2) * 0.6
     img += lay * skymask[..., None]
 
 _MOONTEX = None
@@ -557,8 +563,9 @@ def frame(plate, t, minute, P=None, light=1.0, view=None, close=False, expo=6.5,
     scale = W / 1080.0
     dt = utc_of(minute)
     saz, salt = body_altaz(AE.Body.Sun, dt)
-    D = pixel_dirs(P, W, H)
-    sky, alt, az = sky_radiance(D, salt, saz)
+    # the sky is smooth: work it out at half size and scale it up
+    Dh = pixel_dirs(P, W // 2, H // 2)
+    sky = cv2.resize(sky_radiance(Dh, salt, saz)[0], (W, H), interpolation=cv2.INTER_LINEAR)
     skym = P['M']
     img = sky.copy()
     # stars: the limiting magnitude grows as it darkens (Capella first)
@@ -588,8 +595,9 @@ def frame(plate, t, minute, P=None, light=1.0, view=None, close=False, expo=6.5,
         for k_, sp in enumerate(np.atleast_2d(P['star'])): draw_star(img, P, W, H, sp, t + k_ * 1.7)
     # haze by distance (the colour of the sky low down in that direction)
     dep = np.where(skym > 0.5, 1e5, P['depth'])
-    hz = np.repeat(sky_radiance(np.stack([D[..., 0], D[..., 1], np.full_like(D[..., 2], 0.012)], -1) /
-                                np.linalg.norm(np.stack([D[..., 0], D[..., 1], np.full_like(D[..., 2], 0.012)], -1), axis=2, keepdims=True), salt, saz)[0][None, ...], 1, 0)[0]
+    Dq = pixel_dirs(P, W // 4, H // 4)
+    Dz = np.stack([Dq[..., 0], Dq[..., 1], np.full_like(Dq[..., 2], 0.012)], -1)
+    hz = cv2.resize(sky_radiance(Dz / np.linalg.norm(Dz, axis=2, keepdims=True), salt, saz)[0], (W, H), interpolation=cv2.INTER_LINEAR)
     f = (1 - np.exp(-dep / 3500.0)) * 0.70 + (1 - np.exp(-dep / 400.0)) * 0.06
     f = np.where(skym > 0.5, 0, f)[..., None]
     img = img * (1 - f) + hz * f
@@ -600,7 +608,7 @@ def frame(plate, t, minute, P=None, light=1.0, view=None, close=False, expo=6.5,
     # glints on the snow, the windows' glow in the frosty air (bloom), falling snow
     img += snow_glints(P, W, H, P['S'], P['depth'], t, scale)[..., None] * np.array([0.10, 0.11, 0.14], np.float32)
     lum = np.clip(img - 0.05, 0, None)
-    img += cv2.GaussianBlur(lum, (0, 0), 6 * scale) * 0.35 + cv2.GaussianBlur(lum, (0, 0), 28 * scale) * 0.25
+    img += soft_blur(lum, 6 * scale, 2) * 0.35 + soft_blur(lum, 28 * scale, 4) * 0.25
     img += snowfall(W, H, t, scale)[..., None] * np.array([0.050, 0.055, 0.075], np.float32)
     out = tone(img, expo)
     # a gentle vignette
