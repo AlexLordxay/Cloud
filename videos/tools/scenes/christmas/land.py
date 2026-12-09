@@ -158,18 +158,15 @@ def hata(px, py, pz, hx, hy, rot, A, B, Hw, gz):
     if sn < d: d = sn; m = 1
     # the chimney on the ridge, white-washed, a snow cap
     ridge = Hw + (B + ov) * k
-    # a squat white-washed chimney (комин) on the ridge, a little wooden hood (дашок) on four posts, snow on it
+    # a squat white-washed chimney (комин) on the ridge: a solid stack, a slightly wider capstone, a pillow of snow on it
     cu = u - 1.3; cv = v - 0.3
-    ch = box(cu, cv, z - (ridge + 0.05), 0.34, 0.30, 0.62) - 0.02
+    ch = box(cu, cv, z - (ridge + 0.10), 0.34, 0.30, 0.70) - 0.02
     if ch < d: d = ch; m = 2
-    hood = max((z - (ridge + 0.90)) + abs(cv) * 0.30, max(abs(cu) - 0.42, (ridge + 0.80) - z))
-    if hood < d: d = hood; m = 3
-    hsn = max((z - (ridge + 0.98)) + abs(cv) * 0.30, max(abs(cu) - 0.44, (ridge + 0.88) - z)) - 0.02
-    if hsn < d: d = hsn; m = 1
-    for pu in (-0.28, 0.28):
-        for pv in (-0.24, 0.24):
-            pp = box(cu - pu, cv - pv, z - (ridge + 0.74), 0.03, 0.03, 0.08)
-            if pp < d: d = pp; m = 3
+    cs = box(cu, cv, z - (ridge + 0.82), 0.40, 0.36, 0.05) - 0.015
+    if cs < d: d = cs; m = 2
+    snc = math.sqrt(cu * cu * 0.9 + cv * cv + max(0.0, (ridge + 0.88) - z) ** 2 * 6.0) - 0.0
+    snc = max(box(cu, cv, z - (ridge + 0.93), 0.40, 0.36, 0.07) - 0.05, (ridge + 0.87) - z)
+    if snc < d: d = snc; m = 1
     # windows: carved frames (лиштви) and snowy sills, standing a little proud of the front wall
     for i in range(3):
         wu = -A + A * 2 * (i + 1) / 4.0 + (0.35 if i == 1 else 0.0)
@@ -533,7 +530,7 @@ def scene(px, py, pz, H_, F_, TC, TB, HG, FG, CG):
     return d, m
 
 @njit(fastmath=True, cache=True)
-def trace(ox, oy, oz, dx, dy, dz, tmax, H_, F_, TC, TB, HG, FG, CG):
+def trace(ox, oy, oz, dx, dy, dz, tmax, H_, F_, TC, TB, HG, FG, CG, pix):
     t = 0.3
     for it in range(5000):
         px = ox + dx * t; py = oy + dy * t; pz = oz + dz * t
@@ -547,7 +544,7 @@ def trace(ox, oy, oz, dx, dy, dz, tmax, H_, F_, TC, TB, HG, FG, CG):
                 else: a = mm
             return b, 1
         ds, ms = scene(px, py, pz, H_, F_, TC, TB, HG, FG, CG) if t < 1300.0 else (1e9, 0)
-        if ds < 0.003 + t * 0.0004 and ms > 0:
+        if ds < 0.0015 + t * pix * 0.5 and ms > 0:
             return t, 10 + ms
         stp = min(ds if ds < 1e8 else 1e9, max(0.15 + t * (0.002 if t < 1200.0 else 0.0045), (pz - h) * 0.4))
         t += max(stp, 0.004 + t * 0.0002)
@@ -587,12 +584,13 @@ def ao(px, py, pz, nx, ny, nz, H_, F_, TC, TB, HG, FG, CG):
         if ms == 0: ds = 1e3
         dg = qz - height(qx, qy, 3)
         occ += (hh - min(ds, dg)) * w; w *= 0.7
-    return max(0.0, min(1.0, 1.0 - 1.6 * occ))
+    return max(0.0, min(1.0, 1.0 - 1.0 * occ))
 
 @njit(parallel=True, fastmath=True, cache=True)
 def render(cam, fw, rt, up, fov, W, H, ss, moon, west, H_, F_, TC, TB, HG, FG, CG, WL, RD, PT,
            A, C, W0, W1, W2, E, M, S, depth):
     k = (H / 2) / math.tan(fov / 2)
+    pix = fov / H                     # the angle of one pixel: how fine the surface must be resolved
     for j in prange(H):
         for i in range(W):
             acc = np.zeros(18); dp = 0.0; nsky = 0; mat = 0.0
@@ -601,7 +599,7 @@ def render(cam, fw, rt, up, fov, W, H, ss, moon, west, H_, F_, TC, TB, HG, FG, C
                     X = (i + (si + 0.5) / ss - W / 2) / k; Y = -(j + (sj + 0.5) / ss - H / 2) / k
                     dx = fw[0] + X * rt[0] + Y * up[0]; dy = fw[1] + X * rt[1] + Y * up[1]; dz = fw[2] + X * rt[2] + Y * up[2]
                     n = math.sqrt(dx * dx + dy * dy + dz * dz); dx /= n; dy /= n; dz /= n
-                    t, kind = trace(cam[0], cam[1], cam[2], dx, dy, dz, 6000.0, H_, F_, TC, TB, HG, FG, CG)
+                    t, kind = trace(cam[0], cam[1], cam[2], dx, dy, dz, 6000.0, H_, F_, TC, TB, HG, FG, CG, pix)
                     if t < 0:
                         nsky += 1; continue
                     px = cam[0] + dx * t; py = cam[1] + dy * t; pz = cam[2] + dz * t
@@ -610,7 +608,7 @@ def render(cam, fw, rt, up, fov, W, H, ss, moon, west, H_, F_, TC, TB, HG, FG, C
                     if kind == 1:
                         nx, ny, nz = ground_normal(px, py, max(0.05, t * 0.002)); mt = 1
                     else:
-                        e = max(0.003, t * 0.0005)
+                        e = max(0.002, t * pix * 0.7)
                         d0 = scene(px + e, py, pz, H_, F_, TC, TB, HG, FG, CG)[0] - scene(px - e, py, pz, H_, F_, TC, TB, HG, FG, CG)[0]
                         d1 = scene(px, py + e, pz, H_, F_, TC, TB, HG, FG, CG)[0] - scene(px, py - e, pz, H_, F_, TC, TB, HG, FG, CG)[0]
                         d2 = scene(px, py, pz + e, H_, F_, TC, TB, HG, FG, CG)[0] - scene(px, py, pz - e, H_, F_, TC, TB, HG, FG, CG)[0]
@@ -728,7 +726,8 @@ def render(cam, fw, rt, up, fov, W, H, ss, moon, west, H_, F_, TC, TB, HG, FG, C
                     # the Moon (unit), shadowed
                     mu = nx * moon[0] + ny * moon[1] + nz * moon[2]
                     if mu > 0 and t < 1500.0:
-                        sh = soft_shadow(px + nx * 0.05, py + ny * 0.05, pz + nz * 0.05, moon[0], moon[1], moon[2], 300.0, H_, F_, TC, TB, HG, FG, CG)
+                        so_ = 0.03 + t * pix * 2.0
+                        sh = soft_shadow(px + nx * so_, py + ny * so_, pz + nz * so_, moon[0], moon[1], moon[2], 300.0, H_, F_, TC, TB, HG, FG, CG)
                         acc[3] += ar * mu * sh; acc[4] += ag * mu * sh; acc[5] += ab * mu * sh
                     # the windows' light: a point light just outside each lit window
                     if t < 700.0:
@@ -742,7 +741,8 @@ def render(cam, fw, rt, up, fov, W, H, ss, moon, west, H_, F_, TC, TB, HG, FG, C
                             # the window faces out along (WL[3], WL[4]): light goes forward, not sideways
                             cone = 1.0 if (WL[h, 3] == 0.0 and WL[h, 4] == 0.0) else max(0.0, -(lx * WL[h, 3] + ly * WL[h, 4]))
                             if cone <= 0: continue
-                            sh = soft_shadow(px + nx * 0.04, py + ny * 0.04, pz + nz * 0.04, lx, ly, lz, dd - 0.15, H_, F_, TC, TB, HG, FG, CG) if dd > 0.6 else 1.0
+                            so_ = 0.03 + t * pix * 2.0
+                            sh = soft_shadow(px + nx * so_, py + ny * so_, pz + nz * so_, lx, ly, lz, dd - 0.15, H_, F_, TC, TB, HG, FG, CG) if dd > 0.6 else 1.0
                             I = lam * cone * sh / (d2 + 0.4)
                             g = int(WL[h, 5])
                             acc[6 + 3 * g] += ar * I; acc[7 + 3 * g] += ag * I; acc[8 + 3 * g] += ab * I
@@ -825,7 +825,7 @@ def chimneys(HG):
         x, y, rot, A, B, Hw, grp = h
         ridge = Hw + (B + 0.6) * 1.05
         u, v = 1.3, 0.3                                   # the chimney in house coordinates (see hata)
-        out.append([x + u * math.cos(rot) - v * math.sin(rot), y - u * math.sin(rot) - v * math.cos(rot), g + ridge + 0.82])
+        out.append([x + u * math.cos(rot) - v * math.sin(rot), y - u * math.sin(rot) - v * math.cos(rot), g + ridge + 1.0])
     return np.array(out)
 
 if __name__ == '__main__':
