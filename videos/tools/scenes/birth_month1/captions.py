@@ -25,8 +25,8 @@ CAPTIONS = [
     (50.94, 54.98, 'cap', 'Сама комета повернеться\nлише у 2061 році'),
     (56.27, 61.27, 'cap', 'Сріблясті хмари — найвищі на Землі:\n~80 км над нами'),
     (61.71, 64.80, 'cap', 'Сонце вже зайшло,\nа їх іще освітлює'),
-    (65.22, 67.36, 'cap', 'Липень — грудень —\nу другій частині'),
-    (67.74, 69.6, 'cap', 'Підпишись, щоб не пропустити'),
+    (65.22, 67.36, 1690, 'Липень — грудень —\nу другій частині'),
+    (67.74, 69.6, 1690, 'Підпишись, щоб не пропустити'),
     (71.44, 73.2, 'hook', 'А який\nтвій місяць?'),
 ]
 # the months: (from, to, index); the phenomenon line under the name: (from, to, text)
@@ -49,7 +49,7 @@ CUTS = []
 FADE_IN = 0
 CAP_FADE = 0.3
 SUBSCRIBE_AT = 67.6
-SUBSCRIBE_Y = 1530
+SUBSCRIBE_Y = 330
 END_CARD = 73.6
 END_TITLE = 'Твій місяць\nнародження'
 NEXT_TEASE = 'Далі: липень — грудень'
@@ -77,6 +77,41 @@ def _lab(t):
 
 def _out(x):
     x = max(0.0, min(1.0, x)); return 1 - (1 - x) ** 3
+
+# counters: (from, to, count from, count to, kind, label, colour); kind: 'km' 152.1 -> 147.1, 'year', 'int', 'x'
+COUNTERS = [
+    (5.6, 11.4, 152.1, 147.1, 'mkm', 'відстань до Сонця', (255, 255, 255)),
+    (30.0, 34.3, 1.0, 2.0, 'x', 'магнітних бур біля рівнодень', SUN_C),
+    (40.75, 46.7, 2026, -687, 'year', 'перший запис про Ліриди', SUN_C),
+    (51.0, 54.95, 2026, 2061, 'year', 'комета Галлея повернеться', SUN_C),
+    (57.8, 61.25, 0, 80, 'km', 'висота сріблястих хмар', (235, 245, 255)),
+]
+COUNT_Y = 1215
+
+def _count_text(kind, v):
+    if kind == 'mkm': return f'{v:.1f}'.replace('.', ',') + ' млн км'
+    if kind == 'km': return f'≈ {int(round(v))} км'
+    if kind == 'x': return f'×{v:.1f}'.replace('.0', '').replace('.', ',')
+    if kind == 'year':
+        y = int(round(v))
+        return f'{-y} р. до н. е.' if y <= 0 else f'{y} р.'
+    return str(int(round(v)))
+
+def _shimmer_text(img, xy, s, fnt, fill, alpha, k):
+    # the month's name with a light running across it once (k: 0..1 the band's way, outside it: plain text)
+    _text(img, xy, s, fnt, fill, alpha=alpha)
+    if not 0 < k < 1 or alpha <= 0: return
+    d0 = ImageDraw.Draw(Image.new('L', (1, 1))); b = d0.textbbox(xy, s, font=fnt, anchor='mm')
+    m = Image.new('L', img.size, 0); ImageDraw.Draw(m).text(xy, s, font=fnt, fill=255, anchor='mm')
+    w = b[2] - b[0]; cx = b[0] - 80 + (w + 160) * k
+    band = Image.new('L', img.size, 0); bd = ImageDraw.Draw(band)
+    for i in range(-60, 61, 4):
+        v = int(255 * (1 - abs(i) / 60) ** 1.5 * alpha * 0.85)
+        bd.polygon([(cx + i - 30, b[1] - 10), (cx + i + 4 - 30, b[1] - 10), (cx + i + 4 + 30, b[3] + 10), (cx + i + 30, b[3] + 10)], fill=v)
+    from PIL import ImageChops
+    a = ImageChops.multiply(m, band)
+    lay = Image.new('RGBA', img.size, (255, 248, 228, 0)); lay.putalpha(a)
+    img.alpha_composite(lay)
 
 def DRAW(img, t, H_):
     f_strip = H_['font']('Commissioner.ttf', 30, 700)
@@ -106,12 +141,22 @@ def DRAW(img, t, H_):
         al = _fade(t, a, b, 0.35)
         if al > 0:
             rise = 30 * (1 - _out((t - a) / 0.6))
-            _text(img, (540, 372 + rise), MONTHS[k], f_month, SUN_C, alpha=al)
+            _shimmer_text(img, (540, 372 + rise), MONTHS[k], f_month, SUN_C, al, (t - a - 0.35) / 0.8)
     for a, b, s in PHEN:
         al = _fade(t, a, b, 0.35)
         if al > 0:
             rise = 18 * (1 - _out((t - a - 0.15) / 0.6))
             _text(img, (540, 470 + rise), s, f_phen, (240, 242, 248), alpha=al * min(1.0, max(0.0, (t - a - 0.1) / 0.35)))
+    # counters (eased: fast, then settling on the value)
+    f_cnt = H_['font']('Unbounded.ttf', 80, 600)
+    for a, b, v0, v1, kind, label, col in COUNTERS:
+        al = _fade(t, a, b, 0.35)
+        if al <= 0: continue
+        x = _out((t - a) / max(0.8, (b - a) * 0.55))
+        v = v0 + (v1 - v0) * x
+        if kind == 'x' and x < 1: v = 1.0 + round((v - 1.0) * 10) / 10
+        _text(img, (540, COUNT_Y + 18 * (1 - _out((t - a) / 0.5))), _count_text(kind, v), f_cnt, col, alpha=al)
+        _text(img, (540, COUNT_Y + 78), label, f_sm, GREY, alpha=al, blur=6)
     # April: ring round the meteor on the ISS photo
     L = _lab(t)
     if L.get('shot') == 'apr' and L.get('lyrid'):

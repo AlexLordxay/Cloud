@@ -23,6 +23,7 @@ FONTS = os.path.join(TOOLS, 'fonts')
 def sm(x): x = min(1.0, max(0.0, x)); return x * x * (3 - 2 * x)
 def ease(x): x = min(1.0, max(0.0, x)); return 4 * x ** 3 if x < 0.5 else 1 - (-2 * x + 2) ** 3 / 2
 def lerp(a, b, k): return a + (b - a) * k
+def month_of(name): return name.rstrip('0123456789')   # 'feb2' -> 'feb'
 
 def font(file, size, wght):
     f = ImageFont.truetype(os.path.join(FONTS, file), size)
@@ -115,17 +116,28 @@ if PART == 1:
     ]
     TILES = ['jan', 'feb', 'mar', 'apr', 'may', 'jun']     # which shot each tile of the grid shows
     TILE_U = {'jan': 0.0, 'apr': 0.35}
+    NO_STREAK = {'apr'}           # the April photo has a real meteor: no drawn one over it
+    OUTRO_T0, OUTRO_Z1 = 64.9, 66.1    # the camera pulls back from June into the grid of twelve
+    OUT_FOCUS, OUT_LIVE = 5, 'jun2'
+    OUT_TILES = TILES + [None] * 6
+    OUT_SHOW = (65.25, 0.16)           # the other part's tiles pop in from here, one every 0.16 s
+    OUT_END = 73.3                     # the end card (captions.py END_CARD 73.6)
+    OUT_RUN = (69.55, 71.35)           # the pointer runs over all twelve in the pause before the question
 else:
     raise SystemExit('part 2: not yet')
 
 SHOT = {n: (p, a, b) for n, p, a, b in SHOTS}
+MONTH_START = [n for i, (n, p, a, b) in enumerate(SHOTS) if i > 0 and month_of(n) != month_of(SHOTS[i - 1][0])]
 
 # ---------------------------------------------------------------- the grid
 GX0, GY0, TW, TH, GAP = 70, 610, 455, 360, 30
+# the grid of 6 (2 columns, the hook) and of 12 (3 columns, the outro): (x0, y0, tile w, tile h, gap)
+LAYOUT = {2: (70, 610, 455, 360, 30), 3: (70, 600, 297, 232, 24)}
 def tile_rect(k, cols=2):
+    x0, y0, tw, th, gap = LAYOUT[cols]
     r, c = divmod(k, cols)
-    x = GX0 + c * (TW + GAP); y = GY0 + r * (TH + GAP)
-    return (x, y, x + TW, y + TH)
+    x = x0 + c * (tw + gap); y = y0 + r * (th + gap)
+    return (x, y, x + tw, y + th)
 
 _STARS = None
 def starfield():
@@ -244,7 +256,15 @@ def grid(t, names, labels, focus=None, zoom=0.0, live=None, hi=None, appear=None
         if src is not None:
             patch, x0, y0 = cover_into(src, r, extra=1.0 + 0.03 * math.sin(t * 0.7 + k))
         else:
-            patch = np.zeros((h, w, 3), np.float32) + np.array([0.05, 0.06, 0.10], np.float32); x0, y0 = int(round(r[0])), int(round(r[1]))
+            patch, x0, y0 = cover_into(starfield(), r, extra=1.6 + 0.2 * k)
+            patch = patch * 0.8 + np.array([0.03, 0.035, 0.07], np.float32)
+            qa = text_patch('?', max(12, int(96 * w / 297)), (200, 210, 235))
+            qh, qw = qa[1].shape
+            ox, oy = max(0, (w - qw) // 2), max(0, (h - qh) // 2 - int(h * 0.08))
+            if qw < w and qh < h:
+                sub = patch[oy:oy + qh, ox:ox + qw]
+                a_ = qa[1][..., None] * 0.55
+                patch[oy:oy + qh, ox:ox + qw] = sub * (1 - a_) + qa[0] * a_
         # tiles not under the pointer are dimmed while the roulette runs
         bright = dim_all if hi is None else lerp(0.55, 1.0, hk) * dim_all
         if k == focus and zoom > 0: bright = lerp(bright, 1.0, sm(zoom * 2))
@@ -258,9 +278,10 @@ def grid(t, names, labels, focus=None, zoom=0.0, live=None, hi=None, appear=None
         paste(img, patch, x0, y0, m)
         if hk > 0: glow_rect(img, r, SUN, hk * ap * (1 - sm(zoom * 2)))
         if lab_a * ap > 0.01:
-            fs = int(36 * (r[2] - r[0]) / TW)
+            tw0, th0 = LAYOUT[cols][2], LAYOUT[cols][3]
+            fs = int((36 if cols == 2 else 28) * (r[2] - r[0]) / tw0)
             if 8 < fs < 200:
-                draw_label(img, labels[k], r[0] + 22 * (r[2] - r[0]) / TW, r[3] - 18 * (r[3] - r[1]) / TH, fs,
+                draw_label(img, labels[k], r[0] + (22 if cols == 2 else 16) * (r[2] - r[0]) / tw0, r[3] - (18 if cols == 2 else 12) * (r[3] - r[1]) / th0, fs,
                            lab_a * ap, SUN if hk > 0.5 else (255, 255, 255))
     return img
 
@@ -406,9 +427,65 @@ def shot_hook(t):
         hi = (k, s * pulse)
     labels = MONTHS
     img = grid(t, TILES, labels, focus=0, zoom=max(0.0, min(1.0, z)), live=live, hi=hi)
+    for d in (0.0, 0.18):
+        u = (t - R_T1 - d) / 0.85
+        if 0 <= u <= 1 and z <= 0:
+            r = tile_rect(0); e = 10 + 150 * ease(u)
+            glow_rect(img, (r[0] - e, r[1] - e, r[2] + e, r[3] + e), SUN, 0.75 * (1 - u) ** 2, width=4)
     return img, {'shot': 'hook'}
 
+def shot_outro(t):
+    z = 1 - ease((t - OUTRO_T0) / (OUTRO_Z1 - OUTRO_T0))
+    p, a, b = SHOT[OUT_LIVE]
+    live = shot_photo(OUT_LIVE, min(t, b - 0.01))[0] if z > 0 else None
+    other = [k for k, n in enumerate(OUT_TILES) if n is None]
+    gone = 1 - sm((t - OUT_END) / 0.8)      # the tiles melt away before the end card
+    def appear(k):
+        if k not in other: return gone
+        return sm((t - OUT_SHOW[0] - other.index(k) * OUT_SHOW[1]) / 0.35) * gone
+    hi = None
+    if OUT_RUN[0] <= t < OUT_RUN[1]:
+        hi = (int((t - OUT_RUN[0]) * 8.5) % 12, 1.0)
+    img = grid(t, OUT_TILES, MONTHS1 + MONTHS2, focus=OUT_FOCUS, zoom=z, live=live, hi=hi, appear=appear, cols=3)
+    return img, {'shot': 'outro'}
+
+# ---------------------------------------------------------------- effects
+def zoom_img(img, z, blur=0.0, n=6):
+    # scale about the centre (z >= 1: no empty edges); blur: a radial zoom blur (the copies spread over z..z*(1+blur))
+    zs = [z * (1 + blur * j / max(1, n - 1)) for j in range(n)] if blur > 0.002 else [z]
+    acc = None
+    for q in zs:
+        M = np.float32([[q, 0, W / 2 * (1 - q)], [0, q, H / 2 * (1 - q)]])
+        w = cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        acc = w if acc is None else acc + w
+    return acc / len(zs)
+
+def streak(img, t, t0, dur, p0, p1, bright=1.0, col=(1.0, 0.82, 0.52)):
+    # a meteor across the screen: a bright head, a tapering trail, a soft glow (added, never a full-frame flash)
+    k = (t - t0) / dur
+    if not 0 <= k <= 1.3: return img
+    hx, hy = lerp(p0[0], p1[0], min(k, 1.0)), lerp(p0[1], p1[1], min(k, 1.0))
+    tl = 0.45
+    tx, ty = lerp(p0[0], p1[0], max(0.0, min(k, 1.0) - tl)), lerp(p0[1], p1[1], max(0.0, min(k, 1.0) - tl))
+    fade = math.sin(math.pi * min(k, 1.0)) ** 0.6 if k <= 1 else 0.0
+    if fade <= 0: return img
+    lay = np.zeros((H, W, 3), np.float32); c = np.asarray(col, np.float32)
+    n = 24
+    for j in range(n):
+        a0, a1 = j / n, (j + 1) / n
+        v = bright * fade * a1 ** 2.0
+        q0 = (int((tx + (hx - tx) * a0) * 4), int((ty + (hy - ty) * a0) * 4)); q1 = (int((tx + (hx - tx) * a1) * 4), int((ty + (hy - ty) * a1) * 4))
+        cv2.line(lay, q0, q1, tuple(float(x) for x in c * v), int(4 * (1 + 3 * a1)), cv2.LINE_AA, 2)
+    cv2.circle(lay, (int(hx * 4), int(hy * 4)), 4 * 5, tuple(float(x) for x in c * bright * fade), -1, cv2.LINE_AA, 2)
+    glow = cv2.GaussianBlur(lay, (0, 0), 14) * 1.2 + cv2.GaussianBlur(lay, (0, 0), 40) * 0.8
+    return img + cv2.GaussianBlur(lay, (0, 0), 1.0) + glow
+
+# the meteor's path for each change of month: (from, to) on screen, alternating directions
+_MET_PATHS = [((1180, 120), (-120, 1500)), ((-100, 260), (1180, 1350)), ((1150, 700), (-150, 1650))]
+
 def frame(t):
+    if t >= OUTRO_T0:
+        y, lab = shot_outro(t); return np.clip(y, 0, 1), lab
     act = [('hook', 0.0, HOOK_Z1 + 0.01)] if t < HOOK_Z1 + 0.01 else []
     act += [(n, a, b) for n, p, a, b in SHOTS if a <= t < b and t >= HOOK_Z1 + 0.01]
     if not act: act = [(SHOTS[-1][0], SHOTS[-1][2], SHOTS[-1][3])]
@@ -416,10 +493,22 @@ def frame(t):
     for n, a, b in act:
         y, l = shot_hook(t) if n == 'hook' else shot_photo(n, t)
         if out is None: out, lab = y, l; continue
-        prev_end = min(bb for nn, aa, bb in act if nn != n)
+        prev = [(nn, aa, bb) for nn, aa, bb in act if nn != n]
+        prev_end = min(bb for nn, aa, bb in prev)
         k = sm((t - a) / max(1e-3, prev_end - a))
+        if n != 'hook' and prev[0][0] != 'hook' and month_of(prev[0][0]) != month_of(n):
+            # a new month: the camera flies through — the old shot rushes on, the new one settles in, a zoom blur
+            # at the crossing; a meteor crosses the screen
+            out = zoom_img(out, 1 + 0.16 * k ** 1.5, 0.05 * math.sin(math.pi * k))
+            y = zoom_img(y, 1 + 0.12 * (1 - k) ** 1.5, 0.05 * math.sin(math.pi * k))
         out = out * (1 - k) + y * k
         if k > 0.5: lab = l
+    # the meteors of the month changes
+    for j, (n, p, a, b) in enumerate([sh for sh in SHOTS if sh[0] in MONTH_START]):
+        if n in NO_STREAK: continue
+        pa, pb = _MET_PATHS[j % len(_MET_PATHS)]
+        prev_end = max(bb for nn, pp, aa, bb in SHOTS if aa < a)
+        out = streak(out, t, a - 0.15, (prev_end - a) + 0.55, pa, pb, bright=0.85)
     return np.clip(out, 0, 1), lab
 
 def save(i):
