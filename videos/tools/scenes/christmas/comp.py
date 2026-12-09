@@ -264,27 +264,37 @@ def draw_child(img, P, W, H, win, t, glass_hw=(0.36, 0.43)):
     a2 = np.clip(h_ * 0.9, 0, 1)[..., None]
     img[:] = img * (1 - a2) + palm * a2
 
-def draw_star(img, P, W, H, pos, t, size=0.42):
-    """the carolers' star (звізда) on its pole: eight golden rays round a bright core, turning slowly, a soft glow"""
+def draw_star(img, P, W, H, pos, t, size=0.40):
+    """the carolers' star (звізда) on its pole: eight sharp golden points round a round middle (an icon of paper),
+    turning slowly on the pole (it narrows and widens as it turns), a candle glowing inside, a small soft glow"""
     cam = P['cam']; V = pos - cam; dist = np.linalg.norm(V)
     x, y, z = project(P, W, H, V / dist)
     if z[0] <= 0: return
     x, y = float(x[0]), float(y[0])
     k = (H / 2) / math.tan(math.radians(float(P['fov'])) / 2)
-    R = max(2.0, size * k / dist)                       # px
-    pad = int(R * 7) + 6
+    R = max(2.5, size * k / dist)                       # px
+    pad = int(R * 3.2) + 6
     x0, y0 = int(x) - pad, int(y) - pad
     S = 2 * pad + 1
     yy, xx = np.mgrid[0:S, 0:S].astype(np.float32)
-    dx = xx + x0 + 0.5 - x; dy = yy + y0 + 0.5 - y
-    r = np.sqrt(dx * dx + dy * dy) + 1e-6; a = np.arctan2(dy, dx) + t * 0.6
-    rays = np.clip(np.cos(a * 4) ** 8, 0, 1)            # eight points
-    shape = np.clip((R * (0.45 + 0.55 * rays) - r) / max(0.8, R * 0.08), 0, 1)
-    glow = np.exp(-(r / (R * 1.4)) ** 2) * 0.16 + np.exp(-(r / (R * 3.0)) ** 2) * 0.04
-    glow *= np.clip(1 - r / (pad - 1), 0, 1) ** 2          # fades out inside the patch (no square edge)
-    fl = 1.0 + 0.06 * math.sin(t * 9.0) + 0.04 * math.sin(t * 17.0)
-    col = np.array([1.0, 0.72, 0.30], np.float32)
-    add = (shape * 0.9 + glow)[..., None] * col * fl * 0.5
+    turn = math.cos(t * 0.9)
+    sx = 0.25 + 0.75 * abs(turn)                         # the turning star seen from the side gets narrow
+    dx = (xx + x0 + 0.5 - x) / sx; dy = yy + y0 + 0.5 - y
+    r = np.sqrt(dx * dx + dy * dy) + 1e-6; a = np.arctan2(dy, dx)
+    # an eight-pointed star: the radius goes in and out sharply between the points
+    f = np.abs(((a / (2 * math.pi / 8)) % 1.0) - 0.5) * 2          # 1 at a point, 0 between
+    rr = R * (0.42 + 0.58 * f ** 2.2)
+    edge = max(0.7, R * 0.05)
+    shape = np.clip((rr - r) / edge + 0.5, 0, 1)
+    mid = np.clip((R * 0.34 - r) / edge + 0.5, 0, 1)                # the round middle
+    ring = np.clip(1 - np.abs(r - R * 0.36) / max(0.6, R * 0.04), 0, 1)
+    fl = 1.0 + 0.05 * math.sin(t * 9.0) + 0.03 * math.sin(t * 17.0)
+    gold = np.array([1.0, 0.70, 0.26], np.float32); core = np.array([1.0, 0.86, 0.55], np.float32)
+    # the paper glows from the candle inside: brighter in the middle, the points a deeper gold
+    lit = (shape * (0.35 + 0.35 * (1 - np.clip(r / R, 0, 1))))[..., None] * gold + (mid * 0.55)[..., None] * core - (ring * 0.25)[..., None] * gold
+    rg = np.sqrt((xx + x0 + 0.5 - x) ** 2 + dy ** 2)
+    glow = np.exp(-(rg / (R * 1.1)) ** 2) * 0.10 * np.clip(1 - rg / (pad - 1), 0, 1) ** 2
+    add = (lit * fl + glow[..., None] * gold) * 0.75
     X0, Y0 = max(0, x0), max(0, y0); X1, Y1 = min(W, x0 + S), min(H, y0 + S)
     if X1 <= X0 or Y1 <= Y0: return
     img[Y0:Y1, X0:X1] += add[Y0 - y0:Y1 - y0, X0 - x0:X1 - x0]
@@ -305,7 +315,7 @@ def frame(plate, t, minute, P=None, light=1.0):
         spec = importlib.util.spec_from_file_location('land', os.path.join(HERE, 'land.py')); L = importlib.util.module_from_spec(spec); spec.loader.exec_module(L)
         HG, FG, CG = L.ground_heights()
         P['wins'] = L.window_quads(HG)
-        P['star'] = np.array([L.CAROL[0][0] - L.CFX * 0.25, L.CAROL[0][1] - L.CFY * 0.25, HG[L.CAROL_HOUSE] + 3.55])
+        P['star'] = L.star_positions(HG)
     H, W = P['M'].shape
     scale = W / 1080.0
     dt = utc_of(minute)
@@ -327,7 +337,8 @@ def frame(plate, t, minute, P=None, light=1.0):
     img = img * skym[..., None] + land * (1 - skym[..., None])
     # the child at the right window of the nearest хата (window 2 of house 0)
     if 'wins' in P: draw_child(img, P, W, H, P['wins'][0], t)
-    if 'star' in P: draw_star(img, P, W, H, P['star'], t)
+    if 'star' in P:
+        for k_, sp in enumerate(np.atleast_2d(P['star'])): draw_star(img, P, W, H, sp, t + k_ * 1.7)
     # haze by distance (the colour of the sky low down in that direction)
     dep = np.where(skym > 0.5, 1e5, P['depth'])
     hz = np.repeat(sky_radiance(np.stack([D[..., 0], D[..., 1], np.full_like(D[..., 2], 0.012)], -1) /
