@@ -158,14 +158,12 @@ def hata(px, py, pz, hx, hy, rot, A, B, Hw, gz):
     if sn < d: d = sn; m = 1
     # the chimney on the ridge, white-washed, a snow cap
     ridge = Hw + (B + ov) * k
-    # a squat white-washed chimney (комин) on the ridge: a solid stack, a slightly wider capstone, a pillow of snow on it
+    # a squat white-washed chimney (комин) on the ridge: a solid stack, flush capstone (nothing overhangs: no dark
+    # shadow line under it), a soft pillow of snow on top, a little narrower than the stack
     cu = u - 1.3; cv = v - 0.3
-    ch = box(cu, cv, z - (ridge + 0.10), 0.34, 0.30, 0.70) - 0.02
-    if ch < d: d = ch; m = 2
-    cs = box(cu, cv, z - (ridge + 0.82), 0.40, 0.36, 0.05) - 0.015
-    if cs < d: d = cs; m = 2
-    snc = math.sqrt(cu * cu * 0.9 + cv * cv + max(0.0, (ridge + 0.88) - z) ** 2 * 6.0) - 0.0
-    snc = max(box(cu, cv, z - (ridge + 0.93), 0.40, 0.36, 0.07) - 0.05, (ridge + 0.87) - z)
+    ch = box(cu, cv, z - (ridge + 0.14), 0.34, 0.30, 0.74) - 0.02
+    if ch < d: d = ch; m = 17
+    snc = max(box(cu, cv, z - (ridge + 0.95), 0.26, 0.22, 0.05) - 0.035, (ridge + 0.89) - z)
     if snc < d: d = snc; m = 1
     # windows: carved frames (лиштви) and snowy sills, standing a little proud of the front wall
     for i in range(3):
@@ -578,7 +576,7 @@ def soft_shadow(px, py, pz, lx, ly, lz, maxt, H_, F_, TC, TB, HG, FG, CG):
 def ao(px, py, pz, nx, ny, nz, H_, F_, TC, TB, HG, FG, CG):
     occ = 0.0; w = 1.0
     for i in range(1, 6):
-        hh = 0.18 * i
+        hh = 0.07 * i
         qx = px + nx * hh; qy = py + ny * hh; qz = pz + nz * hh
         ds, ms = scene(qx, qy, qz, H_, F_, TC, TB, HG, FG, CG)
         if ms == 0: ds = 1e3
@@ -605,6 +603,7 @@ def render(cam, fw, rt, up, fov, W, H, ss, moon, west, H_, F_, TC, TB, HG, FG, C
                     px = cam[0] + dx * t; py = cam[1] + dy * t; pz = cam[2] + dz * t
                     dp += t
                     # normal and material
+                    flat = 0
                     if kind == 1:
                         nx, ny, nz = ground_normal(px, py, max(0.05, t * 0.002)); mt = 1
                     else:
@@ -615,6 +614,22 @@ def render(cam, fw, rt, up, fov, W, H, ss, moon, west, H_, F_, TC, TB, HG, FG, C
                         nn = math.sqrt(d0 * d0 + d1 * d1 + d2 * d2) + 1e-12
                         nx = d0 / nn; ny = d1 / nn; nz = d2 / nn
                         mt = kind - 10
+                        if mt == 17:
+                            # the chimney: its faces' normals from the box itself (no numeric noise on such a small block)
+                            for h in range(H_.shape[0]):
+                                hx = H_[h, 0]; hy = H_[h, 1]
+                                if abs(px - hx) < 8.0 and abs(py - hy) < 8.0:
+                                    rot = H_[h, 2]
+                                    u_ = (px - hx) * math.cos(rot) - (py - hy) * math.sin(rot)
+                                    v_ = -((px - hx) * math.sin(rot) + (py - hy) * math.cos(rot))
+                                    cu_ = (u_ - 1.3) / 0.36; cv_ = (v_ - 0.3) / 0.32
+                                    if abs(cu_) > abs(cv_):
+                                        lu, lv = (1.0 if cu_ > 0 else -1.0), 0.0
+                                    else:
+                                        lu, lv = 0.0, (1.0 if cv_ > 0 else -1.0)
+                                    # local (u, v) -> world: d(u) = (cos, -sin), d(v) = (-sin, -cos)
+                                    nx = lu * math.cos(rot) - lv * math.sin(rot); ny = -lu * math.sin(rot) - lv * math.cos(rot); nz = 0.0
+                            mt = 2; flat = 1
                     # albedo
                     win = 0.0; bar = 0.0; cur = 1.0; grp = 0
                     if mt == 1:            # snow
@@ -719,7 +734,7 @@ def render(cam, fw, rt, up, fov, W, H, ss, moon, west, H_, F_, TC, TB, HG, FG, C
                         acc[15] += 1.0 * g; acc[16] += 0.50 * g; acc[17] += 0.16 * g
                         ar, ag, ab = 0.02, 0.02, 0.02
                     # ambient: the twilight sky (blue from above), a faint warm glow from the west, + AO
-                    oc = ao(px, py, pz, nx, ny, nz, H_, F_, TC, TB, HG, FG, CG) if t < 400.0 else 1.0
+                    oc = ao(px, py, pz, nx, ny, nz, H_, F_, TC, TB, HG, FG, CG) if (t < 400.0 and flat == 0) else 1.0
                     sky = (0.55 + 0.45 * nz) * oc
                     wg = max(0.0, nx * west[0] + ny * west[1] + nz * west[2]) * oc
                     acc[0] += ar * (0.020 * sky + 0.022 * wg); acc[1] += ag * (0.026 * sky + 0.015 * wg); acc[2] += ab * (0.046 * sky + 0.016 * wg)
@@ -776,6 +791,7 @@ PLATES = {
     'moonrise': dict(cam=(0.0, 0.0, 1.7), az=55.6, pitch=3.3, fov=5.5),
     # close to the nearest хата's left window (camera set in __main__ from the window)
     'window': dict(cam=(0.0, 0.0, 0.0), az=0.0, pitch=0.0, fov=42.0),
+    'chimtest': dict(cam=(0.0, 0.0, 0.0), az=0.0, pitch=0.0, fov=40.0),
 }
 
 def ground_heights():
@@ -837,6 +853,11 @@ if __name__ == '__main__':
     HG, FG, CG = ground_heights()
     WL = window_lights(HG)
     cam = np.array(p['cam'], float); cam[2] += float(height(cam[0], cam[1], 3))
+    if name == 'chimtest':
+        c_ = chimneys(HG)[2]
+        cam = np.array([c_[0] * 0.95, c_[1] * 0.95, c_[2] + 1.2])
+        f_ = c_ - np.array([0, 0, 0.6]) - cam; f_ /= np.linalg.norm(f_)
+        rt = np.cross(f_, [0, 0, 1.0]); rt /= np.linalg.norm(rt); up = np.cross(rt, f_); fw = f_
     if name == 'window':
         wq = window_quads(HG)[0]                       # house 0, the left window
         cx, cy, cz, ux, uy, nx, ny = wq
