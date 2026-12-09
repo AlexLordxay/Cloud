@@ -165,7 +165,7 @@ def hata(px, py, pz, hx, hy, rot, A, B, Hw, gz):
     # windows: carved frames (лиштви) and snowy sills, standing a little proud of the front wall
     for i in range(3):
         wu = -A + A * 2 * (i + 1) / 4.0 + (0.35 if i == 1 else 0.0)
-        if i == 1: wu = -A * 0.55      # the door sits right of it
+        if i == 1: wu = -A * 0.05      # the door sits right of it
         fr = box(u - wu, v + B + 0.04, z - 1.45, 0.48, 0.06, 0.55)
         fr = max(fr, -box(u - wu, v + B + 0.04, z - 1.45, 0.36, 0.2, 0.43))
         if fr < d: d = fr; m = 7
@@ -182,7 +182,7 @@ def window_at(u, v, z, A, B):
     if v > -B + 0.08: return 0.0, 0.0, 0.0
     for i in range(3):
         wu = -A + A * 2 * (i + 1) / 4.0
-        if i == 1: wu = -A * 0.55
+        if i == 1: wu = -A * 0.05
         du = u - wu; dz = z - 1.45
         if abs(du) < 0.36 and abs(dz) < 0.43:
             bar = 1.0 if (abs(du) < 0.03 or abs(dz - 0.12) < 0.03) else 0.0
@@ -371,6 +371,97 @@ def seg_dist(x, y, P):
         if d < best: best = d
     return best
 
+# ---------------------------------------------------------------- the carolers (колядники) at a far хата
+# A group at the open door of house 2 (~112 m away): their backs to us, a tall pole with the star (звізда), a вертеп
+# (a little lit box-theatre) in someone's hands, adults in кожухи and fur hats, women in kerchiefs, children.
+CAROL_HOUSE = 2
+def carol_list():
+    h = HOUSES[CAROL_HOUSE]; x, y, rot, A, B, Hw, grp = h
+    def at(u, k):                       # house coords: u along the front, k metres out in front of it -> world
+        v = -B - k
+        return x + u * math.cos(rot) - v * math.sin(rot), y - u * math.sin(rot) - v * math.cos(rot)
+    du = A * 0.22                        # the door
+    rows = []
+    # u offset, distance out, height, radius, cloth (0 dark, 1 sheepskin, 2 red, 3 blue), kind (0 hat, 1 kerchief, 2 child, 3 star, 4 vertep)
+    for uo, k, hh, rr, cl, kind in [(-1.9, 3.2, 1.80, 0.27, 1, 3), (-1.0, 2.6, 1.70, 0.25, 0, 0), (-0.2, 3.4, 1.62, 0.27, 2, 1),
+                                    (0.6, 2.7, 1.75, 0.26, 1, 4), (1.4, 3.3, 1.20, 0.20, 3, 2), (0.15, 4.2, 1.10, 0.19, 2, 2),
+                                    (2.2, 2.9, 1.68, 0.26, 0, 1)]:
+        px, py = at(du + uo, k)
+        rows.append([px, py, 0.0, hh, rr, cl, kind])
+    return np.array(rows, np.float64)
+CAROL = carol_list()
+CFX = -math.sin(HOUSES[CAROL_HOUSE][2]); CFY = -math.cos(HOUSES[CAROL_HOUSE][2])   # they face the house
+
+@njit(fastmath=True, inline='always', cache=True)
+def figure(x, y, z, hh, rr, kind, fx, fy):
+    """one caroler: a long coat flaring to the hem, sloped shoulders, arms, a neck, the head; a round fur hat
+    (шапка) or a kerchief (хустка); children rounder and with bigger heads; (fx, fy) — the way they face"""
+    rh = math.sqrt(x * x + y * y)
+    if rh > 1.2 or z > hh + 2.0: return rh - 1.0, 0
+    # side axis (across the shoulders)
+    sx = fy; sy = -fx
+    u = x * sx + y * sy; w = x * fx + y * fy          # across / forward
+    # the coat: an elliptic cone (wider across than front-to-back), flaring to the hem
+    zt = hh * 0.70
+    zc = min(max(z, 0.0), zt)
+    ra = rr * (1.25 - 0.45 * zc / zt); rb = ra * 0.72
+    ell_ = math.sqrt((u / ra) ** 2 + (w / rb) ** 2)
+    coat = max((ell_ - 1.0) * min(ra, rb), max(-z, z - zt))
+    d = coat; m = 10
+    # shoulders: a capsule across, a little lower at the ends (sloped)
+    sh = capsule(u, w, z, -rr * 0.62, 0.0, hh * 0.735, rr * 0.62, 0.0, hh * 0.735, rr * 0.34)
+    if sh < d: d = sh
+    # arms hanging down by the coat (the bearers hold theirs up — see carolers)
+    for sd in (-1.0, 1.0):
+        arm = capsule(u, w, z, sd * rr * 0.80, 0.0, hh * 0.72, sd * rr * 0.92, rr * 0.15, hh * 0.42, rr * 0.20)
+        if arm < d: d = arm
+    neck = capsule(u, w, z, 0.0, 0.0, hh * 0.76, 0.0, 0.0, hh * 0.82, rr * 0.22)
+    if neck < d: d = neck
+    hr = hh * (0.066 if kind != 2 else 0.082)
+    hz = hh * 0.865
+    head = math.sqrt(u * u + (w * 1.08) ** 2 + ((z - hz) * 0.95) ** 2) - hr
+    if head < d: d = head; m = 13
+    if kind == 1:          # a kerchief: over the head and down to the shoulders, knotted under the chin
+        kc = math.sqrt(u * u + w * w + (z - hz - hr * 0.1) ** 2) - hr * 1.2
+        kc = max(kc, (hz - hr * 1.6) - z)
+        if kc < d: d = kc; m = 14
+    else:                  # a round fur hat, a little taller than the head
+        hat = math.sqrt(u * u + w * w + ((z - hz - hr * 0.75) * 1.25) ** 2) - hr * 1.12
+        hat = max(hat, (hz + hr * 0.25) - z)
+        if hat < d: d = hat; m = 15
+    return d, m
+
+@njit(fastmath=True, cache=True)
+def carolers(px, py, pz, CR, gz, fx, fy):
+    """the group: figures, the star on its pole, the вертеп; (fx, fy) — the direction they face (to the house)"""
+    cx = CR[3, 0]; cy = CR[3, 1]
+    if (px - cx) ** 2 + (py - cy) ** 2 > 64.0 or pz - gz > 5.0:
+        return math.sqrt((px - cx) ** 2 + (py - cy) ** 2) - 6.0, 0
+    d = 1e9; m = 0
+    z = pz - gz
+    for i in range(CR.shape[0]):
+        x = px - CR[i, 0]; y = py - CR[i, 1]
+        df, mf = figure(x, y, z, CR[i, 3], CR[i, 4], int(CR[i, 6]), fx, fy)
+        if df < d: d = df; m = mf
+        kind = int(CR[i, 6]); hh = CR[i, 3]
+        if kind == 3:      # the star bearer: a pole held up, the star on top
+            bx = x - fx * 0.25; by = y - fy * 0.25
+            pole = capsule(bx, by, z, 0.0, 0.0, hh * 0.55, 0.0, 0.0, 3.3, 0.025)
+            arm = capsule(x, y, z, fy * CR[i, 4] * 0.6, -fx * CR[i, 4] * 0.6, hh * 0.72, bx * 0 - fx * 0.25 + x * 0, -fy * 0.25, hh * 0.80, CR[i, 4] * 0.2)
+            if arm < d: d = arm; m = 10
+            if pole < d: d = pole; m = 3
+            star = math.sqrt(bx * bx + by * by + (z - 3.55) ** 2) - 0.32
+            star = max(star, abs(bx * fx + by * fy) - 0.05)          # a flat disc facing the house and us
+            if star < d: d = star; m = 12
+        if kind == 4:      # the вертеп: a little two-storey box with a roof, held at chest height, lit inside
+            bx = x + fx * 0.32; by = y + fy * 0.32
+            u = bx * fy - by * fx; w = bx * fx + by * fy
+            vb = box(u, w, z - hh * 0.66, 0.26, 0.16, 0.24)
+            if vb < d: d = vb; m = 11
+            rf = max(abs(u) * 0.8 + (z - (hh * 0.66 + 0.42)) * 0.6, max(abs(w) - 0.18, (hh * 0.66 + 0.22) - z))
+            if rf < d: d = rf; m = 11
+    return d, m
+
 # ---------------------------------------------------------------- the scene
 @njit(fastmath=True, cache=True)
 def gz_at(x, y):
@@ -416,6 +507,8 @@ def scene(px, py, pz, H_, F_, TC, TB, HG, FG, CG):
     if dw < d: d = dw; m = mw
     dc, mc = church(px, py, pz, CG)
     if dc < d: d = dc; m = mc
+    dk, mk = carolers(px, py, pz, CAROL, HG[CAROL_HOUSE], CFX, CFY)
+    if dk < d: d = dk; m = mk
     return d, m
 
 @njit(fastmath=True, cache=True)
@@ -554,6 +647,14 @@ def render(cam, fw, rt, up, fov, W, H, ss, moon, west, H_, F_, TC, TB, HG, FG, C
                                     win = 1.0; bar = 0.0; cur = 0.8; grp = 0
                     elif mt == 3:          # thatch, wood
                         ar, ag, ab = 0.16, 0.11, 0.07
+                        # the carolers' house: its door stands open, warm light from the hall
+                        hx_ = H_[CAROL_HOUSE, 0]; hy_ = H_[CAROL_HOUSE, 1]
+                        if abs(px - hx_) < 6.0 and abs(py - hy_) < 6.0 and pz - HG[CAROL_HOUSE] < 2.05:
+                            rot_ = H_[CAROL_HOUSE, 2]
+                            u_ = (px - hx_) * math.cos(rot_) - (py - hy_) * math.sin(rot_)
+                            v_ = -((px - hx_) * math.sin(rot_) + (py - hy_) * math.cos(rot_))
+                            if abs(u_ - H_[CAROL_HOUSE, 3] * 0.22) < 0.46 and v_ < -H_[CAROL_HOUSE, 4] + 0.1:
+                                acc[15] += 1.3; acc[16] += 0.62; acc[17] += 0.2
                     elif mt == 4:          # spruce needles; snow on what faces up
                         ar, ag, ab = 0.035, 0.055, 0.04
                         if nz > 0.25 + 0.3 * vn(px * 3.0, py * 3.0 + pz * 2.0, 3): ar, ag, ab = 0.78, 0.82, 0.90
@@ -566,6 +667,27 @@ def render(cam, fw, rt, up, fov, W, H, ss, moon, west, H_, F_, TC, TB, HG, FG, C
                     elif mt == 8:          # the church's domes (dark shingles), snow on top
                         ar, ag, ab = 0.10, 0.10, 0.11
                         if nz > 0.55: ar, ag, ab = 0.80, 0.84, 0.92
+                    elif mt == 10:         # the carolers' clothes: кожухи, dark coats, a red and a blue one
+                        k_ = int(abs(px * 7.0 + py * 3.0)) % 4
+                        if k_ == 0: ar, ag, ab = 0.06, 0.05, 0.05
+                        elif k_ == 1: ar, ag, ab = 0.34, 0.26, 0.17
+                        elif k_ == 2: ar, ag, ab = 0.30, 0.05, 0.04
+                        else: ar, ag, ab = 0.06, 0.08, 0.20
+                        if nz > 0.75: ar, ag, ab = 0.8, 0.83, 0.9      # snow on the hats and shoulders
+                    elif mt == 15:         # fur hats (dark sheepskin), snow on top
+                        ar, ag, ab = 0.07, 0.055, 0.045
+                        if nz > 0.8: ar, ag, ab = 0.75, 0.78, 0.86
+                    elif mt == 13:         # faces
+                        ar, ag, ab = 0.45, 0.30, 0.24
+                    elif mt == 14:         # kerchiefs: red with a pattern
+                        ar, ag, ab = 0.45, 0.06, 0.05
+                    elif mt == 11:         # the вертеп's painted wood, light from its little windows
+                        ar, ag, ab = 0.30, 0.20, 0.10
+                        if (int(pz * 12.0) % 2 == 0) and nz < 0.5:
+                            acc[15] += 0.9; acc[16] += 0.55; acc[17] += 0.20
+                    elif mt == 12:         # the star: glowing paper, gold
+                        ar, ag, ab = 0.5, 0.4, 0.2
+                        acc[15] += 0.25; acc[16] += 0.18; acc[17] += 0.07
                     else:                  # bare branches; a line of snow on top
                         ar, ag, ab = 0.06, 0.045, 0.035
                         if nz > 0.55: ar, ag, ab = 0.70, 0.74, 0.82
@@ -595,7 +717,7 @@ def render(cam, fw, rt, up, fov, W, H, ss, moon, west, H_, F_, TC, TB, HG, FG, C
                             lam = nx * lx + ny * ly + nz * lz
                             if lam <= 0: continue
                             # the window faces out along (WL[3], WL[4]): light goes forward, not sideways
-                            cone = max(0.0, -(lx * WL[h, 3] + ly * WL[h, 4]))
+                            cone = 1.0 if (WL[h, 3] == 0.0 and WL[h, 4] == 0.0) else max(0.0, -(lx * WL[h, 3] + ly * WL[h, 4]))
                             if cone <= 0: continue
                             sh = soft_shadow(px + nx * 0.04, py + ny * 0.04, pz + nz * 0.04, lx, ly, lz, dd - 0.15, H_, F_, TC, TB, HG, FG, CG) if dd > 0.6 else 1.0
                             I = lam * cone * sh / (d2 + 0.4)
@@ -626,6 +748,7 @@ def dirv(az, alt):
 PLATES = {
     # the main view: from the top of the slope over the village to the east-north-east (Capella high, the Moon rising)
     'village': dict(cam=(0.0, 0.0, 1.7), az=62.0, pitch=4.0, fov=64.0),
+    'carol': dict(cam=(0.0, 0.0, 1.7), az=60.3, pitch=-5.2, fov=8.0),
 }
 
 def ground_heights():
@@ -641,12 +764,20 @@ def window_lights(HG):
         fx, fy = math.sin(rot), math.cos(rot)
         for i in range(3):
             wu = -A + A * 2 * (i + 1) / 4.0
-            if i == 1: wu = -A * 0.55
+            if i == 1: wu = -A * 0.05
             # local (u, v=-B-0.3) -> world
             v = -B - 0.35
             px = x + wu * math.cos(rot) + (-v) * math.sin(rot)
             py = y - wu * math.sin(rot) + (-v) * math.cos(rot)
             rows.append([px, py, g + 1.45, fx, fy, grp])
+    # the carolers' lights: the star (omni, strong), the вертеп, the open door (forward)
+    g2 = HG[CAROL_HOUSE]
+    sb = CAROL[0]; rows.append([sb[0] - CFX * 0.25, sb[1] - CFY * 0.25, g2 + 3.55, 0.0, 0.0, 2])
+    vb = CAROL[3]; rows.append([vb[0] + CFX * 0.32, vb[1] + CFY * 0.32, g2 + vb[3] * 0.66, 0.0, 0.0, 1])
+    h = HOUSES[CAROL_HOUSE]; x, y, rot, A, B, Hw, grp = h
+    u, v = A * 0.22, -B - 0.4
+    rows.append([x + u * math.cos(rot) - v * math.sin(rot), y - u * math.sin(rot) - v * math.cos(rot), g2 + 1.2, math.sin(rot), math.cos(rot), 0])
+    rows.append(list(rows[-1]))
     return np.array(rows, np.float64)
 
 def window_quads(HG):
@@ -656,7 +787,7 @@ def window_quads(HG):
         x, y, rot, A, B, Hw, grp = h
         for i in range(3):
             wu = -A + A * 2 * (i + 1) / 4.0
-            if i == 1: wu = -A * 0.55
+            if i == 1: wu = -A * 0.05
             v = -B - 0.002
             cx = x + wu * math.cos(rot) - v * math.sin(rot); cy = y - wu * math.sin(rot) - v * math.cos(rot)
             out.append([cx, cy, g + 1.45, math.cos(rot), -math.sin(rot), math.sin(rot), math.cos(rot)])
@@ -686,5 +817,6 @@ if __name__ == '__main__':
     render(cam, fw, rt, up, math.radians(p['fov']), W, H, ss, moon, west, HOUSES, FIRS, TCAPS, TBOUNDS, HG, FG, CG, WL, ROAD, PATH,
            A, C, W0, W1, W2, E, M, S, depth)
     np.savez_compressed(os.path.join(WK, f'plate_{name}.npz'), A=A, C=C, W0=W0, W1=W1, W2=W2, E=E, M=M, S=S, depth=depth,
-                        fw=fw, rt=rt, up=up, fov=p['fov'], moon=moon, cam=cam, W=W, H=H, chim=chimneys(HG), wins=window_quads(HG))
+                        fw=fw, rt=rt, up=up, fov=p['fov'], moon=moon, cam=cam, W=W, H=H, chim=chimneys(HG), wins=window_quads(HG),
+                        star=np.array([CAROL[0][0] - CFX * 0.25, CAROL[0][1] - CFY * 0.25, HG[CAROL_HOUSE] + 3.55]))
     print(name, W, H, ss, 'done', round(time.time() - t0), 's')

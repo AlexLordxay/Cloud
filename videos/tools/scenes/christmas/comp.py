@@ -264,6 +264,31 @@ def draw_child(img, P, W, H, win, t, glass_hw=(0.36, 0.43)):
     a2 = np.clip(h_ * 0.9, 0, 1)[..., None]
     img[:] = img * (1 - a2) + palm * a2
 
+def draw_star(img, P, W, H, pos, t, size=0.42):
+    """the carolers' star (звізда) on its pole: eight golden rays round a bright core, turning slowly, a soft glow"""
+    cam = P['cam']; V = pos - cam; dist = np.linalg.norm(V)
+    x, y, z = project(P, W, H, V / dist)
+    if z[0] <= 0: return
+    x, y = float(x[0]), float(y[0])
+    k = (H / 2) / math.tan(math.radians(float(P['fov'])) / 2)
+    R = max(2.0, size * k / dist)                       # px
+    pad = int(R * 7) + 6
+    x0, y0 = int(x) - pad, int(y) - pad
+    S = 2 * pad + 1
+    yy, xx = np.mgrid[0:S, 0:S].astype(np.float32)
+    dx = xx + x0 + 0.5 - x; dy = yy + y0 + 0.5 - y
+    r = np.sqrt(dx * dx + dy * dy) + 1e-6; a = np.arctan2(dy, dx) + t * 0.6
+    rays = np.clip(np.cos(a * 4) ** 8, 0, 1)            # eight points
+    shape = np.clip((R * (0.45 + 0.55 * rays) - r) / max(0.8, R * 0.08), 0, 1)
+    glow = np.exp(-(r / (R * 1.6)) ** 2) * 0.30 + np.exp(-(r / (R * 3.2)) ** 2) * 0.08
+    glow *= np.clip(1 - r / (pad - 1), 0, 1) ** 2          # fades out inside the patch (no square edge)
+    fl = 1.0 + 0.06 * math.sin(t * 9.0) + 0.04 * math.sin(t * 17.0)
+    col = np.array([1.0, 0.72, 0.30], np.float32)
+    add = (shape * 0.9 + glow)[..., None] * col * fl * 0.5
+    X0, Y0 = max(0, x0), max(0, y0); X1, Y1 = min(W, x0 + S), min(H, y0 + S)
+    if X1 <= X0 or Y1 <= Y0: return
+    img[Y0:Y1, X0:X1] += add[Y0 - y0:Y1 - y0, X0 - x0:X1 - x0]
+
 def tone(img, expo):
     y = img * expo
     y = y / (1 + y * 0.6)
@@ -274,6 +299,13 @@ def tone(img, expo):
 
 def frame(plate, t, minute, P=None, light=1.0):
     P = P or dict(np.load(os.path.join(WK, f'plate_{plate}.npz')))
+    if 'wins' not in P or 'star' not in P:
+        # an older plate: take the windows and the star from the scene description
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('land', os.path.join(HERE, 'land.py')); L = importlib.util.module_from_spec(spec); spec.loader.exec_module(L)
+        HG, FG, CG = L.ground_heights()
+        P['wins'] = L.window_quads(HG)
+        P['star'] = np.array([L.CAROL[0][0] - L.CFX * 0.25, L.CAROL[0][1] - L.CFY * 0.25, HG[L.CAROL_HOUSE] + 3.55])
     H, W = P['M'].shape
     scale = W / 1080.0
     dt = utc_of(minute)
@@ -294,7 +326,8 @@ def frame(plate, t, minute, P=None, light=1.0):
             + P['E'] * 1.0 * light)
     img = img * skym[..., None] + land * (1 - skym[..., None])
     # the child at the right window of the nearest хата (window 2 of house 0)
-    if 'wins' in P: draw_child(img, P, W, H, P['wins'][2], t)
+    if 'wins' in P: draw_child(img, P, W, H, P['wins'][0], t)
+    if 'star' in P: draw_star(img, P, W, H, P['star'], t)
     # haze by distance (the colour of the sky low down in that direction)
     dep = np.where(skym > 0.5, 1e5, P['depth'])
     hz = np.repeat(sky_radiance(np.stack([D[..., 0], D[..., 1], np.full_like(D[..., 2], 0.012)], -1) /
