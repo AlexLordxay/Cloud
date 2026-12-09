@@ -158,10 +158,18 @@ def hata(px, py, pz, hx, hy, rot, A, B, Hw, gz):
     if sn < d: d = sn; m = 1
     # the chimney on the ridge, white-washed, a snow cap
     ridge = Hw + (B + ov) * k
-    ch = box(u - 1.3, v - 0.3, z - (ridge + 0.1), 0.28, 0.28, 0.9)
+    # a squat white-washed chimney (комин) on the ridge, a little wooden hood (дашок) on four posts, snow on it
+    cu = u - 1.3; cv = v - 0.3
+    ch = box(cu, cv, z - (ridge + 0.05), 0.34, 0.30, 0.62) - 0.02
     if ch < d: d = ch; m = 2
-    cap = box(u - 1.3, v - 0.3, z - (ridge + 1.05), 0.36, 0.36, 0.07) - 0.04
-    if cap < d: d = cap; m = 1
+    hood = max((z - (ridge + 0.90)) + abs(cv) * 0.30, max(abs(cu) - 0.42, (ridge + 0.80) - z))
+    if hood < d: d = hood; m = 3
+    hsn = max((z - (ridge + 0.98)) + abs(cv) * 0.30, max(abs(cu) - 0.44, (ridge + 0.88) - z)) - 0.02
+    if hsn < d: d = hsn; m = 1
+    for pu in (-0.28, 0.28):
+        for pv in (-0.24, 0.24):
+            pp = box(cu - pu, cv - pv, z - (ridge + 0.74), 0.03, 0.03, 0.08)
+            if pp < d: d = pp; m = 3
     # windows: carved frames (лиштви) and snowy sills, standing a little proud of the front wall
     for i in range(3):
         wu = -A + A * 2 * (i + 1) / 4.0 + (0.35 if i == 1 else 0.0)
@@ -453,13 +461,26 @@ def carolers(px, py, pz, CR, gz, fx, fy):
             star = math.sqrt(bx * bx + by * by + (z - 3.55) ** 2) - 0.32
             star = max(star, abs(bx * fx + by * fy) - 0.05)          # a flat disc facing the house and us
             if star < d: d = star; m = 12
-        if kind == 4:      # the вертеп: a little two-storey box with a roof, held at chest height, lit inside
-            bx = x + fx * 0.32; by = y + fy * 0.32
+        if kind == 4:      # the вертеп: a little wooden house-theatre held up on the right, lit by a candle inside
+            bx = x + fx * 0.15 - fy * 0.38; by = y + fy * 0.15 + fx * 0.38
             u = bx * fy - by * fx; w = bx * fx + by * fy
-            vb = box(u, w, z - hh * 0.66, 0.26, 0.16, 0.24)
+            zb = hh * 0.80
+            vb = box(u, w, z - zb, 0.22, 0.15, 0.20)
             if vb < d: d = vb; m = 11
-            rf = max(abs(u) * 0.8 + (z - (hh * 0.66 + 0.42)) * 0.6, max(abs(w) - 0.18, (hh * 0.66 + 0.22) - z))
+            # a gable roof and a little cross on the ridge
+            rf = max(abs(u) * 0.75 + (z - (zb + 0.42)) * 0.66, max(abs(w) - 0.17, (zb + 0.20) - z))
             if rf < d: d = rf; m = 11
+            cr = min(capsule(u, w, z, 0.0, 0.0, zb + 0.40, 0.0, 0.0, zb + 0.55, 0.012), capsule(u, w, z, -0.04, 0.0, zb + 0.50, 0.04, 0.0, zb + 0.50, 0.010))
+            if cr < d: d = cr; m = 11
+            # small lit windows on its sides and back (the candle inside shows through)
+            for sd in (-1.0, 1.0):
+                wn = box(u - sd * 0.222, w, z - zb - 0.03, 0.006, 0.055, 0.06)
+                if wn < d: d = wn; m = 16
+            wb = box(u, w + 0.152, z - zb - 0.03, 0.06, 0.006, 0.07)
+            if wb < d: d = wb; m = 16
+            # the bearer's arm up to it
+            arm = capsule(x, y, z, -fy * CR[i, 4] * 0.6, fx * CR[i, 4] * 0.6, hh * 0.72, bx * 0.8, by * 0.8, zb - 0.18, CR[i, 4] * 0.2)
+            if arm < d: d = arm; m = 10
     return d, m
 
 # ---------------------------------------------------------------- the scene
@@ -681,10 +702,12 @@ def render(cam, fw, rt, up, fov, W, H, ss, moon, west, H_, F_, TC, TB, HG, FG, C
                         ar, ag, ab = 0.45, 0.30, 0.24
                     elif mt == 14:         # kerchiefs: red with a pattern
                         ar, ag, ab = 0.45, 0.06, 0.05
-                    elif mt == 11:         # the вертеп's painted wood, light from its little windows
-                        ar, ag, ab = 0.30, 0.20, 0.10
-                        if (int(pz * 12.0) % 2 == 0) and nz < 0.5:
-                            acc[15] += 0.9; acc[16] += 0.55; acc[17] += 0.20
+                    elif mt == 11:         # the вертеп's painted wood (dark red), snow on its roof
+                        ar, ag, ab = 0.28, 0.07, 0.05
+                        if nz > 0.6: ar, ag, ab = 0.75, 0.78, 0.86
+                    elif mt == 16:         # its little windows, lit by the candle inside
+                        ar, ag, ab = 0.3, 0.2, 0.1
+                        acc[15] += 1.1; acc[16] += 0.62; acc[17] += 0.22
                     elif mt == 12:         # the star: glowing paper, gold
                         ar, ag, ab = 0.5, 0.4, 0.2
                         acc[15] += 0.25; acc[16] += 0.18; acc[17] += 0.07
@@ -749,6 +772,10 @@ PLATES = {
     # the main view: from the top of the slope over the village to the east-north-east (Capella high, the Moon rising)
     'village': dict(cam=(0.0, 0.0, 1.7), az=62.0, pitch=4.0, fov=64.0),
     'carol': dict(cam=(0.0, 0.0, 1.7), az=60.3, pitch=-5.2, fov=8.0),
+    # the Moon over the church (a long lens; the Moon at ~16:55 stands right over the dome)
+    'moonrise': dict(cam=(0.0, 0.0, 1.7), az=55.6, pitch=3.3, fov=5.5),
+    # close to the nearest хата's left window (camera set in __main__ from the window)
+    'window': dict(cam=(0.0, 0.0, 0.0), az=0.0, pitch=0.0, fov=42.0),
 }
 
 def ground_heights():
@@ -772,8 +799,7 @@ def window_lights(HG):
             rows.append([px, py, g + 1.45, fx, fy, grp])
     # the carolers' lights: the star (omni, strong), the вертеп, the open door (forward)
     g2 = HG[CAROL_HOUSE]
-    sb = CAROL[0]; rows.append([sb[0] - CFX * 0.25, sb[1] - CFY * 0.25, g2 + 3.55, 0.0, 0.0, 2])
-    vb = CAROL[3]; rows.append([vb[0] + CFX * 0.32, vb[1] + CFY * 0.32, g2 + vb[3] * 0.66, 0.0, 0.0, 1])
+    vb = CAROL[3]; rows.append([vb[0] + CFX * 0.15 - CFY * 0.38, vb[1] + CFY * 0.15 + CFX * 0.38, g2 + vb[3] * 0.80, 0.0, 0.0, 1])
     h = HOUSES[CAROL_HOUSE]; x, y, rot, A, B, Hw, grp = h
     u, v = A * 0.22, -B - 0.4
     rows.append([x + u * math.cos(rot) - v * math.sin(rot), y - u * math.sin(rot) - v * math.cos(rot), g2 + 1.2, math.sin(rot), math.cos(rot), 0])
@@ -799,18 +825,26 @@ def chimneys(HG):
         x, y, rot, A, B, Hw, grp = h
         ridge = Hw + (B + 0.6) * 1.05
         u, v = 1.3, 0.3                                   # the chimney in house coordinates (see hata)
-        out.append([x + u * math.cos(rot) - v * math.sin(rot), y - u * math.sin(rot) - v * math.cos(rot), g + ridge + 1.15])
+        out.append([x + u * math.cos(rot) - v * math.sin(rot), y - u * math.sin(rot) - v * math.cos(rot), g + ridge + 0.82])
     return np.array(out)
 
 if __name__ == '__main__':
     name, W, H, ss = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
-    p = PLATES[name]
+    p = dict(PLATES[name])
     fw, rt, up = look(p['az'], p['pitch'])
     moon = dirv(54.5, 3.6)                 # the Moon at ~16:45, Kyiv, 24.12.2026 (astronomy-engine)
     west = dirv(232.0, 8.0)                # the glow over the sunset, behind the camera
     HG, FG, CG = ground_heights()
     WL = window_lights(HG)
     cam = np.array(p['cam'], float); cam[2] += float(height(cam[0], cam[1], 3))
+    if name == 'window':
+        wq = window_quads(HG)[0]                       # house 0, the left window
+        cx, cy, cz, ux, uy, nx, ny = wq
+        # 2.3 m out from the glass, a little to the left and below the sill, looking back at it and slightly up
+        cam = np.array([cx + nx * 2.3 - ux * 0.55, cy + ny * 2.3 - uy * 0.55, cz - 0.25])
+        tgt = np.array([cx, cy, cz + 0.05])
+        f_ = tgt - cam; f_ /= np.linalg.norm(f_)
+        rt = np.cross(f_, [0, 0, 1.0]); rt /= np.linalg.norm(rt); up = np.cross(rt, f_); fw = f_
     A = np.zeros((H, W, 3), np.float32); C = np.zeros_like(A); W0 = np.zeros_like(A); W1 = np.zeros_like(A); W2 = np.zeros_like(A); E = np.zeros_like(A)
     M = np.zeros((H, W), np.float32); S = np.zeros_like(M); depth = np.zeros_like(M)
     t0 = time.time()

@@ -176,11 +176,11 @@ def smoke(img, P, W, H, chim, t, depth, scale=1.0):
         if not (-50 < x < W + 50 and -200 < y < H): continue
         for i in range(30):
             age = (t * 0.10 + i / 30 + n * 0.137) % 1.0
-            hgt = age * 9.0                              # metres up
-            dx = (age ** 1.5) * 6.0 + 0.4 * math.sin(age * 8 + n + t * 0.4)   # a light breeze
+            hgt = 0.35 + age * 9.0                       # metres up, from just above the hood
+            dx = (age ** 1.7) * 5.0 + 0.3 * math.sin(age * 8 + n + t * 0.4)   # rises, then drifts in a light breeze
             px_, py_ = x + dx * mpx, y - hgt * mpx
-            r = (0.25 + 1.6 * age) * mpx
-            a = (1 - age) ** 1.4 * min(1.0, age * 10) * 0.32
+            r = (0.30 + 1.6 * age) * mpx
+            a = (1 - age) ** 1.4 * min(1.0, age * 6) * 0.22
             if r < 0.6: continue
             cv2.circle(lay, (int(px_ * 4), int(py_ * 4)), max(1, int(r * 4)), a, -1, cv2.LINE_AA, 2)
     lay = cv2.GaussianBlur(lay, (0, 0), 2.5 * scale)
@@ -280,7 +280,7 @@ def draw_star(img, P, W, H, pos, t, size=0.42):
     r = np.sqrt(dx * dx + dy * dy) + 1e-6; a = np.arctan2(dy, dx) + t * 0.6
     rays = np.clip(np.cos(a * 4) ** 8, 0, 1)            # eight points
     shape = np.clip((R * (0.45 + 0.55 * rays) - r) / max(0.8, R * 0.08), 0, 1)
-    glow = np.exp(-(r / (R * 1.6)) ** 2) * 0.30 + np.exp(-(r / (R * 3.2)) ** 2) * 0.08
+    glow = np.exp(-(r / (R * 1.4)) ** 2) * 0.16 + np.exp(-(r / (R * 3.0)) ** 2) * 0.04
     glow *= np.clip(1 - r / (pad - 1), 0, 1) ** 2          # fades out inside the patch (no square edge)
     fl = 1.0 + 0.06 * math.sin(t * 9.0) + 0.04 * math.sin(t * 17.0)
     col = np.array([1.0, 0.72, 0.30], np.float32)
@@ -338,7 +338,7 @@ def frame(plate, t, minute, P=None, light=1.0):
     # wood smoke
     if 'chim' in P:
         sl = smoke(img, P, W, H, P['chim'], t, P['depth'], scale)
-        img = img * (1 - sl[..., None]) + np.array([0.040, 0.044, 0.062], np.float32) * sl[..., None]
+        img = img * (1 - sl[..., None]) + np.array([0.060, 0.064, 0.085], np.float32) * sl[..., None]
     # glints on the snow, the windows' glow in the frosty air (bloom), falling snow
     img += snow_glints(P, W, H, P['S'], P['depth'], t, scale)[..., None] * np.array([0.10, 0.11, 0.14], np.float32)
     lum = np.clip(img - 0.05, 0, None)
