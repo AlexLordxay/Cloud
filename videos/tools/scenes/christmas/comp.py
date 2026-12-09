@@ -160,11 +160,11 @@ def moon_tex():
     global _MOONTEX
     if _MOONTEX is None:
         im = Image.open(os.path.join(TOOLS, 'scenes', 'birth_month2', 'assets', 'sep_harvest_moon_iss.jpg')).convert('RGB')
-        w, h = im.size; cx, cy, r = 0.5037 * w, 0.497 * h, 0.063 * w * 1.04
+        w, h = im.size; cx, cy, r = 0.4940 * w, 0.4809 * h, 0.0652 * w        # the disc's own centre and limb (measured)
         _MOONTEX = np.asarray(im.crop((int(cx - r), int(cy - r), int(cx + r), int(cy + r))).resize((512, 512), Image.LANCZOS), np.float32) / 255
     return _MOONTEX
 
-def draw_moon(img, P, W, H, dt, skymask, size_mult=1.0):
+def draw_moon(img, P, W, H, dt, skymask, size_mult=1.0, ext=False):
     maz, malt = body_altaz(AE.Body.Moon, dt)
     V = altaz_vec(np.array([maz]), np.array([malt])); x, y, z = project(P, W, H, V)
     if z[0] <= 0: return None
@@ -181,10 +181,14 @@ def draw_moon(img, P, W, H, dt, skymask, size_mult=1.0):
     gx, gy = np.meshgrid(xs, ys)
     dd = np.sqrt((gx + 0.5 - x) ** 2 + (gy + 0.5 - y) ** 2)
     a = np.clip(r - dd + 0.5, 0, 1)
-    u = ((gx + 0.5 - x) / r * 0.5 + 0.5) * 511; v = ((gy + 0.5 - y) / r * 0.5 + 0.5) * 511
+    u = ((gx + 0.5 - x) / r * 0.5 / 1.02 + 0.5) * 511; v = ((gy + 0.5 - y) / r * 0.5 / 1.02 + 0.5) * 511   # inside the photo's limb
     t_ = cv2.remap(tex, u.astype(np.float32), v.astype(np.float32), cv2.INTER_LINEAR)
     lum = t_.mean(axis=2, keepdims=True)
     disc = (0.25 + 0.75 * lum / max(1e-3, float(lum.max()))) * col * 2.2
+    if ext:
+        # through ~10 airmasses: dimmer, and redder (blue goes first) — the maria show
+        kx = np.array([0.12, 0.20, 0.36], np.float32)
+        disc = (0.10 + 0.90 * (lum / max(1e-3, float(lum.max()))) ** 1.8) * 0.78 * 10 ** (-0.4 * kx * min(am, 25.0))
     ok = (gx >= 0) & (gx < W) & (gy >= 0) & (gy < H)
     gxo, gyo = gx[ok], gy[ok]
     aa = (a[ok] * skymask[gyo, gxo])[:, None]
@@ -547,7 +551,7 @@ def screen_of(P, W, H, az, alt):
     x, y, z = project(P, W, H, altaz_vec(np.array([az]), np.array([alt])))
     return (float(x[0]), float(y[0])) if z[0] > 0 else None
 
-def frame(plate, t, minute, P=None, light=1.0, view=None, close=False, expo=6.5, Wo=1080, Ho=1920, mlim=None, cap_glow=0.0):
+def frame(plate, t, minute, P=None, light=1.0, view=None, close=False, expo=6.5, Wo=1080, Ho=1920, mlim=None, cap_glow=0.0, moon_ext=False):
     """one finished frame (0..1 RGB) and where things landed on it (the Moon, Capella, the sky bands)
     view: turn/zoom the camera (see view_plate); close: the window close-up (frost, candle, the child)"""
     P = dict(P or load_plate(plate))
@@ -580,7 +584,7 @@ def frame(plate, t, minute, P=None, light=1.0, view=None, close=False, expo=6.5,
             g = np.exp(-r2 / (2 * (6 * scale) ** 2)) * 0.30 + np.exp(-r2 / (2 * (40 * scale) ** 2)) * 0.035
             ray = (np.exp(-np.abs(dx_) / (1.2 * scale)) * np.exp(-np.abs(dy_) / (70 * scale)) + np.exp(-np.abs(dy_) / (1.2 * scale)) * np.exp(-np.abs(dx_) / (70 * scale))) * 0.05
             img += ((g + ray) * cap_glow * skym)[..., None] * np.array([1.0, 0.90, 0.72], np.float32)
-    moon = draw_moon(img, P, W, H, dt, skym)
+    moon = draw_moon(img, P, W, H, dt, skym, ext=moon_ext)
     maz, malt = body_altaz(AE.Body.Moon, dt)
     mlight = max(0.0, math.sin(math.radians(max(malt, 0)))) ** 0.6 * 0.10
     dim = math.exp(-max(0.0, -salt - 4.0) / 3.2)
