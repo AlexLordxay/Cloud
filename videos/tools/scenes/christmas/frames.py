@@ -69,7 +69,7 @@ def shot(name, t):
     if name == 'win2':
         return comp.frame('window', t, hm(16, 47), view=dict(zoom=1.14 + 0.10 * ease(u), dpitch=-2.0 - 0.8 * ease(u), daz=0.9 * ease(u)), close=True)
     if name == 'moon':
-        return comp.frame('moonrise', t, hm(16, 51) + 6 * u, view=dict(zoom=1.0 + 0.04 * ease(u)), moon_ext=True)
+        return comp.frame('moonrise', t, hm(16, 50) + 5.5 * u, view=dict(zoom=1.0 + 0.04 * ease(u), dpitch=0.5), moon_ext=True)
     if name == 'magi':
         k = ease(u)
         return comp.frame('village', t, hm(17, 4) + 2 * u, view=dict(zoom=1.10 + 0.04 * k, dpitch=lerp(9.0, 12.0, k)))

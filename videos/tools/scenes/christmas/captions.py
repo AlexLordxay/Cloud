@@ -138,8 +138,8 @@ def DRAW(img, t, H_):
         al = _fade(t, 57.2, 63.9, 0.5)
         if al > 0:
             v = int(round(356729 * _out((t - 57.2) / 1.8)))
-            _text(img, (540, 1150), f'{v:,}'.replace(',', ' ') + ' км', f_cnt, (240, 235, 225), alpha=al)
-            _text(img, (540, 1235), 'від Землі в мить повні', f_sm, GREY, alpha=al, blur=6)
+            _text(img, (540, 820), f'{v:,}'.replace(',', ' ') + ' км', f_cnt, (240, 235, 225), alpha=al)
+            _text(img, (540, 905), 'від Землі в мить повні', f_sm, GREY, alpha=al, blur=6)
     # what did the Magi see: the guesses, named as they appear
     if shot == 'magi':
         for key, txt, a, b in (('conj', 'Юпітер і Сатурн\n7 р. до н. е.', 68.9, 70.9), ('comet', 'комета?', 71.1, 71.95), ('nova', 'нова зоря?', 72.0, 74.0)):
