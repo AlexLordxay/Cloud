@@ -74,7 +74,7 @@ def shot(name, t):
         k = ease(u)
         return comp.frame('village', t, hm(17, 4) + 2 * u, view=dict(zoom=1.10 + 0.04 * k, dpitch=lerp(9.0, 12.0, k)))
     if name == 'carol':
-        return comp.frame('carol', t, hm(17, 6), view=dict(zoom=1.0 + 0.05 * ease(u)))
+        return comp.frame('carol2', t, hm(17, 6), view=dict(zoom=1.0 + 0.06 * ease(u)), moon_ext=True)
     if name == 'final':
         k = ease(min(1.0, u * 1.6))
         return comp.frame('village', t, hm(17, 7) + 2 * u, view=dict(zoom=1.08 - 0.08 * k, dpitch=1.0 - 1.0 * k))

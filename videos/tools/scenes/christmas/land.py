@@ -792,6 +792,8 @@ PLATES = {
     # the main view: from the top of the slope over the village to the east-north-east (Capella high, the Moon rising)
     'village': dict(cam=(0.0, 0.0, 1.7), az=62.0, pitch=4.0, fov=64.0),
     'carol': dict(cam=(0.0, 0.0, 1.7), az=59.5, pitch=-4.6, fov=8.0),
+    # the carolers at their хата, the church and the risen Moon behind them (a medium lens)
+    'carol2': dict(cam=(0.0, 0.0, 1.7), az=58.5, pitch=-0.5, fov=20.0),
     # the Moon over the church (a long lens; the Moon at ~16:55 stands right over the dome)
     'moonrise': dict(cam=(0.0, 0.0, 1.7), az=55.6, pitch=3.3, fov=5.5),
     # close to the nearest хата's left window (camera set in __main__ from the window)
