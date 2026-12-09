@@ -127,8 +127,8 @@ def bethlehem(img, t, u, W, H, cx=560, cy=560):
     if a1 > 0:
         k = sm(u / 0.40)
         sep = 70 * (1 - k) + 16
-        dot(cx - sep / 2, cy + sep * 0.25, 1.4 * a1, (1.0, 0.95, 0.86), 2.6, 1.0)      # Jupiter
-        dot(cx + sep / 2, cy - sep * 0.25, 0.75 * a1, (1.0, 0.86, 0.62), 2.2, 0.6)     # Saturn
+        dot(cx - sep / 2, cy + sep * 0.25, 2.2 * a1, (1.0, 0.95, 0.86), 3.2, 1.6)      # Jupiter
+        dot(cx + sep / 2, cy - sep * 0.25, 1.2 * a1, (1.0, 0.86, 0.62), 2.7, 1.0)     # Saturn
         lab['conj'] = (cx, cy, a1)
     # 2) a comet: the head and a long, faintly curved tail away from (an imagined) Sun below the horizon
     a2 = sm((u - 0.42) / 0.05) * (1 - sm((u - 0.62) / 0.05))
@@ -139,15 +139,15 @@ def bethlehem(img, t, u, W, H, cx=560, cy=560):
         for i in range(60):
             f = i / 59
             px = hx + f * L * 0.85 + 30 * f * f; py = hy - f * L * 0.52
-            cv2.circle(tail, (int(px * 4), int(py * 4)), int((3 + 26 * f) * 4), float((1 - f) ** 1.6 * 0.08), -1, cv2.LINE_AA, 2)
+            cv2.circle(tail, (int(px * 4), int(py * 4)), int((3 + 26 * f) * 4), float((1 - f) ** 1.4 * 0.16), -1, cv2.LINE_AA, 2)
         tail = cv2.GaussianBlur(tail, (0, 0), 6)
         img[:] += (tail * a2)[..., None] * np.array([0.75, 0.88, 1.0], np.float32)
-        dot(hx, hy, 0.9 * a2, (0.85, 1.0, 0.95), 3.0)
+        dot(hx, hy, 1.5 * a2, (0.85, 1.0, 0.95), 3.6, 0.6)
         lab['comet'] = (hx, hy, a2)
     # 3) a nova: a faint point that flares up
     a3 = sm((u - 0.63) / 0.05)
     if a3 > 0:
-        b = 0.15 + 1.6 * sm((u - 0.67) / 0.14) * (0.92 + 0.08 * math.sin(t * 11))
-        dot(cx + 10, cy - 10, b * a3, (0.92, 0.95, 1.0), 2.4, 1.6)
+        b = 0.2 + 2.6 * sm((u - 0.67) / 0.14) * (0.92 + 0.08 * math.sin(t * 11))
+        dot(cx + 10, cy - 10, b * a3, (0.92, 0.95, 1.0), 3.0, 2.2)
         lab['nova'] = (cx + 10, cy - 10, a3)
     return lab
