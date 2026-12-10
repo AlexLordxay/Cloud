@@ -121,9 +121,9 @@ def ground_profile(W, hy, seed):
     return hy + 16 * np.sin(xs / 230.0 + ph[0]) + 7 * np.sin(xs / 81.0 + ph[1]) + 3 * np.sin(xs / 29.0 + ph[2])
 
 _CACHE = {}
-def build(W, H, hy, seed, extra=None):
+def build(W, H, hy, seed, extra=None, scale=1.0):
     """rows of trees (far to near): -> list of (mask, snow, haze 0..1), the near ground profile"""
-    key = (W, H, hy, seed, extra)
+    key = (W, H, hy, seed, extra, scale)
     if key in _CACHE: return _CACHE[key]
     rng = np.random.default_rng(seed)
     rows = []
@@ -134,7 +134,7 @@ def build(W, H, hy, seed, extra=None):
         for x in xs:
             if extra and haze < 0.7 and abs(x - extra[0]) < extra[2] * 0.30: continue      # nothing right behind the near tree
             gy = float(prof[int(np.clip(x, 0, W - 1))]) + 4
-            h = rng.uniform(hmin, hmax)
+            h = rng.uniform(hmin, hmax) * scale
             if rng.random() < 0.45: spruce(cv, x, gy, h * 1.1, rng)
             else: bare_tree(cv, x, gy, h, rng, 'birch' if rng.random() < 0.35 else 'oak')
         m, s = cv.get()
@@ -148,14 +148,14 @@ def build(W, H, hy, seed, extra=None):
     _CACHE[key] = (rows, ground_profile(W, hy + 10, seed + 7), near)
     return _CACHE[key]
 
-def compose(img, hy, seed, sky_low, moon=None, extra=None):
+def compose(img, hy, seed, sky_low, moon=None, extra=None, scale=1.0, snow_k=1.0):
     """lay the scenery over a linear sky image. sky_low: the sky's colour near the horizon (the haze);
     moon: (x, y, R) to let its glow bleed over the branches in front of it"""
     H, W = img.shape[:2]
-    rows, gprof, near_tree = build(W, H, hy, seed, extra)
+    rows, gprof, near_tree = build(W, H, hy, seed, extra, scale)
     sky_low = np.asarray(sky_low, np.float32)
     dark = np.array([0.0025, 0.0028, 0.0045], np.float32)
-    snowcol = np.array([0.030, 0.034, 0.052], np.float32)
+    snowcol = np.array([0.030, 0.034, 0.052], np.float32) * snow_k
     yy = np.arange(H, dtype=np.float32)[:, None]
     for k, (m, s, haze, prof) in enumerate(rows):
         if prof is not None:
