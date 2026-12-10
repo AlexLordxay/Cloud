@@ -32,53 +32,58 @@ class Canvas:
         return np.clip(m, 0, 1), np.clip(s, 0, 1)
 
 def bare_tree(cv, x, y, h, rng, kind='oak'):
-    """a deciduous tree h px tall standing at (x, y): oak/linden (wide, crooked) or birch (slender, drooping twigs)"""
-    w0 = h * (0.045 if kind == 'oak' else 0.028)
-    def branch(p, ang, L, r0, depth, up):
-        # a branch as a few jittered segments, tapering from r0
-        nseg = max(2, int(L / max(6.0, h * 0.03)))
+    """one deciduous tree h px tall standing at (x, y), grown like one: a single trunk, clean below, that forks at
+    about half its height into two or three main limbs spreading out; each limb throws side branches outwards along
+    its length and goes on as a thinner leader; the branches thin out into many fine twigs.
+    kind: 'oak' (wide, crooked crown) or 'birch' (slender, the twigs hanging)"""
+    w0 = h * (0.040 if kind == 'oak' else 0.026)
+    jit = 0.07 if kind == 'oak' else 0.04
+    def limb(p, ang, L, r0, r1, depth):
+        """draw one limb as jittered tapered segments; -> its points and radii"""
+        nseg = max(2, int(L / max(5.0, h * 0.025)))
         pts = [np.array(p, float)]; a = ang
         for i in range(nseg):
-            a += rng.normal(0, 0.10 if depth < 2 else 0.18)
-            a = a * (1 - up) + 0.0 * up                       # a little drawn towards the vertical (0 = up)
-            if kind == 'birch' and depth >= 3: a += 0.10 * math.copysign(1, a) * (i / nseg)   # drooping twigs
-            st = L / nseg
-            pts.append(pts[-1] + np.array([math.sin(a), -math.cos(a)]) * st)
-        r1 = r0 * (0.35 if depth < 4 else 0.25)
+            a += rng.normal(0, jit * (1 + depth * 0.5))
+            if kind == 'birch' and depth >= 3: a += 0.12 * math.copysign(1, a) * (i / nseg)
+            pts.append(pts[-1] + np.array([math.sin(a), -math.cos(a)]) * (L / nseg))
+        rs = [r0 + (r1 - r0) * i / nseg for i in range(nseg + 1)]
         for i in range(nseg):
-            ra = r0 + (r1 - r0) * i / nseg; rb = r0 + (r1 - r0) * (i + 1) / nseg
-            cv.seg(pts[i], pts[i + 1], ra, rb)
-            # snow lying on the upper side of the thicker limbs
-            if False:
-                d = pts[i + 1] - pts[i]
-                if abs(d[0]) > abs(d[1]) * 0.8:
-                    cv.seg(pts[i] + np.array([0, -ra * 0.75]), pts[i + 1] + np.array([0, -rb * 0.75]), ra * 0.35, rb * 0.35, 1.0, cv.snow)
-        if depth >= 7 or r0 < 0.18: return
-        # children along the branch (not only at its tip), alternating sides
-        n = {0: 6, 1: 5, 2: 5, 3: 4, 4: 4, 5: 3, 6: 3}[depth]
+            cv.seg(pts[i], pts[i + 1], rs[i], rs[i + 1])
+        return pts, rs
+    def grow(p, ang, L, r0, depth):
+        r1 = r0 * (0.45 if depth < 3 else 0.30)
+        pts, rs = limb(p, ang, L, r0, r1, depth)
+        if depth >= 6 or r0 < 0.2: return
+        n = {1: 5, 2: 5, 3: 4, 4: 4, 5: 3}[depth]
         side = 1 if rng.random() < 0.5 else -1
-        for k in range(n):
-            s = rng.uniform(0.30, 0.95) if k < n - 1 else 1.0
-            idx = min(nseg, max(1, int(round(s * nseg))))
-            q = pts[idx]; base_a = math.atan2(pts[idx][0] - pts[idx - 1][0], -(pts[idx][1] - pts[idx - 1][1]))
-            spread = rng.uniform(0.35, 0.95) if depth > 0 else rng.uniform(0.45, 1.05)
-            na = base_a + side * spread if k < n - 1 else base_a + rng.normal(0, 0.25)
+        ss = np.sort(rng.uniform(0.25, 0.9, n))
+        for s_ in ss:
+            i = min(len(pts) - 1, max(1, int(round(s_ * (len(pts) - 1)))))
+            d = pts[i] - pts[i - 1]; ba = math.atan2(d[0], -d[1])
+            # side branches go outwards: away from the limb, never back along it
+            na = ba + side * rng.uniform(0.55, 1.05)
             side = -side
-            rr = r0 + (r1 - r0) * s
-            nl = L * (1 - s * 0.45) * rng.uniform(0.50, 0.80)
-            branch(q, na, nl, rr * rng.uniform(0.55, 0.75), depth + 1, 0.06)
-    # the trunk with a flare at the roots, a gentle lean
-    lean = rng.normal(0, 0.06)
-    trunk_h = h * (0.38 if kind == 'oak' else 0.55)
+            grow(pts[i], na, L * (1 - s_ * 0.5) * rng.uniform(0.40, 0.62), rs[i] * rng.uniform(0.50, 0.68), depth + 1)
+        # the leader goes on from the tip, thinner, keeping roughly the limb's direction
+        d = pts[-1] - pts[-2]; ba = math.atan2(d[0], -d[1])
+        grow(pts[-1], ba + rng.normal(0, 0.18), L * rng.uniform(0.42, 0.55), rs[-1], depth + 1)
+    lean = rng.normal(0, 0.05)
     base = np.array([x, y], float)
-    # roots: a few short wedges spreading on the ground
-    for s_ in (-1, 1):
+    for s_ in (-1, 1):                                       # the root flare, half under the snow
         cv.seg(base + np.array([0, -w0 * 1.2]), base + np.array([s_ * w0 * 1.3, w0 * 0.1]), w0 * 0.75, w0 * 0.25)
-    branch(base, lean, trunk_h, w0, 0, 0.0)
-    top = base + np.array([math.sin(lean), -math.cos(lean)]) * trunk_h
-    for k in range(3 if kind == 'oak' else 2):
-        a = lean + (k - (1 if kind == 'oak' else 0.5)) * rng.uniform(0.45, 0.7) + rng.normal(0, 0.1)
-        branch(top, a, h * (0.45 if kind == 'oak' else 0.5) * rng.uniform(0.8, 1.05), w0 * 0.62, 1, 0.05)
+    trunk_h = h * (0.42 if kind == 'oak' else 0.55)
+    tpts, trs = limb(base, lean, trunk_h, w0, w0 * 0.72, 0)
+    top = tpts[-1]
+    # one short stub low on the trunk (an old cut branch), for character
+    if kind == 'oak' and rng.random() < 0.7:
+        i = len(tpts) // 2; sd = 1 if rng.random() < 0.5 else -1
+        limb(tpts[i], lean + sd * 1.0, h * 0.05, trs[i] * 0.35, trs[i] * 0.2, 3)
+    # the fork: two or three main limbs spreading out
+    nm = 3 if kind == 'oak' else 2
+    angs = sorted(rng.uniform(0.30, 0.75) * np.array([-1, 1, 0][:nm]) + rng.normal(0, 0.06, nm))
+    for k, a in enumerate(angs):
+        Lm = h * (0.50 if abs(a) < 0.2 else 0.46) * rng.uniform(0.85, 1.05)
+        grow(top, lean + a, Lm, w0 * (0.62 if abs(a) < 0.2 else 0.55), 1)
 
 def spruce(cv, x, y, h, rng):
     """a spruce h px tall: a dense crown of overlapping drooping tiers (each a solid skirt with a ragged, tufted lower
@@ -127,6 +132,7 @@ def build(W, H, hy, seed, extra=None):
         prof = ground_profile(W, hy + dy, seed + depth)
         xs = np.sort(rng.uniform(-40, W + 40, n))
         for x in xs:
+            if extra and haze < 0.7 and abs(x - extra[0]) < extra[2] * 0.30: continue      # nothing right behind the near tree
             gy = float(prof[int(np.clip(x, 0, W - 1))]) + 4
             h = rng.uniform(hmin, hmax)
             if rng.random() < 0.45: spruce(cv, x, gy, h * 1.1, rng)
