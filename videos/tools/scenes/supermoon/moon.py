@@ -67,7 +67,7 @@ def render(W, H, cx, cy, R, lat0=0.0, lon0=0.0, phase=2.0, sun_dir=0.0, relief=2
     # the local east and north (body frame), the normal tilted by the slopes
     ex, ey = -np.sin(lon), np.cos(lon)
     nx_, ny_, nz_ = -np.sin(lat) * np.cos(lon), -np.sin(lat) * np.sin(lon), np.cos(lat)
-    k = relief
+    k = relief * np.clip(Z * 3.0, 0, 1)                         # no relief right at the limb (no sparkle there)
     Nx = bx - k * (sx * ex + sy * nx_); Ny = by - k * (sx * ey + sy * ny_); Nz = bz - k * (sy * nz_)
     nn = np.sqrt(Nx * Nx + Ny * Ny + Nz * Nz) + 1e-9; Nx /= nn; Ny /= nn; Nz /= nn
     # back to the camera frame

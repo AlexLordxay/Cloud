@@ -10,6 +10,7 @@ from multiprocessing import Pool
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import moon as MO
+import scenery as SC
 
 TOOLS = os.path.dirname(os.path.dirname(HERE))
 WK = os.path.join(TOOLS, 'work', 'supermoon'); FR = os.path.join(WK, 'frames')
@@ -213,7 +214,7 @@ def shot_illusion(t, u):
     m, a = MO.render(W, H, xl, yl, R, phase=2.0, relief=1.0, gain=1.6)
     img[:] = img * (1 - a[..., None]) + m * np.array([1.0, 0.62, 0.34], np.float32)
     moon_at(img, xh, yh, R, phase=2.0, relief=1.0, gain=2.0)
-    landscape(img)
+    SC.compose(img, 1380, 5, (0.030, 0.030, 0.060), moon=(xl, yl, R))
     out = tone(img, 1.0)
     return out, dict(low=[xl, yl, R], high=[xh, yh, R])
 
@@ -231,7 +232,7 @@ def shot_where(t, u):
     halo(img, mx, my, R, 1.6, (1.0, 0.55, 0.28))
     m, a = MO.render(W, H, mx, my, R, phase=2.0, relief=1.0, gain=1.7)
     img[:] = img * (1 - a[..., None]) + m * np.array([1.0, 0.60, 0.32], np.float32)
-    landscape(img, seed=9)
+    SC.compose(img, 1380, 9, (0.06, 0.045, 0.075), moon=(mx, my, R))
     return tone(img, 1.0), dict(ticks=[[ax(a_), a_] for a_ in (0, 45, 90)], moonp=[mx, my, R], hy=1380)
 
 def shot_cta(t, u):
@@ -242,18 +243,7 @@ def shot_cta(t, u):
     halo(img, cx, cy, R, 2.0, (1.0, 0.55, 0.28))
     m, a = MO.render(W, H, cx, cy, R, phase=2.0, relief=1.2, gain=1.8)
     img[:] = img * (1 - a[..., None]) + m * np.array([1.0, 0.64, 0.36], np.float32)
-    landscape(img, seed=21)
-    # one big bare tree in front, on the left
-    tree = np.zeros((H, W), np.float32); rng = np.random.default_rng(4)
-    def br(x0, y0, ang, L, wdt, d):
-        if d > 7 or L < 5: return
-        x1, y1 = x0 + math.sin(ang) * L, y0 - math.cos(ang) * L
-        cv2.line(tree, (int(x0 * 4), int(y0 * 4)), (int(x1 * 4), int(y1 * 4)), 1.0, max(1, int(wdt * 4)), cv2.LINE_AA, 2)
-        for sgn in (-1, 1):
-            br(x1, y1, ang + sgn * rng.uniform(0.25, 0.55), L * rng.uniform(0.62, 0.8), wdt * 0.66, d + 1)
-    br(330, 1500, 0.12, 300, 30, 0)
-    tree = cv2.GaussianBlur(tree, (0, 0), 0.7)
-    img[:] = img * (1 - tree[..., None]) + tree[..., None] * 0.002
+    SC.compose(img, 1380, 21, (0.040, 0.030, 0.050), moon=(cx, cy, R), extra=(250, 1640, 1080, 'oak', 11))
     out = tone(img, 1.0)
     # the camera's frame corners
     k = sm((t - 67.0) / 0.6)
