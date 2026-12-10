@@ -125,20 +125,35 @@ def boy(Tw, Th, S, t, hu=-0.24, hz=0.055, size=0.19, tilt=11.0):
             (0.43, 0.99), (0.50, 0.97), (0.52, 0.86), (0.49, 0.62), (0.50, 0.30), (0.48, 0.00), (0.42, -0.30), (0.33, -0.55)]
     hand = np.zeros((Th, Tw), np.float32)
     hw = 0.055 / size                                              # a palm width in head units
-    hc = np.array([0.80, 0.50]); lean = math.radians(-8)           # the palm's middle; fingers lean towards the face
+    # the arm: the elbow low in front of the chest, the forearm straight up and forward to the glass, the hand going
+    # on in its line with the wrist only a little bent back (a palm pressed on a pane) — no kink
+    E = np.array([0.40, 1.36]); phi = math.radians(24.0); Lf = 0.80
+    fd = np.array([math.sin(phi), -math.cos(phi)])                 # along the forearm, elbow -> wrist
+    W = E + fd * Lf
+    lean = math.radians(11.0)                                      # the hand's own tilt forward (wrist bend ~13°)
+    def hand_xy(x, y):
+        X, Y = -x, -y                                              # mirror (thumb to the face) and y down
+        return np.array([X * math.cos(lean) - Y * math.sin(lean), X * math.sin(lean) + Y * math.cos(lean)]) * hw
+    hc = W - hand_xy(-0.02, -0.55)                                 # the bottom of the palm sits on the wrist
     H = catmull(HAND, 8)
-    Hx = -H[:, 0]; Hy = -H[:, 1]                                   # mirror (thumb to the face) and y down
-    hx_ = Hx * math.cos(lean) - Hy * math.sin(lean); hy_ = Hx * math.sin(lean) + Hy * math.cos(lean)
-    Hp = np.stack([hc[0] + hx_ * hw, hc[1] + hy_ * hw], 1)
+    Hp = np.array([hc + hand_xy(x, y) for x, y in H])
     cv2.fillPoly(hand, [to_tex(Hp)], 1.0, cv2.LINE_AA, 3)
-    # the wrist and the sleeve: from the bottom of the palm down and back towards the body
-    def at(x, y):
-        X, Y = -x, -y
-        return hc + np.array([X * math.cos(lean) - Y * math.sin(lean), X * math.sin(lean) + Y * math.cos(lean)]) * hw
-    arm = [at(0.33, -0.52), at(-0.33, -0.52), at(-0.36, -1.0), (0.73, 1.05), (0.64, 1.55), (0.50, 2.4),
-           (0.16, 2.4), (0.30, 1.55), (0.47, 1.02), at(0.37, -1.0)]
+    # the forearm (the sweater's sleeve up to just short of the wrist), tapering smoothly; the upper arm back to
+    # the shoulder (mostly over the body); round at the elbow
+    nrm = np.array([-fd[1], fd[0]])
+    ww, we = 0.19, 0.30
+    fore = [W + fd * 0.10 + nrm * ww / 2, W - fd * 0.05 + nrm * ww / 2, W - fd * 0.30 + nrm * (ww / 2 + 0.025),
+            E + fd * 0.12 + nrm * we / 2]
+    fore += [E + nrm * we / 2 * math.cos(q) - fd * we / 2 * math.sin(q) for q in np.linspace(0, math.pi, 9)[1:-1]]
+    fore += [E + fd * 0.12 - nrm * we / 2, W - fd * 0.30 - nrm * (ww / 2 + 0.025), W - fd * 0.05 - nrm * ww / 2,
+             W + fd * 0.10 - nrm * ww / 2]
     sleeve = np.zeros((Th, Tw), np.float32)
-    cv2.fillPoly(sleeve, [to_tex(catmull(arm, 6))], 1.0, cv2.LINE_AA, 3)
+    cv2.fillPoly(sleeve, [to_tex(np.array(fore))], 1.0, cv2.LINE_AA, 3)
+    S_ = np.array([0.02, 1.14])
+    ud = (E - S_) / np.linalg.norm(E - S_); un = np.array([-ud[1], ud[0]])
+    upper = [S_ + un * 0.17, E + un * 0.15, E - un * 0.15, S_ - un * 0.17]
+    cv2.fillPoly(sleeve, [to_tex(np.array(upper))], 1.0, cv2.LINE_AA, 3)
+    cv2.circle(sleeve, tuple(int(v) for v in to_tex(np.array([E]))[0]), int(0.15 * size * S * 8), 1.0, -1, cv2.LINE_AA, 3)
 
     # soft: the boy is a hand's breadth behind the frosted glass; the pressed hand is sharp
     body = np.maximum(body, sleeve)
