@@ -111,8 +111,10 @@ def spruce(cv, x, y, h, rng):
                 low.append(tuple(base))
             poly = np.array(up + low) * SS
             cv2.fillPoly(cv.m, [np.int32(poly * 4)], 1.0, cv2.LINE_AA, 2)
-            sn = np.array(up[1:-1]) * SS
-            cv2.polylines(cv.snow, [np.int32(sn * 4)], False, 1.0, max(1, int(h * 0.010 * SS)), cv2.LINE_AA, 2)
+            # a little snow on the outer part of every third tier's upper edge (not a stripe across the whole tree)
+            if i % 4 == 0:
+                sn = np.array(up[4:-1]) * SS
+                cv2.polylines(cv.snow, [np.int32(sn * 4)], False, 1.0, max(1, int(min(h * 0.005, 3.0) * SS)), cv2.LINE_AA, 2)
 
 def ground_profile(W, hy, seed):
     rng = np.random.default_rng(seed)
@@ -167,7 +169,7 @@ def compose(img, hy, seed, sky_low, moon=None, extra=None, scale=1.0, snow_k=1.0
         col = dark * (1 - haze) + sky_low * haze * 0.85
         scol = snowcol * 0.55 * (1 - haze) + sky_low * haze * 0.95
         img[:] = img * (1 - m[..., None]) + col * m[..., None]
-        img[:] = img * (1 - (s * m)[..., None] * 0.6) + scol * (s * m)[..., None] * 0.6
+        img[:] = img * (1 - (s * m)[..., None] * 0.4) + scol * (s * m)[..., None] * 0.4
     # the near snow: a soft gradient, drifts catching the light, a mound round each near trunk
     g = (yy > gprof[None, :]).astype(np.float32); g = cv2.GaussianBlur(g, (0, 0), 1.0)
     rng = np.random.default_rng(seed + 3)
