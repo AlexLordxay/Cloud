@@ -37,7 +37,7 @@ SUBSCRIBE_AT = 56.0
 SUBSCRIBE_Y = 330
 END_CARD = 72.0
 END_TITLE = 'Суперповня\n24 грудня'
-NEXT_TEASE = 'Покажіть ваше фото в коментарях'
+NEXT_TEASE = 'Чекаємо ваші фото'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _LP = os.path.join(HERE, '..', '..', 'work', 'supermoon', 'labels.json')

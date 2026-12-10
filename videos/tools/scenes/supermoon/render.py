@@ -83,9 +83,9 @@ def shot_orbit(t, u):
     """the orbit as a scheme (the ellipse exaggerated): the Moon from apogee to perigee, the distance counting down"""
     img = stars()
     cx, cy = 540, 900
-    a, b = 420.0, 330.0; e = 0.42; c = a * e                    # the ellipse (exaggerated), the Earth at a focus
-    ex, ey = cx + c * 0.0, cy
-    Cx = ex - c                                                 # the ellipse's centre (perigee to the right)
+    a, b = 400.0, 315.0; e = 0.42; c = a * e                    # the ellipse (exaggerated), the Earth at a focus
+    Cx = 540.0                                                  # the ellipse in the middle of the screen
+    ex, ey = Cx + c, cy                                         # the Earth at the focus nearer the perigee (right)
     lay = np.zeros((H, W), np.float32)
     pts = [(Cx + a * math.cos(q), cy + b * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 240)]
     cv2.polylines(lay, [np.int32(np.array(pts) * 8)], True, 1.0, 2, cv2.LINE_AA, 3)
@@ -135,7 +135,7 @@ def shot_close(t, u):
     R, lat0, lon0, ph, rel = key_at(t)
     cx, cy = 540, 900
     if R < 900: halo(img, cx, cy, R, 1.0)
-    g = 2.0 if R < 700 else lerp(2.0, 1.25, min(1.0, (R - 700) / 1800))     # up close, a little less light (no glare)
+    g = 2.0 if R < 700 else lerp(2.0, 0.95, min(1.0, (R - 700) / 1800))     # up close, less light (no glare)
     moon_at(img, cx, cy, R, lat0=lat0, lon0=lon0, phase=ph, relief=rel, gain=g)
     lab = {}
     for name, (la, lo) in FEAT.items():
