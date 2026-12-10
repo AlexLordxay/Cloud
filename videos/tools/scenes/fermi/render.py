@@ -430,7 +430,7 @@ def shot_zoo(t, u):
 def shot_forest(t, u):
     """the dark forest: a winter forest at night under the stars; the stars go out one by one; one small light below"""
     y = np.linspace(0, 1, H)[:, None, None]
-    img = (np.array([0.001, 0.002, 0.006]) * (1 - y) + np.array([0.004, 0.005, 0.010]) * y).astype(np.float32) * np.ones((1, W, 1), np.float32)
+    img = (np.array([0.0025, 0.004, 0.012]) * (1 - y) + np.array([0.012, 0.014, 0.026]) * y).astype(np.float32) * np.ones((1, W, 1), np.float32)
     rng = np.random.default_rng(17)
     lay = np.zeros((H, W, 3), np.float32)
     n = 420
@@ -439,7 +439,7 @@ def shot_forest(t, u):
         a = 1 - sm((t - o) / 0.4) * (0.85 if bb < 0.6 else 0.6)
         cv2.circle(lay, (int(x * 8), int(yy_ * 8)), int(5 + 10 * bb), (0.9 * a * (0.03 + 0.4 * bb), 0.92 * a * (0.03 + 0.4 * bb), a * (0.03 + 0.4 * bb)), -1, cv2.LINE_AA, 3)
     img += cv2.GaussianBlur(lay, (0, 0), 0.8) + cv2.GaussianBlur(lay, (0, 0), 4) * 0.4
-    SC.compose(img, 1420, 33, (0.006, 0.007, 0.014), scale=3.0, snow_k=0.35)
+    SC.compose(img, 1420, 33, (0.014, 0.016, 0.030), scale=3.0, snow_k=0.45)
     # one small warm light in the dark below the trees (us)
     glow(img, 640, 1470, 14, (1.0, 0.7, 0.35), 0.5 * (0.85 + 0.15 * math.sin(t * 7)), core=1.6)
     return tone(img, 1.2), {}
@@ -454,7 +454,7 @@ def shot_grid(t, u):
             tiles.append(cv2.resize(im[160:1760], (460, 682), interpolation=cv2.INTER_AREA))
         _A[key] = tiles
     out = np.zeros((H, W, 3), np.float32) + 0.02
-    pos = [(60, 330), (560, 330), (60, 1060), (560, 1060)]
+    pos = [(60, 440), (560, 440), (60, 1150), (560, 1150)]
     for i, ((x, y), tile) in enumerate(zip(pos, _A[key])):
         a = sm((t - 73.0 - i * 0.25) / 0.5)
         out[y:y + 682, x:x + 460] = out[y:y + 682, x:x + 460] * (1 - a) + tile * a
