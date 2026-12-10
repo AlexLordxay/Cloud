@@ -448,21 +448,30 @@ def window_tex(t, S=1200):
     rr = np.sqrt(gx * gx + gz * gz)
     pat = 0.86 + 0.14 * np.clip(1 - np.abs(rr - 0.32) / 0.10, 0, 1) - 0.08 * np.clip(1 - rr / 0.12, 0, 1)
     room = room * (1 - on[..., None] * 0.6) + (on * fold * pat * 0.042)[..., None] * np.array([1.0, 0.70, 0.40], np.float32)
-    # the child: a dark silhouette; the candle lights the edge facing it
-    body, hands, mouth = child_profile(Tw, Th, S, t)
-    sil = np.maximum(body, hands)
-    shift = np.roll(np.roll(sil, -int(0.005 * S), axis=1), int(0.002 * S), axis=0)
-    rim = np.clip(sil - shift, 0, 1) * (0.15 + np.exp(-dc / 0.22))
-    img = room * (1 - sil[..., None] * 0.97) + np.array([0.0035, 0.0018, 0.0012], np.float32) * sil[..., None]
-    img += cv2.GaussianBlur(rim, (0, 0), 1.4)[..., None] * np.array([1.0, 0.50, 0.18], np.float32) * 0.20
-    # palms pressed flat on the cold glass: where they touch, a shade lighter and sharper
-    core = cv2.erode(hands, np.ones((5, 5), np.uint8))
-    img = img + core[..., None] * np.array([0.006, 0.0028, 0.0018], np.float32)
-    # the breath's mist on the glass at the mouth, slowly breathing
+    # the boy (child.py): a dark silhouette against the warm room. Backlit, the light wraps a thin warm edge round
+    # him, glows through the edges of his fingers (red, as backlit fingers do) and catches the fuzz of his hair;
+    # the candle beside him warms the edge facing it; the hand pressed on the glass is sharp, its pads a shade lighter
+    import child as CH
+    m = CH.boy(Tw, Th, S, t)
+    body, hair, hand = m['body'], m['hair'], m['hand']
+    sil = np.clip(np.maximum(np.maximum(body, hair), hand), 0, 1)
+    rl = room.mean(axis=2)                                           # how bright the room is behind each point
+    inner = cv2.GaussianBlur(cv2.erode(sil, np.ones((5, 5), np.uint8)), (0, 0), 1.5)
+    wrap = np.clip(sil - inner, 0, 1)                                # a thin band just inside the outline
+    dark = np.array([0.0030, 0.0016, 0.0011], np.float32) * (1 + 1.5 * np.exp(-dc / 0.18))[..., None]
+    img = room * (1 - sil[..., None] * 0.985) + dark * sil[..., None]
+    img += (wrap * rl * 0.22)[..., None] * np.array([1.0, 0.55, 0.25], np.float32)
+    shift = np.roll(np.roll(sil, -int(0.004 * S), axis=1), int(0.002 * S), axis=0)
+    cand = np.clip(sil - shift, 0, 1) * np.exp(-dc / 0.20)
+    img += cv2.GaussianBlur(cand, (0, 0), 1.2)[..., None] * np.array([1.0, 0.52, 0.20], np.float32) * 0.28
+    img += (m['edge'] * rl * 0.55)[..., None] * np.array([1.0, 0.26, 0.10], np.float32)
+    img += (hair * (1 - cv2.erode(sil, np.ones((5, 5), np.uint8))) * rl * 0.45)[..., None] * np.array([1.0, 0.62, 0.32], np.float32)
+    mouth = m['mouth']
+    # the breath's mist on the glass in front of the mouth, slowly breathing
     br = 0.5 + 0.5 * math.sin(t * 1.3)
-    dm = np.sqrt(((U - mouth[0] - 0.02) / 1.2) ** 2 + (Z - mouth[1]) ** 2)
-    mist = np.exp(-(dm / (0.026 + 0.008 * br)) ** 2) * (0.12 + 0.12 * br)
-    img = img + mist[..., None] * np.array([0.030, 0.018, 0.011], np.float32)
+    dm = np.sqrt(((U - mouth[0] - 0.03) / 1.3) ** 2 + (Z - mouth[1]) ** 2)
+    mist = np.exp(-(dm / (0.024 + 0.008 * br)) ** 2) * (0.10 + 0.12 * br)
+    img = img * (1 - mist[..., None] * 0.3) + mist[..., None] * (room * 0.9 + np.array([0.012, 0.010, 0.010], np.float32))
     # the candle on the inner sill: a cream stick and a teardrop flame, a glow round it
     stick = np.clip((0.013 - np.abs(U - 0.215)) / 0.0015, 0, 1) * (Z < -0.352)
     sc_ = np.array([0.30, 0.19, 0.09], np.float32) * (1.0 - 0.6 * np.clip((-0.352 - Z) / 0.08, 0, 1))[..., None] * fl
