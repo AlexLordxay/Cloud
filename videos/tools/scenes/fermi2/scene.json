@@ -1,0 +1,21 @@
+{
+  "title": "Парадокс Фермі — ч. 2: Великий фільтр",
+  "duration": 97.0,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "audio": {
+    "music": "cinematic"
+  },
+  "narration": {
+    "file": "voice_all.mp3",
+    "level": 1.0,
+    "parts": [
+      [
+        0.0,
+        92.11,
+        0.3
+      ]
+    ]
+  }
+}

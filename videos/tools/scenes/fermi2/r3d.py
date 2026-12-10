@@ -43,6 +43,11 @@ class Scene:
         C = np.broadcast_to(np.asarray(col, np.float64), (len(out), 3)).copy()
         if colfn is not None: C = colfn(out / L, C)
         self.add(P, R, C, m)
+    def box(self, c, axes, half, col, m, grid=(0, 0)):
+        """an oriented box: centre c, axes (3 unit vectors as rows), half sizes; grid = (nu, nv) cells drawn on it"""
+        if not hasattr(self, 'B'): self.B = []
+        self.B.append((np.asarray(c, float), np.asarray(axes, float), np.asarray(half, float), np.asarray(col, float),
+                       np.asarray(m, float), np.asarray(grid, float)))
     def arrays(self):
         if not self.P: return np.zeros((0, 3)), np.zeros(0), np.zeros((0, 3)), np.zeros((0, NM))
         return np.concatenate(self.P), np.concatenate(self.r), np.concatenate(self.c), np.concatenate(self.m)
@@ -73,6 +78,59 @@ def _splat(S, cx, cy, cz, rp, rw, wx, wy, wz, col, mt, zb, nb, cb, mb, pb):
                         for j in range(mt.shape[1]): mb[y, x, j] = mt[k, j]
                         pb[y, x, 0] = wx[k] + dx * rw[k]; pb[y, x, 1] = wy[k] - dy * rw[k]; pb[y, x, 2] = wz[k] + nz * rw[k]
 
+@njit(cache=True)
+def _boxes(S, FILLV, D, C, A, Hh, col, mt, grid, zb, nb, cb, mb, pb):
+    for k in range(C.shape[0]):
+        # the screen box from the 8 corners
+        x0 = 1e9; x1 = -1e9; y0 = 1e9; y1 = -1e9
+        for i in range(8):
+            p0 = C[k, 0]; p1 = C[k, 1]; p2 = C[k, 2]
+            for j in range(3):
+                sg = 1.0 if (i >> j) & 1 else -1.0
+                p0 += sg * Hh[k, j] * A[k, j, 0]; p1 += sg * Hh[k, j] * A[k, j, 1]; p2 += sg * Hh[k, j] * A[k, j, 2]
+            scl = D / max(D - p2, 0.05)
+            sx = S / 2 + p0 * scl * S * FILLV; sy = S / 2 - p1 * scl * S * FILLV
+            x0 = min(x0, sx); x1 = max(x1, sx); y0 = min(y0, sy); y1 = max(y1, sy)
+        ix0 = max(0, int(x0) - 1); ix1 = min(S, int(x1) + 2); iy0 = max(0, int(y0) - 1); iy1 = min(S, int(y1) + 2)
+        # the ray origin and the box in its own frame
+        ox = -C[k, 0]; oy = -C[k, 1]; oz = D - C[k, 2]
+        lo = np.empty(3)
+        for j in range(3): lo[j] = A[k, j, 0] * ox + A[k, j, 1] * oy + A[k, j, 2] * oz
+        for y in range(iy0, iy1):
+            Y = -(y + 0.5 - S / 2) / (S * FILLV)
+            for x in range(ix0, ix1):
+                X = (x + 0.5 - S / 2) / (S * FILLV)
+                tn = -1e9; tf = 1e9; face = 0; fs = 1.0
+                ok = True
+                for j in range(3):
+                    dj = A[k, j, 0] * X + A[k, j, 1] * Y + A[k, j, 2] * (-D)
+                    if abs(dj) < 1e-12:
+                        if abs(lo[j]) > Hh[k, j]: ok = False
+                        continue
+                    ta = (-Hh[k, j] - lo[j]) / dj; tb = (Hh[k, j] - lo[j]) / dj
+                    sgn = -1.0
+                    if ta > tb:
+                        ta, tb = tb, ta; sgn = 1.0
+                    if ta > tn:
+                        tn = ta; face = j; fs = sgn
+                    if tb < tf: tf = tb
+                if not ok or tn > tf or tn <= 0: continue
+                z = D - tn * D
+                if z > zb[y, x]:
+                    zb[y, x] = z
+                    for i in range(3): nb[y, x, i] = fs * A[k, face, i]
+                    g = 1.0
+                    if grid[k, 0] > 0:
+                        # cells on the box: dark gaps between the panels
+                        u1 = (face + 1) % 3; u2 = (face + 2) % 3
+                        lu = (lo[u1] + tn * (A[k, u1, 0] * X + A[k, u1, 1] * Y - A[k, u1, 2] * D)) / (2 * Hh[k, u1]) + 0.5
+                        lv = (lo[u2] + tn * (A[k, u2, 0] * X + A[k, u2, 1] * Y - A[k, u2, 2] * D)) / (2 * Hh[k, u2]) + 0.5
+                        fu = (lu * grid[k, 0]) % 1.0; fv = (lv * grid[k, 1]) % 1.0
+                        if fu < 0.08 or fv < 0.08: g = 0.35
+                    for i in range(3): cb[y, x, i] = col[k, i] * g
+                    for i in range(mt.shape[1]): mb[y, x, i] = mt[k, i]
+                    pb[y, x, 0] = tn * X; pb[y, x, 1] = tn * Y; pb[y, x, 2] = z
+
 class Buf:
     def __init__(self, S):
         self.S = S
@@ -82,8 +140,15 @@ class Buf:
 def draw(buf, scene, R=None, T=(0, 0, 0)):
     """splat a scene (object frame) rotated by R and moved by T; returns R for the bump lookup"""
     P, r, c, m = scene.arrays()
-    if len(P) == 0: return
     R = np.eye(3) if R is None else R
+    if getattr(scene, 'B', None):
+        Bc = np.array([b[0] for b in scene.B]) @ R.T + np.asarray(T, float)
+        Ax = np.array([b[1] / np.linalg.norm(b[1], axis=1, keepdims=True) for b in scene.B]) @ R.T
+        _boxes(buf.S, FILL, D_CAM, Bc, np.ascontiguousarray(Ax), np.array([b[2] for b in scene.B]) * getattr(scene, 'scale', 1.0),
+               np.array([b[3] for b in scene.B]), np.array([b[4] for b in scene.B]), np.array([b[5] for b in scene.B]),
+               buf.z, buf.n, buf.c, buf.m, buf.p)
+    buf.R = R; buf.T = np.asarray(T, float)
+    if len(P) == 0: return
     Pc = P @ R.T + np.asarray(T, float)
     sx, sy, k = project(Pc, buf.S)
     # keep the object-frame hit point for the bump: splat the object coords of the centre, radius in object units

@@ -127,7 +127,7 @@ def rna(t, S=800, prog=None):
     bg = gradient(S2, (0.010, 0.006, 0.030), (0.002, 0.010, 0.022), (0.05, 0.03, 0.12), 1.0) + bokeh(S2, 4, 26, (0.3, 0.5, 1.0), k=0.05)
     sc = Scene(); glow = []
     n = 12; h = 0.15; w = math.radians(33)
-    prog = (0.15 + 0.85 * ((t * 0.28) % 1.15)) if prog is None else prog
+    prog = min(1.0, max(0.12, (t - 1.2) * 0.36)) if prog is None else prog
     for i in range(n):
         y = (i - (n - 1) / 2) * h
         th = i * w
@@ -364,31 +364,77 @@ def brain(t, S=800):
     return ss_down(img, S)
 
 # ---------------------------------------------------------------------------------------------------- 7 ship
-def ship_scene(t):
+def ship_scene(t, k=1.0):
+    """a long ship: a command module in front, a spinning habitat ring, a truss spine with modules, gold-foil tanks,
+    solar wings and white radiators, three engine bells at the back. x points forward. k scales it."""
     sc = Scene()
-    hull = mat(spec=0.9, shin=90, rim=0.5)
-    q = np.linspace(-0.5, 0.5, 50)
-    rads = 0.055 * (1 - 0.55 * ((q + 0.5) ** 2)) + 0.012
-    pts = np.stack([q, q * 0, q * 0], 1)
-    sc.tube(pts, rads, (0.80, 0.82, 0.86), hull, step=0.3)
-    sc.add([0.52, 0, 0], 0.022, (0.9, 0.9, 0.95), hull)                            # the nose
-    # the ring habitat, spinning, and its spokes
-    a = np.linspace(0, 2 * math.pi, 160) + t * 0.5
-    ring = np.stack([np.full_like(a, 0.10), 0.20 * np.cos(a), 0.20 * np.sin(a)], 1)
-    sc.add(ring, 0.026, (0.75, 0.77, 0.80), hull)
-    for k in range(4):
-        b = t * 0.5 + k * math.pi / 2
-        sc.tube([[0.10, 0, 0], [0.10, 0.20 * math.cos(b), 0.20 * math.sin(b)]], 0.010, (0.6, 0.6, 0.65), hull, step=0.5)
-    # windows on the ring: tiny warm lights
-    sc.add(ring[::8] + np.array([0.026, 0, 0]), 0.006, (1.0, 0.8, 0.45), mat(emit=5.0))
-    # solar panels as flat rows of beads, deep blue
+    W_ = (0.86, 0.87, 0.90); GREY_ = (0.55, 0.56, 0.60); DARK = (0.18, 0.19, 0.22); GOLD = (0.95, 0.68, 0.22)
+    hull = mat(spec=0.8, shin=80, rim=0.45); metal = mat(spec=1.1, shin=140, rim=0.4); foil = mat(spec=1.4, shin=60, rim=0.5, bump=0.35, bfreq=30)
+    def tube(pts, r, c, m, step=0.3): sc.tube(np.asarray(pts, float) * k, np.asarray(r, float) * k, c, m, step=step)
+    def box(c, ax, h, col, m, grid=(0, 0)): sc.box(np.asarray(c, float) * k, ax, np.asarray(h, float) * k, col, m, grid)
+    X, Y, Z = np.eye(3)
+    # the command module: a rounded nose, a band of windows
+    q = np.linspace(0.50, 0.70, 20)
+    tube(np.stack([q, q * 0, q * 0], 1), 0.075 * np.sqrt(np.clip(1 - ((q - 0.50) / 0.21) ** 2, 0.02, 1)), W_, hull)
+    a = np.linspace(0, 2 * math.pi, 18, endpoint=False)
+    sc.add(np.stack([np.full_like(a, 0.60), 0.072 * np.cos(a), 0.072 * np.sin(a)], 1) * k, 0.007 * k, (1.0, 0.85, 0.55), mat(emit=4.0))
+    # the forward module and the docking collar
+    tube([[0.18, 0, 0], [0.50, 0, 0]], 0.075, W_, hull)
+    for xx in (0.22, 0.34, 0.46):
+        tube([[xx - 0.006, 0, 0], [xx + 0.006, 0, 0]], 0.081, GREY_, metal, step=0.2)
+    # the habitat ring, spinning about the ship's axis, on six spokes
+    sp = t * 0.4
+    a = np.linspace(0, 2 * math.pi, 220) + sp
+    ring = np.stack([np.full_like(a, 0.28), 0.30 * np.cos(a), 0.30 * np.sin(a)], 1)
+    sc.add(ring * k, 0.034 * k, W_, hull)
+    sc.add((ring * [1, 1.115, 1.115] + [0, 0, 0])[::2] * k, 0.010 * k, GREY_, metal)          # an outer rail
+    win = ring[::6] * [1, 1.0, 1.0] + [0.034, 0, 0]
+    sc.add(win * k, 0.0075 * k, (1.0, 0.82, 0.5), mat(emit=4.5))
+    for j in range(6):
+        b = sp + j * math.pi / 3
+        tube([[0.28, 0.08 * math.cos(b), 0.08 * math.sin(b)], [0.28, 0.29 * math.cos(b), 0.29 * math.sin(b)]], 0.012, GREY_, metal, step=0.5)
+    tube([[0.24, 0, 0], [0.32, 0, 0]], 0.09, GREY_, metal, step=0.25)                                  # the hub
+    # the truss spine: four rails and cross braces (thin boxes)
+    for dy, dz in ((0.035, 0.035), (-0.035, 0.035), (0.035, -0.035), (-0.035, -0.035)):
+        box([-0.10, dy, dz], [X, Y, Z], [0.30, 0.006, 0.006], GREY_, metal)
+    for xx in np.linspace(-0.38, 0.18, 9):
+        box([xx, 0, 0.035], [X, Y, Z], [0.005, 0.038, 0.004], GREY_, metal)
+        box([xx, 0, -0.035], [X, Y, Z], [0.005, 0.038, 0.004], GREY_, metal)
+        box([xx, 0.035, 0], [X, Y, Z], [0.005, 0.004, 0.038], GREY_, metal)
+        box([xx, -0.035, 0], [X, Y, Z], [0.005, 0.004, 0.038], GREY_, metal)
+    # a cargo module with greebles
+    tube([[0.00, 0, 0], [0.14, 0, 0]], 0.062, W_, hull)
+    rng = np.random.default_rng(7)
+    for _ in range(14):
+        b = rng.uniform(0, 2 * math.pi); xx = rng.uniform(0.01, 0.13)
+        n_ = np.array([0, math.cos(b), math.sin(b)]); tg = np.cross(X, n_)
+        box(np.array([xx, 0, 0]) + n_ * 0.066, [X, n_, tg], [rng.uniform(0.006, 0.016), 0.006, rng.uniform(0.006, 0.014)], DARK if rng.random() < 0.5 else GREY_, metal)
+    # gold-foil propellant tanks round the spine
+    for j in range(4):
+        b = math.pi / 4 + j * math.pi / 2
+        for xx in (-0.26, -0.17):
+            sc.add(np.array([xx, 0.085 * math.cos(b), 0.085 * math.sin(b)]) * k, 0.052 * k, GOLD, foil)
+    # solar wings: two long panels on each side, cells drawn as a grid, on a boom
     for sgn in (1, -1):
-        for i in range(10):
-            for j in range(3):
-                sc.add([-0.15 + j * 0.035, sgn * (0.08 + i * 0.025), 0], 0.016, (0.08, 0.14, 0.35), mat(spec=1.0, shin=120, rim=0.3))
-    # engines
-    for dy in (-0.05, 0.05):
-        sc.tube([[-0.50, dy, 0], [-0.62, dy, 0]], [0.035, 0.03], (0.45, 0.45, 0.5), hull, step=0.4)
+        tube([[-0.05, 0, 0], [-0.05, sgn * 0.62, 0]], 0.008, GREY_, metal, step=0.5)
+        for j, off in enumerate((0.18, 0.43)):
+            box([-0.05, sgn * (off + 0.02), 0], [X, Y, Z], [0.085, 0.115, 0.004], (0.06, 0.10, 0.28), mat(spec=1.4, shin=160, rim=0.25), grid=(6, 10))
+    # radiators: white fins, perpendicular to the wings
+    for sgn in (1, -1):
+        for xx in (-0.30, -0.18):
+            box([xx, 0, sgn * 0.20], [X, Y, Z], [0.05, 0.003, 0.14], (0.92, 0.93, 0.95), mat(spec=0.6, shin=40, rim=0.3), grid=(1, 8))
+    # the engine block and three bells
+    tube([[-0.46, 0, 0], [-0.36, 0, 0]], 0.07, GREY_, metal, step=0.25)
+    for j in range(3):
+        b = j * 2 * math.pi / 3 + 0.5
+        c0 = np.array([-0.46, 0.04 * math.cos(b), 0.04 * math.sin(b)])
+        qq = np.linspace(0, 1, 12)
+        tube(c0 + np.outer(qq, [-0.13, 0, 0]), 0.018 + 0.030 * qq ** 1.4, (0.30, 0.28, 0.27), mat(spec=1.2, shin=90, rim=0.6), step=0.3)
+    # running lights: red to port, green to starboard, white strobe at the nose
+    blink = 1.0 if (t * 1.1) % 1.0 < 0.18 else 0.15
+    sc.add(np.array([-0.05, 0.64, 0]) * k, 0.010 * k, (1.0, 0.15, 0.1), mat(emit=8.0 * blink))
+    sc.add(np.array([-0.05, -0.64, 0]) * k, 0.010 * k, (0.2, 1.0, 0.3), mat(emit=8.0 * blink))
+    sc.add(np.array([0.71, 0, 0]) * k, 0.008 * k, (1.0, 1.0, 1.0), mat(emit=10.0 * (1.0 if (t * 0.9 + 0.5) % 1.0 < 0.1 else 0.1)))
     return sc
 
 def ship(t, S=800):
@@ -409,14 +455,14 @@ def ship(t, S=800):
     img += (cv2.GaussianBlur(tr, (0, 0), 1.2) * 0.8 + cv2.GaussianBlur(tr, (0, 0), S2 * 0.01) * 0.8)[..., None] * np.array([0.35, 0.65, 1.0])
     # the ship, pointing up-left along the trail
     d = pts[-1] - pts[-6]; ang = math.atan2(-d[1], d[0])
-    R = rotm(0.0, 0.0, ang) @ rotm(0.35 + t * 0.05, 0.0, 0.0)
+    R = rotm(0.0, 0.0, ang) @ rotm(0.0, -0.75, 0.0) @ rotm(0.5 + t * 0.04, 0.0, 0.0)
     T = ((hx - S2 / 2) / (S2 * r3d.FILL), -(hy - S2 / 2) / (S2 * r3d.FILL), 0.0)
-    buf = Buf(S2); draw(buf, ship_scene(t), R @ np.diag([0.8, 0.8, 0.8]), T)
+    buf = Buf(S2); draw(buf, ship_scene(t, 0.62), R, T)
     col, hit, z = shade(buf, key=r3d.norm(np.array([0.7, -0.1, 0.5])), keyc=np.array([1.3, 1.2, 1.1]),
                         fill=r3d.norm(np.array([0, -1.0, 0.3])), fillc=np.array([0.15, 0.25, 0.45]), amb=0.05, unit_ao=0.02)
     img = np.where(hit[..., None] > 0, col, img)
     # the engine glow behind it
-    back = np.array([[-0.66 * 0.8, 0, 0]]) @ R.T + np.asarray(T); bx, by, _ = r3d.project(back, S2)
+    back = np.array([[-0.62 * 0.62, 0, 0]]) @ R.T + np.asarray(T); bx, by, _ = r3d.project(back, S2)
     g = np.zeros((S2, S2), np.float32)
     cv2.circle(g, (int(bx[0] * 8), int(by[0] * 8)), int(S2 * 0.012 * 8), 1.0, -1, cv2.LINE_AA, 3)
     img += (cv2.GaussianBlur(g, (0, 0), S2 * 0.004) * 3 + cv2.GaussianBlur(g, (0, 0), S2 * 0.02) * 1.0)[..., None] * np.array([0.5, 0.8, 1.0])
