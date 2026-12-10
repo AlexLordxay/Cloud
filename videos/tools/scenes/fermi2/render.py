@@ -418,6 +418,13 @@ def shot_S(t, u):
             lab['name'] = [i, e if t < ((STEP_T[i + 1] - 0.62) if i < 6 else 46.55) - 0.15 else 0.0]
         else:
             porthole(img, icon_at(i, t, big=True), x, y, r, 1.0, RIM[i], glow_k=0.5)
+    # hide the labels of the windows a large picture now covers
+    for i, kind, x, y, r, e in bigs:
+        for sl in lab['slots']:
+            k_, sx, sy, sr, a = sl
+            lx = sx + sr + 120 if k_ <= 3 else sx - sr - 120
+            if math.hypot(lx - x, sy - y) < r + 60 or math.hypot(sx - x, sy - y) < r + sr:
+                sl[4] = a * (1 - min(1.0, e if kind == 'big' else 1.0))
     return tone(img, 1.0), lab
 
 # ------------------------------------------------------------------------------------------------ T: the timeline
@@ -434,6 +441,12 @@ def shot_T(t, u):
     elif t < 68.6: head = 1.9
     else: head = lerp(1.9, 0.0, ease((t - 68.6) / 1.3))
     ta = sm((t - 50.85) / 0.4)
+    # the whole line, faint, from the start: the bright part grows over it
+    lay = np.zeros((H, W), np.float32)
+    cv2.line(lay, (AX_X * 8, int(gy(4.5) * 8)), (AX_X * 8, int(gy(0) * 8)), 1.0, 2, cv2.LINE_AA, 3)
+    for ga in (4.5, 4, 3, 2, 1, 0):
+        cv2.line(lay, ((AX_X - 12) * 8, int(gy(ga) * 8)), ((AX_X + 12) * 8, int(gy(ga) * 8)), 1.0, 2, cv2.LINE_AA, 3)
+    img += cv2.GaussianBlur(lay, (0, 0), 0.8)[..., None] * np.array([0.35, 0.40, 0.55]) * 0.35 * ta
     lay = np.zeros((H, W), np.float32)
     cv2.line(lay, (AX_X * 8, int(gy(4.5) * 8)), (AX_X * 8, int(gy(head) * 8)), 1.0, 3, cv2.LINE_AA, 3)
     img += (cv2.GaussianBlur(lay, (0, 0), 1.0) * 0.6 + cv2.GaussianBlur(lay, (0, 0), 8) * 0.4)[..., None] * np.array([0.6, 0.7, 0.95]) * ta

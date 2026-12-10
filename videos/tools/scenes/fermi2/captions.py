@@ -110,9 +110,9 @@ def DRAW(img, t, H_):
     if shot == 'T':
         ax, ta, head = L.get('axis', [200, 0, 4.5])
         for ga, s in ((4.5, '4,5'), (4, '4'), (3, '3'), (2, '2'), (1, '1'), (0, '0')):
-            if ga >= head - 0.01:
-                y = 560 + (1700 - 560) * ga / 4.5
-                _text(img, (ax - 30, y), s, f_sm, GREY, anchor='rm', alpha=ta * 0.9, blur=5)
+            y = 560 + (1700 - 560) * ga / 4.5
+            _text(img, (ax - 30, y), s, f_sm, GREY, anchor='rm', alpha=ta * (0.9 if ga >= head - 0.01 else 0.4), blur=5)
+        _text(img, (ax + 40, 560), 'сьогодні', f_sm, GREY, anchor='lm', alpha=ta * 0.6 * (1 - _fade(t, 69.3, 99, 0.5)), blur=5)
         _text(img, (ax, 1760), 'млрд років тому', f_sm, GREY, alpha=_fade(t, 50.9, 72.4, 0.4) * 0.9, blur=5)
         if 'p1' in L:
             x, y, a = L['p1']
