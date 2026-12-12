@@ -139,26 +139,25 @@ WORLDS = [  # (texture, tint, night glow, limb colour, label)
     ('europa', (0.92, 0.98, 1.08), None, (0.7, 0.85, 1.0), 'крижаний світ'),
     ('mercury', (0.75, 0.62, 0.52), (1.0, 0.35, 0.08), None, 'розпечена скеля'),
 ]
-W_T = [4.85, 6.05, 7.25]
+W_T = [4.9, 6.05, 7.05]
+W_LEN = [1.15, 1.0, 1.05]
 def shot_W(t):
-    i = max(0, min(2, int((t - 4.85) / 1.2)))
-    img = None
-    out = np.zeros((H, W, 3), np.float32)
+    """one sky; each world comes out of the dark and goes back before the next (no double exposure)"""
+    u_all = (t - 4.8) / 3.6
+    img = sky_bg(S3.vec(70 + 8 * u_all, 4 + 3 * u_all), 60)
     lab = {}
     for j in range(3):
-        a = W_T[j]; b = a + 1.2
-        wk = sm((t - a + 0.2) / 0.35) * (1 - sm((t - b) / 0.35)) if j < 2 else sm((t - a + 0.2) / 0.35)
+        a = W_T[j]; b = a + W_LEN[j]
+        wk = sm((t - a) / 0.28) * (1 - sm((t - (b - 0.28)) / 0.28))
         if wk <= 0: continue
         name, tint, glow_c, limb, label = WORLDS[j]
-        u = (t - a) / 1.6
-        bg = sky_bg(S3.vec(40 + 70 * j + 6 * u, -10 + 25 * j), 60)
-        R_ = 760 + 90 * u
-        cx, cy = (300, 760, 980)[j] + 60 * u * (-1) ** j, (1380, 1300, 1420)[j]
+        u = (t - a) / W_LEN[j]
+        R_ = 760 + 70 * u
+        cx, cy = (300 + 50 * u, 780 - 40 * u, 980 - 50 * u)[j], (1380, 1300, 1420)[j]
         sun = [(-0.65, 0.55, 0.5), (0.7, 0.45, 0.55), (-0.3, 0.75, 0.6)][j]
-        body(bg, cx, cy, R_, name, 10 - 6 * j, 30 + 25 * u + 90 * j, sun, tint=tint, gain=1.5, emit_night=glow_c, limb=limb)
-        out += bg * wk
-        if wk > 0.5: lab['world'] = [j, float(wk)]
-    return out, 'lin', lab
+        body(img, cx, cy, R_, name, 10 - 6 * j, 30 + 20 * u + 90 * j, sun, k=wk, tint=tint, gain=1.5, emit_night=glow_c, limb=limb)
+        lab['world'] = [j, float(wk)]
+    return img, 'lin', lab
 
 # ------------------------------------------------------------------------------------------------ E1, E2: the Earth
 SUN_E = ll(8.0, -55.0)                         # evening over Europe: the terminator crosses Ukraine
@@ -426,7 +425,7 @@ def shot_H(t):
     return img, 'lin', lab
 
 # ------------------------------------------------------------------------------------------------ R: all of them again
-RECAP = [('G', 29.5), ('D', 34.0), ('P', 37.0), ('F', 40.0), ('J', 44.0), ('H', 50.0)]
+RECAP = [('P', 37.0), ('H', 50.0), ('J', 44.0), ('F', 40.0), ('D', 34.0), ('G', 29.5)]
 def recap_frame(j):
     key = ('recap', j)
     if key not in _T:
@@ -443,9 +442,9 @@ def shot_R(t):
         im = recap_frame(j)
         M = cv2.getRotationMatrix2D((W / 2, H / 2), 0, z)
         im = cv2.warpAffine(im.astype(np.float32), M, (W, H), borderMode=cv2.BORDER_REFLECT)
-        if j < 5 and u - j > 0.78:                              # a quick dissolve into the next
+        if j < 5 and u - j > 0.5:                               # a soft dissolve into the next (half of each slot)
             nx = cv2.warpAffine(recap_frame(j + 1).astype(np.float32), cv2.getRotationMatrix2D((W / 2, H / 2), 0, 1.0), (W, H))
-            w = sm((u - j - 0.78) / 0.22); im = im * (1 - w) + nx * w
+            w = sm((u - j - 0.5) / 0.5); im = im * (1 - w) + nx * w
         return im, 'disp', {}
     keys = [(65.2, ll(40, 0) * 1.5, ll(48, 55) * 0.92, Z, 58), (67.8, ll(43, 12) * 1.42, ll(50, 66) * 0.92, Z, 56)]
     p, g, up, fov = keyed(t, keys)
@@ -498,7 +497,7 @@ def shot_L(t):
 
 SHOT_FN = {'A': shot_A, 'W': shot_W, 'E1': shot_E1, 'M': shot_M, 'E2': shot_E2, 'G': shot_G, 'D': shot_D, 'P': shot_P,
            'F': shot_F, 'J': shot_J, 'H': shot_H, 'R': shot_R, 'K': shot_K, 'L': shot_L}
-SHOTS = [('A', 0.0, 5.2), ('W', 4.8, 8.4), ('E1', 8.1, 18.9), ('M', 18.6, 22.7), ('E2', 22.4, 26.9), ('G', 26.5, 32.3),
+SHOTS = [('A', 0.0, 5.2), ('W', 4.8, 8.3), ('E1', 8.1, 18.9), ('M', 18.6, 22.7), ('E2', 22.4, 26.9), ('G', 26.5, 32.3),
          ('D', 32.0, 35.4), ('P', 35.0, 38.4), ('F', 37.9, 41.7), ('J', 41.2, 46.5), ('H', 46.2, 62.8), ('R', 62.4, 67.8),
          ('K', 67.3, 81.8), ('L', 81.4, DUR + 1)]
 
