@@ -666,7 +666,10 @@ def hud(img, t, lab):
     if rowk > 0:
         img += lines_layer(segs, 3, (1.0, 4.0), (0.8, 0.4))[..., None] * np.array([0.8, 0.75, 0.6]) * vis * rowk
     if together > 0:
-        segs = [((x, y), (540, 960), 1.0) for x, y, r in pos]
+        segs = []
+        for x, y, r in pos:
+            d = math.hypot(x - 540, y - 960); ux, uy = (540 - x) / d, (960 - y) / d
+            segs.append(((x + ux * r, y + uy * r), (540 - ux * 185, 960 - uy * 185), 1.0))   # from the window's rim to the Earth's limb
         img += lines_layer(segs, 2, (1.0, 8.0), (0.7, 0.8))[..., None] * np.array([1.0, 0.8, 0.45]) * together * 0.8
     lab['chain'] = []
     for k in range(6):
