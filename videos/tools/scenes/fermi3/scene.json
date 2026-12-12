@@ -1,0 +1,21 @@
+{
+  "title": "Парадокс Фермі — ч. 3: Рідкісна Земля",
+  "duration": 98.5,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "audio": {
+    "music": "cinematic"
+  },
+  "narration": {
+    "file": "voice_all.mp3",
+    "level": 1.0,
+    "parts": [
+      [
+        0.0,
+        93.29,
+        0.3
+      ]
+    ]
+  }
+}
