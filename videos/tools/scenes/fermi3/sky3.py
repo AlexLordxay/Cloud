@@ -22,7 +22,8 @@ def vec(ra, dec):
 def photo():
     if 'ph' not in _C:
         Image.MAX_IMAGE_PIXELS = None
-        _C['ph'] = np.asarray(Image.open(os.path.join(TOOLS, 'data', 'sky', 'eso0932a.jpg')).convert('RGB'), np.float32) / 255
+        ph = np.asarray(Image.open(os.path.join(TOOLS, 'data', 'sky', 'eso0932a.jpg')).convert('RGB'), np.float32) / 255
+        _C['ph'] = cv2.GaussianBlur(ph, (0, 0), 2.2)          # the photo's grain is finer than we sample: filter it first (no swimming)
     return _C['ph']
 
 def sample_gal(G):
@@ -68,21 +69,45 @@ def stars_dirs():
     return _C['st']
 
 def sky(cam, k=1.0, glow=0.38, stars=1.0):
-    """linear RGB (H, W, 3): the Milky Way glow and sharp stars for this camera"""
-    q = 4
+    """linear RGB (H, W, 3): the Milky Way glow and sharp stars for this camera. Steady under a moving camera: the photo
+    is sampled at half resolution and smoothed (its grain must not swim), and every star is splatted bilinearly with its
+    whole light (no sub-pixel circles that pop between pixels), then given one fixed soft profile."""
+    q = 2
     d = cam.rays(W // q, H // q)
     sm = sample_gal(d @ EQ2GAL.T)
-    sm = cv2.GaussianBlur(cv2.resize(sm, (W, H), interpolation=cv2.INTER_CUBIC), (0, 0), 2.0)
+    sm = cv2.GaussianBlur(sm, (0, 0), 1.6)
+    sm = cv2.resize(sm, (W, H), interpolation=cv2.INTER_CUBIC)
     img = (np.clip(sm, 0, 1) ** 1.6) * glow
     V, br, col = stars_dirs()
     x, y, ok = cam.project(V)
-    lay = np.zeros((H, W, 3), np.float32)
-    fov_k = min(1.0, 0.75 / cam.ty)                       # a narrow view shows the faint stars a little bigger
-    for xx, yy, b, c in zip(x[ok], y[ok], br[ok], col[ok]):
-        rr = 0.55 + 0.9 * min(b, 1.5)
-        cv2.circle(lay, (int(xx * 8), int(yy * 8)), max(1, int(rr * 8 * fov_k)), tuple(float(v) for v in c * b * stars * 2.2), -1, cv2.LINE_AA, 3)
-    img = img + cv2.GaussianBlur(lay, (0, 0), 0.6) + cv2.GaussianBlur(lay, (0, 0), 3.0) * 0.15
+    xs, ys, b, c = x[ok] - 0.5, y[ok] - 0.5, br[ok], col[ok]
+    fov_k = min(1.0, 0.75 / cam.ty)
+    rr = (0.55 + 0.9 * np.minimum(b, 1.5)) * fov_k
+    flux = (b * stars * 2.2 * math.pi * rr * rr)[:, None] * c           # the light the old disc carried
+    lay = np.zeros((H + 2, W + 2, 3), np.float32)
+    x0 = np.floor(xs).astype(int); y0 = np.floor(ys).astype(int); fx = (xs - x0)[:, None]; fy = (ys - y0)[:, None]
+    keep = (x0 >= 0) & (x0 < W) & (y0 >= 0) & (y0 < H)
+    x0, y0, fx, fy, flux = x0[keep], y0[keep], fx[keep], fy[keep], flux[keep]
+    for dx, dy, w in ((0, 0, (1 - fx) * (1 - fy)), (1, 0, fx * (1 - fy)), (0, 1, (1 - fx) * fy), (1, 1, fx * fy)):
+        np.add.at(lay, (y0 + dy, x0 + dx), flux * w)
+    lay = lay[:H, :W]
+    img = img + cv2.GaussianBlur(lay, (0, 0), 0.9) + cv2.GaussianBlur(lay, (0, 0), 3.0) * 0.12
     return img * k
+
+def splat(points, H_=None, W_=None):
+    """points: (x, y, flux (n,) or (n,3)) -> an (H, W[, 3]) layer, each point's light shared bilinearly between 4 pixels"""
+    xs, ys, f = points
+    H_ = H_ or H; W_ = W_ or W
+    f = np.asarray(f, np.float32); xs = np.asarray(xs) - 0.5; ys = np.asarray(ys) - 0.5
+    shp = (H_ + 2, W_ + 2) + f.shape[1:]
+    lay = np.zeros(shp, np.float32)
+    x0 = np.floor(xs).astype(int); y0 = np.floor(ys).astype(int); fx = xs - x0; fy = ys - y0
+    keep = (x0 >= 0) & (x0 < W_) & (y0 >= 0) & (y0 < H_)
+    x0, y0, fx, fy, f = x0[keep], y0[keep], fx[keep], fy[keep], f[keep]
+    ex = (slice(None),) + (None,) * (f.ndim - 1)
+    for dx, dy, w in ((0, 0, (1 - fx) * (1 - fy)), (1, 0, fx * (1 - fy)), (0, 1, (1 - fx) * fy), (1, 1, fx * fy)):
+        np.add.at(lay, (y0 + dy, x0 + dx), f * w[ex])
+    return lay[:H_, :W_]
 
 def aces(x, e=1.0):
     x = x * e

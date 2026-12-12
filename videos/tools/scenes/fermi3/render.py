@@ -112,14 +112,13 @@ def sky_bg(fwd, fov, up=(0, 0, 1), glow=0.30, stars=1.0):
     return S3.sky(S3.Cam(fwd, up, fov), glow=glow, stars=stars)
 
 def systems_on(img, cam, k=1.0, col=(0.45, 0.85, 1.0), t=0.0, seed_phase=0.0):
+    """the known systems as soft points; each point's light is splatted (steady under a moving camera), a slow shimmer"""
     V, n, names = S3.systems()
     x, y, ok = cam.project(V)
-    lay = np.zeros((H, W), np.float32)
     ph = np.arange(len(V)) * 0.618
-    for xx, yy, kk, p_ in zip(x[ok], y[ok], n[ok], ph[ok]):
-        b = 0.55 + 0.45 * math.sin(t * 1.6 + p_ * 6.283 + seed_phase)
-        cv2.circle(lay, (int(xx * 8), int(yy * 8)), int((1.5 + 0.4 * min(kk, 4)) * 8), float(b), -1, cv2.LINE_AA, 3)
-    img += (cv2.GaussianBlur(lay, (0, 0), 0.8) * 1.2 + cv2.GaussianBlur(lay, (0, 0), 6.0) * 0.5)[..., None] * np.asarray(col) * k
+    b = (0.55 + 0.45 * np.sin(t * 1.6 + ph[ok] * 6.283 + seed_phase)) * (1.5 + 0.4 * np.minimum(n[ok], 4)) ** 2 * math.pi
+    lay = S3.splat((x[ok], y[ok], b))
+    img += (cv2.GaussianBlur(lay, (0, 0), 1.1) * 0.55 + cv2.GaussianBlur(lay, (0, 0), 6.0) * 0.30)[..., None] * np.asarray(col) * k
 
 # ------------------------------------------------------------------------------------------------ A: the sky of known worlds
 def sky_cam_A(t):
@@ -177,13 +176,11 @@ def shot_M(t):
     V, br, col = S3.stars_dirs()
     sel = np.arange(0, len(V), 23)
     x, y, ok = cam.project(V[sel])
-    lay = np.zeros((H, W), np.float32)
     ph = sel * 0.37
     ka = sm((t - 18.9) / 1.2) * (1 - sm((t - 22.2) / 0.6))
-    for xx, yy, p_ in zip(x[ok], y[ok], ph[ok]):
-        b = max(0.0, math.sin(t * 1.3 + p_)) ** 2
-        if b > 0.05: cv2.circle(lay, (int(xx * 8), int(yy * 8)), 12, float(b), -1, cv2.LINE_AA, 3)
-    img += (cv2.GaussianBlur(lay, (0, 0), 0.9) * 1.0 + cv2.GaussianBlur(lay, (0, 0), 5.0) * 0.6)[..., None] * np.array([0.3, 1.0, 0.5]) * ka
+    bb = np.maximum(0.0, np.sin(t * 1.3 + ph[ok])) ** 2 * 7.0
+    lay = S3.splat((x[ok], y[ok], bb))
+    img += (cv2.GaussianBlur(lay, (0, 0), 1.0) * 1.0 + cv2.GaussianBlur(lay, (0, 0), 5.0) * 0.6)[..., None] * np.array([0.3, 1.0, 0.5]) * ka
     return img, 'lin', {}
 
 SUN_RISE = ll(8.0, 118.0)
