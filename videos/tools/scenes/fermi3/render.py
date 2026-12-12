@@ -428,7 +428,7 @@ def recap_frame(j):
     if key not in _T:
         name, ts = RECAP[j]
         img, kind, _ = SHOT_FN[name](ts)
-        _T[key] = img if kind == 'disp' else MS.post(img)
+        _T[key] = img if kind == 'disp' else post(img)
     return _T[key]
 
 def shot_R(t):
@@ -492,6 +492,20 @@ def shot_L(t):
         img = img * (1 - 0.08 * ga * ins[..., None]) + ((fr * 0.18 + hl * 0.22 * ins) * ga)[..., None] * np.array([0.7, 0.85, 1.0])
     return img, 'lin', {}
 
+def post(img):
+    """the «Магнітні бурі» finish without its horizontal lens streak: a soft bloom (three sizes), a vignette, the tone curve"""
+    from scipy.ndimage import gaussian_filter
+    img = np.nan_to_num(img, nan=0.0, posinf=12.0, neginf=0.0)
+    bright = np.clip(img - 1.1, 0, 12).astype(np.float32)
+    if bright.max() > 0:
+        small = bright.reshape(H // 4, 4, W // 4, 4, 3).mean((1, 3))
+        acc = np.zeros_like(small)
+        for r_, k_ in ((1.5, 0.8), (6, 0.5), (20, 0.35)):
+            acc += gaussian_filter(small, (r_, r_, 0)) * k_
+        img = img + np.repeat(np.repeat(acc, 4, 0), 4, 1)
+    yy, xx = np.mgrid[0:H, 0:W]; vig = 1 - 0.35 * (((xx - W / 2) / W) ** 2 + ((yy - H / 2) / H) ** 2) * 2
+    return NW.tonemap(img * vig[..., None])
+
 SHOT_FN = {'A': shot_A, 'W': shot_W, 'E1': shot_E1, 'M': shot_M, 'E2': shot_E2, 'G': shot_G, 'D': shot_D, 'P': shot_P,
            'F': shot_F, 'J': shot_J, 'H': shot_H, 'R': shot_R, 'K': shot_K, 'L': shot_L}
 SHOTS = [('A', 0.0, 5.2), ('W', 4.8, 8.3), ('E1', 8.1, 18.9), ('M', 18.6, 22.7), ('E2', 22.4, 26.9), ('G', 26.5, 32.3),
@@ -500,7 +514,7 @@ SHOTS = [('A', 0.0, 5.2), ('W', 4.8, 8.3), ('E1', 8.1, 18.9), ('M', 18.6, 22.7),
 
 def render_disp(name, t):
     img, kind, lab = SHOT_FN[name](t)
-    return (img if kind == 'disp' else MS.post(img)), lab
+    return (img if kind == 'disp' else post(img)), lab
 
 def draw(i):
     t = i / FPS
