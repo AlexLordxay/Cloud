@@ -59,9 +59,10 @@ NEXT_TEASE = 'Далі: гіпотеза «зоопарку»'
 HERE = os.path.dirname(os.path.abspath(__file__))
 _LP = os.path.join(HERE, '..', '..', 'work', 'fermi3', 'labels.json')
 LAB = json.load(open(_LP)) if os.path.exists(_LP) else {}
-GOLD = (255, 210, 120)
-SOFT = (225, 230, 240)
-BLUE = (160, 205, 255)
+GOLD = (243, 185, 100)
+SOFT = (200, 208, 224)
+GREYL = (200, 208, 224)
+BLUE = (150, 200, 255)
 
 def _fade(t, a, b, d=0.4):
     x = max(0.0, min(1.0, (t - a) / d, (b - t) / d)); return x * x * (3 - 2 * x)
@@ -87,17 +88,18 @@ def DRAW(img, t, H_):
     W, H = img.size
     f_big = H_['font']('Unbounded.ttf', 96, 600)
     f_mid = H_['font']('Commissioner.ttf', 40, 600)
-    f_sm = H_['font']('Commissioner.ttf', 32, 500)
+    f_sm = H_['font']('Commissioner.ttf', 34, 500)
     L = _lab(t); shot = L.get('shot')
-    def top(a, b, big, small, col=GOLD):
-        al = _fade(t, a, b)
+    block, f_tick, f_lab, SUN = H_['draw_block'], H_['f_tick'], H_['f_end3'], H_['SUN']     # the numbers as in the earlier videos
+    def top(a, b, big, small, col=SUN):
+        al = H_['ease'](_fade(t, a, b, 0.35))
         if al > 0:
-            _text(img, (W / 2, 330), big, _fit(H_, 'Unbounded.ttf', 96, 600, big, W - 90), col, alpha=al)
-            if small: _text(img, (W / 2, 440 if '\n' not in small else 458), small, f_sm, SOFT, alpha=al)
+            block(img, big, f_tick, 330, al, fill=col)
+            if small: block(img, small, f_lab, 430 if '\n' not in small else 450, al, fill=GREYL)
     top(0.0, 4.6, '6 000+', 'планет біля інших зір уже знайдено')
     if shot == 'W' and 'world' in L:
         j, a = L['world']
-        _text(img, (W / 2, 330), ('гарячий гігант', 'крижаний світ', 'розпечена скеля')[int(j)], f_mid, GOLD, alpha=min(1.0, a))
+        block(img, ('гарячий гігант', 'крижаний світ', 'розпечена скеля')[int(j)], f_lab, 330, min(1.0, a), fill=GREYL)
     top(10.88, 18.41, '2000', 'гіпотеза «рідкісної Землі»\nП. Ворд і Д. Браунлі')
     top(26.93, 32.03, '26 000', 'світлових років — від нас\nдо центру Галактики')
     if shot == 'G' and 'sun' in L:
@@ -115,8 +117,8 @@ def DRAW(img, t, H_):
     if shot == 'H' and 'tilt' in L and t > 53.6:
         al = _fade(t, 53.71, 62.4)
         th = L['tilt'][0]
-        _text(img, (W / 2, 330), f'{th:.0f}°', f_big, (255, 170, 120), alpha=al)
-        _text(img, (W / 2, 440), 'нахил осі без Місяця (розрахунок)', f_sm, SOFT, alpha=al)
+        block(img, f'{th:.0f}°', f_tick, 330, al, fill=(255, 196, 150))
+        block(img, 'нахил осі без Місяця (розрахунок)', f_lab, 430, al, fill=GREYL)
         ice, heat = L.get('clim', [0, 0])
         if ice > 0.3: _text(img, (W / 2, 520), 'льодовиковий період', f_mid, (190, 225, 255), alpha=min(1.0, (ice - 0.3) * 3) * al)
         if heat > 0.3: _text(img, (W / 2, 520), 'посуха й спека', f_mid, (255, 180, 120), alpha=min(1.0, (heat - 0.3) * 3) * al)
