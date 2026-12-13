@@ -93,6 +93,7 @@ Object.assign(EN, {
   "Як користуватися": "How to use it",
   "▶ Екскурсія Сонячною системою": "▶ A tour of the Solar System",
   "Зрозуміло": "Got it",
+  "Подія з календаря неба": "From the sky calendar",
   "Завантажуємо карти поверхонь…": "Loading the surface maps…",
   "Своя сума": "Other amount",
 

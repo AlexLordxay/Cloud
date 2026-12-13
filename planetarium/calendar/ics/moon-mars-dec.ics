@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:moon-mars-dec@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20261228T203000Z
+DTEND:20261228T220000Z
+SUMMARY:Місяць і Марс — Небозвід
+DESCRIPTION:28 грудня\, ~23:00. Марс ще далеко від найкращої видимості\, але вже помітно яскравіший за довколишні зорі. У лютому він стане найяскравішим.\n\nnebozvid.com.ua/calendar/#moon-mars-dec
+URL:https://nebozvid.com.ua/calendar/#moon-mars-dec
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Місяць і Марс
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

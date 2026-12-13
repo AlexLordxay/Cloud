@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:solstice@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20261221T205000Z
+DTEND:20261221T210000Z
+SUMMARY:Зимове сонцестояння — Небозвід
+DESCRIPTION:21 грудня\, 22:50. З цього дня світловий день почне рости: спершу на секунди\, а в січні вже на хвилини щодня.\n\nnebozvid.com.ua/calendar/#solstice
+URL:https://nebozvid.com.ua/calendar/#solstice
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Зимове сонцестояння
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:fullmoon-mar@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20270322T164000Z
+DTEND:20270322T184000Z
+SUMMARY:Повня — Небозвід
+DESCRIPTION:22 березня\, схід о 18:37. Навіть у звичайний бінокль видно темні моря\, світлі гори й промені від кратера Тихо внизу диска.\n\nnebozvid.com.ua/calendar/#fullmoon-mar
+URL:https://nebozvid.com.ua/calendar/#fullmoon-mar
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Повня
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

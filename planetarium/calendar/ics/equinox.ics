@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:equinox@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20270320T202400Z
+DTEND:20270320T203400Z
+SUMMARY:Весняне рівнодення — Небозвід
+DESCRIPTION:20 березня\, 22:24. Сонце перетинає небесний екватор. Відтепер в Україні день довший за ніч аж до осіннього рівнодення.\n\nnebozvid.com.ua/calendar/#equinox
+URL:https://nebozvid.com.ua/calendar/#equinox
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Весняне рівнодення
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

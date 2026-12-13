@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:q1-feb@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20270214T163000Z
+DTEND:20270214T183000Z
+SUMMARY:Перша чверть — Небозвід
+DESCRIPTION:14 лютого\, 09:59. Сьогодні ввечері Місяць пройде зовсім близько до Плеяд — дивіться наступну подію.\n\nnebozvid.com.ua/calendar/#q1-feb
+URL:https://nebozvid.com.ua/calendar/#q1-feb
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Перша чверть
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

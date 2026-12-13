@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:ursids@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20261222T010000Z
+DTEND:20261222T040000Z
+SUMMARY:Урсиди — Небозвід
+DESCRIPTION:ніч 21 → 22 грудня. Пік — удень 22 грудня\, тож дивіться перед світанком 22-го або ввечері того ж дня. Радіант біля Малого Ковша\, на півночі: станьте спиною до Місяця.\n\nnebozvid.com.ua/calendar/#ursids
+URL:https://nebozvid.com.ua/calendar/#ursids
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Урсиди
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

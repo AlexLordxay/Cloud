@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:penumbral@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20270220T211000Z
+DTEND:20270221T011000Z
+SUMMARY:Напівтіньове місячне затемнення — Небозвід
+DESCRIPTION:ніч 20 → 21 лютого\, максимум 01:12. Місяць пройде крізь півтінь Землі. Темніє лише один край\, і то слабко: порівнюйте верх і низ диска. Повня — о 01:24.\n\nnebozvid.com.ua/calendar/#penumbral
+URL:https://nebozvid.com.ua/calendar/#penumbral
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Напівтіньове місячне затемнення
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR
