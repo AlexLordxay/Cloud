@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:moon-pleiades-dec@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20261221T233000Z
+DTEND:20261222T010000Z
+SUMMARY:Місяць впритул до Плеяд — Небозвід
+DESCRIPTION:ніч 21 → 22 грудня\, ~02:20. Місяць яскравий і засвічує Плеяди\, тож шукайте скупчення в бінокль просто поруч із ним.\n\nnebozvid.com.ua/calendar/#moon-pleiades-dec
+URL:https://nebozvid.com.ua/calendar/#moon-pleiades-dec
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Місяць впритул до Плеяд
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

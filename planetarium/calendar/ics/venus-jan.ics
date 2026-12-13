@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:venus-jan@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20270103T043000Z
+DTEND:20270103T053000Z
+SUMMARY:Венера — ранкова зоря — Небозвід
+DESCRIPTION:3 січня\, перед світанком. Найяскравіша точка ранкового неба після Місяця. Видно весь січень\, а в бінокль — що Венера освітлена рівно наполовину.\n\nnebozvid.com.ua/calendar/#venus-jan
+URL:https://nebozvid.com.ua/calendar/#venus-jan
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Венера — ранкова зоря
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

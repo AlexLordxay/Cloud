@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:q3-dec@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20261230T213000Z
+DTEND:20261230T233000Z
+SUMMARY:Остання чверть — Небозвід
+DESCRIPTION:30 грудня\, 21:00. Після останньої чверті вечори стають темними — гарний час для зір і Чумацького Шляху аж до молодика.\n\nnebozvid.com.ua/calendar/#q3-dec
+URL:https://nebozvid.com.ua/calendar/#q3-dec
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Остання чверть
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:mars@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20270219T180000Z
+DTEND:20270219T210000Z
+SUMMARY:Марс у протистоянні — Небозвід
+DESCRIPTION:19 лютого\, всю ніч. Цього разу Марс далеко від Сонця\, тому в телескоп маленький. Але неозброєним оком — яскрава помаранчева «зоря»\, яку не сплутаєш.\n\nnebozvid.com.ua/calendar/#mars
+URL:https://nebozvid.com.ua/calendar/#mars
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Марс у протистоянні
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

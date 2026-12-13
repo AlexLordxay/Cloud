@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:moon-pleiades-feb@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20270214T164500Z
+DTEND:20270214T174500Z
+SUMMARY:Місяць поруч із Плеядами — Небозвід
+DESCRIPTION:14 лютого\, ~19:00. Плеяди — сім зірочок\, схожих на маленький ківшик. Поруч із Місяцем їх найкраще видно в бінокль.\n\nnebozvid.com.ua/calendar/#moon-pleiades-feb
+URL:https://nebozvid.com.ua/calendar/#moon-pleiades-feb
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Місяць поруч із Плеядами
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

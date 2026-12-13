@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:moon-pleiades-mar@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20270313T203000Z
+DTEND:20270313T213000Z
+SUMMARY:Серп Місяця біля Плеяд — Небозвід
+DESCRIPTION:13 березня\, ~23:00. Тонкий серп майже не засвічує небо\, тож Плеяди поруч видно добре. На темному боці Місяця помітне попелясте світло — це відбите світло Землі.\n\nnebozvid.com.ua/calendar/#moon-pleiades-mar
+URL:https://nebozvid.com.ua/calendar/#moon-pleiades-mar
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Серп Місяця біля Плеяд
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

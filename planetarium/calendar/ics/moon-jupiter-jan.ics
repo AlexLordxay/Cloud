@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:moon-jupiter-jan@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20270123T223000Z
+DTEND:20270124T000000Z
+SUMMARY:Місяць і Юпітер — Небозвід
+DESCRIPTION:ніч 23 → 24 січня\, ~01:00. Юпітер — яскрава точка поруч із Місяцем. Притуліть бінокль до стовпа: побачите крапочки його супутників.\n\nnebozvid.com.ua/calendar/#moon-jupiter-jan
+URL:https://nebozvid.com.ua/calendar/#moon-jupiter-jan
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Місяць і Юпітер
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

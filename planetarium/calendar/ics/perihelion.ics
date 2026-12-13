@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:perihelion@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20270103T020700Z
+DTEND:20270103T021700Z
+SUMMARY:Земля найближче до Сонця — Небозвід
+DESCRIPTION:3 січня\, 04:07. Зима не через відстань до Сонця\, а через нахил земної осі: узимку Сонце світить на нас навскіс.\n\nnebozvid.com.ua/calendar/#perihelion
+URL:https://nebozvid.com.ua/calendar/#perihelion
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Земля найближче до Сонця
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR
