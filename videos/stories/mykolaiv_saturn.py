@@ -60,7 +60,8 @@ rows = [('Вечірня екскурсія з чаюванням · о 16:20', 
         ('Кільця Сатурна зараз розкриті лише на 6° —', C(40, 600), gold),
         ('рідкісний вигляд, майже «ребром»', C(40, 600), gold),
         None,
-        ('', C(44, 700), white),   # left empty: the @mykolaiv_observatory mention sticker goes here
+        ('Запис — у директ:', C(44, 700), white),   # the @mykolaiv_observatory mention sticker goes under it
+        None, None,
         ('Одягайтеся тепло: частина — надворі', C(36, 500), soft),
         ('Час може змінитися через графіки відключень', C(32, 500), (160, 170, 195))]
 y = 1255
