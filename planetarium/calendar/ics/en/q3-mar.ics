@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:q3-mar@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270330T020000Z
+DTEND:20270330T030000Z
+SUMMARY:Last quarter — Nebozvid
+DESCRIPTION:30 March. Dark April evenings — time for the Great Bear (Ursa Major) high overhead.\n\nnebozvid.com.ua/calendar/?lang=en#q3-mar
+URL:https://nebozvid.com.ua/calendar/?lang=en#q3-mar
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Last quarter
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

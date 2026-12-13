@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:moon-trio-mar@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270319T164500Z
+DTEND:20270319T181500Z
+SUMMARY:The Moon\, Mars and Jupiter — Nebozvid
+DESCRIPTION:19 March\, ~19:00. Above and to the right of the Moon is Jupiter\, bright and white. To the left is orange Mars. A nice shot even on a phone.\n\nnebozvid.com.ua/calendar/?lang=en#moon-trio-mar
+URL:https://nebozvid.com.ua/calendar/?lang=en#moon-trio-mar
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:The Moon\, Mars and Jupiter
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

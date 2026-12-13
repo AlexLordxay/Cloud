@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:moon-mars-dec@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20261228T203000Z
+DTEND:20261228T220000Z
+SUMMARY:The Moon and Mars — Nebozvid
+DESCRIPTION:28 December\, ~23:00. Mars is still far from its best\, but already clearly brighter than the stars around it. In February it will be at its brightest.\n\nnebozvid.com.ua/calendar/?lang=en#moon-mars-dec
+URL:https://nebozvid.com.ua/calendar/?lang=en#moon-mars-dec
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:The Moon and Mars
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

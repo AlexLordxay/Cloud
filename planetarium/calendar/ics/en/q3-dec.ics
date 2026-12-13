@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:q3-dec@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20261230T213000Z
+DTEND:20261230T233000Z
+SUMMARY:Last quarter — Nebozvid
+DESCRIPTION:30 December\, 21:00. After last quarter the evenings turn dark — a good time for stars and the Milky Way\, right up to the new Moon.\n\nnebozvid.com.ua/calendar/?lang=en#q3-dec
+URL:https://nebozvid.com.ua/calendar/?lang=en#q3-dec
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Last quarter
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

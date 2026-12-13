@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:equinox@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270320T202400Z
+DTEND:20270320T203400Z
+SUMMARY:Spring equinox — Nebozvid
+DESCRIPTION:20 March\, 22:24. The Sun crosses the celestial equator. From now on\, days in Ukraine are longer than nights until the autumn equinox.\n\nnebozvid.com.ua/calendar/?lang=en#equinox
+URL:https://nebozvid.com.ua/calendar/?lang=en#equinox
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Spring equinox
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

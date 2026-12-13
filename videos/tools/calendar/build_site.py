@@ -1,8 +1,10 @@
 # The sky calendar on the site: events_data.json (data.py) → planetarium/calendar/events.json, one .ics file per
 # event (planetarium/calendar/ics/<id>.ics, for «Додати в календар») and the backgrounds (planetarium/calendar/img/).
+# English (data_en.py): events_en.json and ics/en/<id>.ics — the same events, dates, pictures and links.
 #   python3 data.py && python3 build_site.py [folder with the rendered backgrounds]
 # Times are Kyiv winter time (UTC+2); the .ics files carry UTC, so the phone shows its own local time.
-import json, os, sys, shutil, datetime as dt
+import json, os, sys, shutil, copy, datetime as dt
+from data_en import EN, WD as WD_EN
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.abspath(os.path.join(HERE, '../../../planetarium/calendar'))
@@ -45,24 +47,30 @@ D3 = {
 }
 TIPS = {'met': 'met', 'moon': 'moon', 'ecl': 'moon', 'pl': 'pl', 'sea': None, 'hist': None}
 
-os.makedirs(os.path.join(SITE, 'ics'), exist_ok=True); os.makedirs(os.path.join(SITE, 'img'), exist_ok=True)
+os.makedirs(os.path.join(SITE, 'ics', 'en'), exist_ok=True); os.makedirs(os.path.join(SITE, 'img'), exist_ok=True)
 stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+
+def write_ics(e, path, en):
+    start, mins = ICS[e['id']]
+    t0 = dt.datetime.strptime(start, '%Y-%m-%d %H:%M') - dt.timedelta(hours=2)
+    t1 = t0 + dt.timedelta(minutes=mins)
+    f = lambda t: t.strftime('%Y%m%dT%H%M00Z')
+    esc = lambda s: s.replace('\\', '\\\\').replace(';', '\\;').replace(',', '\\,').replace('\n', '\\n')
+    url = f"https://nebozvid.com.ua/calendar/{'?lang=en' if en else ''}#{e['id']}"
+    desc = esc(f"{e['when']}. {e['wh']}\n\n{url[8:]}")
+    body = '\r\n'.join([
+        'BEGIN:VCALENDAR', 'VERSION:2.0', f"PRODID:-//Nebozvid//Sky calendar//{'EN' if en else 'UK'}", 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+        'BEGIN:VEVENT', f"UID:{e['id']}@nebozvid.com.ua", f'DTSTAMP:{stamp}', f'DTSTART:{f(t0)}', f'DTEND:{f(t1)}',
+        f"SUMMARY:{esc(e['t'])} — {'Nebozvid' if en else 'Небозвід'}", f'DESCRIPTION:{desc}', f'URL:{url}',
+        'BEGIN:VALARM', 'ACTION:DISPLAY', f"DESCRIPTION:{esc(e['t'])}", 'TRIGGER:-PT30M', 'END:VALARM',
+        'END:VEVENT', 'END:VCALENDAR', ''])
+    open(os.path.join(SITE, path), 'w', newline='').write(body)
+
+E_EN = []
 for e in E:
+    if e['v'].startswith('не '): e['no'] = 1          # not visible from Ukraine: dimmed in the list
     if e['id'] in ICS:
-        start, mins = ICS[e['id']]
-        t0 = dt.datetime.strptime(start, '%Y-%m-%d %H:%M') - dt.timedelta(hours=2)
-        t1 = t0 + dt.timedelta(minutes=mins)
-        f = lambda t: t.strftime('%Y%m%dT%H%M00Z')
-        esc = lambda s: s.replace('\\', '\\\\').replace(';', '\\;').replace(',', '\\,').replace('\n', '\\n')
-        desc = esc(f"{e['when']}. {e['wh']}\n\nnebozvid.com.ua/calendar/#{e['id']}")
-        body = '\r\n'.join([
-            'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Nebozvid//Sky calendar//UK', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-            'BEGIN:VEVENT', f"UID:{e['id']}@nebozvid.com.ua", f'DTSTAMP:{stamp}', f'DTSTART:{f(t0)}', f'DTEND:{f(t1)}',
-            f"SUMMARY:{esc(e['t'])} — Небозвід", f'DESCRIPTION:{desc}', f"URL:https://nebozvid.com.ua/calendar/#{e['id']}",
-            'BEGIN:VALARM', 'ACTION:DISPLAY', f"DESCRIPTION:{esc(e['t'])}", 'TRIGGER:-PT30M', 'END:VALARM',
-            'END:VEVENT', 'END:VCALENDAR', ''])
-        open(os.path.join(SITE, 'ics', e['id'] + '.ics'), 'w', newline='').write(body)
-        e['ics'] = f"ics/{e['id']}.ics"
+        e['ics'] = f"ics/{e['id']}.ics"; write_ics(e, e['ics'], False)
     if e['id'] in D3:
         v = D3[e['id']]
         e['d3'] = f"/?date={v[1]}#{v[0]}" if isinstance(v, tuple) else f"/#{v}"
@@ -70,6 +78,13 @@ for e in E:
     e['img'] = 'img/' + e['img']
     src = os.path.join(IMG_SRC, os.path.basename(e['img']))
     if os.path.exists(src): shutil.copy(src, os.path.join(SITE, e['img']))
+    n = copy.deepcopy(e); n.update(copy.deepcopy(EN[e['id']])); n.pop('b2', None)
+    n['w'] = ' → '.join(WD_EN[x] for x in e['w'].split(' → '))
+    if 'ics' in e:
+        n['ics'] = f"ics/en/{e['id']}.ics"; write_ics(n, n['ics'], True)
+    E_EN.append(n)
 E.sort(key=lambda e: tuple(e["dt"]))
 json.dump(E, open(os.path.join(SITE, 'events.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+E_EN.sort(key=lambda e: tuple(e["dt"]))
+json.dump(E_EN, open(os.path.join(SITE, 'events_en.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
 print(len(E), 'events;', sum(1 for e in E if 'ics' in e), 'ics;', len(os.listdir(os.path.join(SITE, 'img'))), 'images')

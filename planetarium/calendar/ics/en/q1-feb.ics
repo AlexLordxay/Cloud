@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:q1-feb@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270214T163000Z
+DTEND:20270214T183000Z
+SUMMARY:First quarter — Nebozvid
+DESCRIPTION:14 February\, 09:59. This evening the Moon passes very close to the Pleiades — see the next event.\n\nnebozvid.com.ua/calendar/?lang=en#q1-feb
+URL:https://nebozvid.com.ua/calendar/?lang=en#q1-feb
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:First quarter
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

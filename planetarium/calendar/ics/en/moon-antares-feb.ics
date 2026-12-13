@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:moon-antares-feb@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270228T033000Z
+DTEND:20270228T043000Z
+SUMMARY:The Moon and Antares — Nebozvid
+DESCRIPTION:28 February\, ~06:00. Antares is a red supergiant hundreds of times larger than the Sun. In the morning it is low\, so you need an open southern horizon.\n\nnebozvid.com.ua/calendar/?lang=en#moon-antares-feb
+URL:https://nebozvid.com.ua/calendar/?lang=en#moon-antares-feb
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:The Moon and Antares
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

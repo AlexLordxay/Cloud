@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:moon-jupiter-jan@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270123T223000Z
+DTEND:20270124T000000Z
+SUMMARY:The Moon and Jupiter — Nebozvid
+DESCRIPTION:night of 23 → 24 January\, ~01:00. Jupiter is the bright dot beside the Moon. Rest your binoculars against a post and you'll see the tiny dots of its moons.\n\nnebozvid.com.ua/calendar/?lang=en#moon-jupiter-jan
+URL:https://nebozvid.com.ua/calendar/?lang=en#moon-jupiter-jan
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:The Moon and Jupiter
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

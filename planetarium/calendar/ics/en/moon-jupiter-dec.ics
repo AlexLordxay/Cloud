@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:moon-jupiter-dec@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20261227T210000Z
+DTEND:20261227T223000Z
+SUMMARY:The Moon\, Jupiter and Regulus — Nebozvid
+DESCRIPTION:27 December\, ~23:40. Above the Moon is the brightest “star”\, one that doesn't twinkle: that's Jupiter. Beside it is bluish Regulus\, the heart of Leo.\n\nnebozvid.com.ua/calendar/?lang=en#moon-jupiter-dec
+URL:https://nebozvid.com.ua/calendar/?lang=en#moon-jupiter-dec
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:The Moon\, Jupiter and Regulus
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

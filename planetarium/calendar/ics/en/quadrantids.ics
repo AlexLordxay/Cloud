@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:quadrantids@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270103T173000Z
+DTEND:20270103T203000Z
+SUMMARY:Quadrantids — Nebozvid
+DESCRIPTION:3 January\, evening. The peak lasts only a few hours. The radiant\, near the handle of the Big Dipper\, is still low in the north-east\, so there will be fewer meteors than the tables promise — but this is the evening to look. *Under ideal conditions.\n\nnebozvid.com.ua/calendar/?lang=en#quadrantids
+URL:https://nebozvid.com.ua/calendar/?lang=en#quadrantids
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Quadrantids
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

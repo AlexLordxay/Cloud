@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:venus-jan@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270103T043000Z
+DTEND:20270103T053000Z
+SUMMARY:Venus\, the morning star — Nebozvid
+DESCRIPTION:3 January\, before dawn. The brightest point in the morning sky after the Moon. Visible all January\, and through binoculars you can see that Venus is exactly half lit.\n\nnebozvid.com.ua/calendar/?lang=en#venus-jan
+URL:https://nebozvid.com.ua/calendar/?lang=en#venus-jan
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Venus\, the morning star
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:q3-jan@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270129T230000Z
+DTEND:20270130T010000Z
+SUMMARY:Last quarter — Nebozvid
+DESCRIPTION:29 January\, 12:56. The evenings are dark again — the best time for the winter constellations: Orion\, Gemini and Taurus.\n\nnebozvid.com.ua/calendar/?lang=en#q3-jan
+URL:https://nebozvid.com.ua/calendar/?lang=en#q3-jan
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Last quarter
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

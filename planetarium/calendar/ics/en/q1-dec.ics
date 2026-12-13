@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:q1-dec@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20261217T170000Z
+DTEND:20261217T200000Z
+SUMMARY:First quarter — Nebozvid
+DESCRIPTION:17 December\, 07:43. The most interesting part is the line between light and shadow: long shadows there make craters and mountains look three-dimensional\, even through binoculars.\n\nnebozvid.com.ua/calendar/?lang=en#q1-dec
+URL:https://nebozvid.com.ua/calendar/?lang=en#q1-dec
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:First quarter
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:q1-jan@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270115T170000Z
+DTEND:20270115T200000Z
+SUMMARY:First quarter — Nebozvid
+DESCRIPTION:15 January\, 22:35. In winter the first quarter Moon rides high: the best time to look at craters along the line between light and shadow.\n\nnebozvid.com.ua/calendar/?lang=en#q1-jan
+URL:https://nebozvid.com.ua/calendar/?lang=en#q1-jan
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:First quarter
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

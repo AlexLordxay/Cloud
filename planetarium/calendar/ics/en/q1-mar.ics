@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:q1-mar@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270315T173000Z
+DTEND:20270315T203000Z
+SUMMARY:First quarter — Nebozvid
+DESCRIPTION:15 March\, 18:25. The best time for craters through binoculars. And on 19 March the Moon comes close to Mars and Jupiter.\n\nnebozvid.com.ua/calendar/?lang=en#q1-mar
+URL:https://nebozvid.com.ua/calendar/?lang=en#q1-mar
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:First quarter
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

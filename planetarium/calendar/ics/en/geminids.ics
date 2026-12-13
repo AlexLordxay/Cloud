@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:geminids@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20261213T230000Z
+DTEND:20261214T040000Z
+SUMMARY:Geminids — Nebozvid
+DESCRIPTION:night of 13 → 14 December. The peak comes towards the morning of 14 December. Look high\, in any direction: the radiant is near Castor in Gemini. *Under a perfectly dark sky\, with no light pollution.\n\nnebozvid.com.ua/calendar/?lang=en#geminids
+URL:https://nebozvid.com.ua/calendar/?lang=en#geminids
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Geminids
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

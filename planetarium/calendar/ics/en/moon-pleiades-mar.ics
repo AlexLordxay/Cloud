@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:moon-pleiades-mar@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270313T203000Z
+DTEND:20270313T213000Z
+SUMMARY:Crescent Moon by the Pleiades — Nebozvid
+DESCRIPTION:13 March\, ~23:00. The thin crescent hardly lights up the sky\, so the Pleiades beside it are easy to see. The Moon's dark side glows faintly with earthshine — sunlight reflected by Earth.\n\nnebozvid.com.ua/calendar/?lang=en#moon-pleiades-mar
+URL:https://nebozvid.com.ua/calendar/?lang=en#moon-pleiades-mar
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Crescent Moon by the Pleiades
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

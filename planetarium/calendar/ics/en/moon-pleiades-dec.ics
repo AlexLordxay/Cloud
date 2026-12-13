@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:moon-pleiades-dec@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20261221T233000Z
+DTEND:20261222T010000Z
+SUMMARY:The Moon right next to the Pleiades — Nebozvid
+DESCRIPTION:night of 21 → 22 December\, ~02:20. The Moon is bright and washes out the Pleiades\, so look for the cluster with binoculars right beside it.\n\nnebozvid.com.ua/calendar/?lang=en#moon-pleiades-dec
+URL:https://nebozvid.com.ua/calendar/?lang=en#moon-pleiades-dec
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:The Moon right next to the Pleiades
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR
