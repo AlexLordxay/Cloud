@@ -97,10 +97,12 @@ const SLUG = { cg67p: "67p" };
 function linkTarget(hash) {
   const k = decodeURIComponent((hash || "").replace(/^#/, "")).toLowerCase();
   if (!k) return null;
+  if (BELT_INFO[k]) return { belt: k };
   if (LINKS[k]) return LINKS[k];
   return byId[k] ? { body: k } : null;
 }
 function openLink(t) {
+  if (t.belt) { showBelt(t.belt); return; }
   state.linkZoom = t.zoom ? t : null;
   if (t.date) jumpTo(Date.parse(t.date), t.rate, t.label);
   focusBody(byId[t.body].index);
@@ -546,8 +548,7 @@ function tick() {
     if (b.id === "earth" && rateS <= 3600) b.mesh.rotation.y = gmst(jd);   // the real meridian faces the Sun
     else b.mesh.rotation.y += clampAbs(TAU * dDays / b.rot, 0.04);
   }
-  asteroidBelt.rotation.y += clampAbs(TAU * dDays / 1700, 0.01);
-  kuiperBelt.rotation.y += clampAbs(TAU * dDays / 90000, 0.01);
+  updateBelts(jd);   // every small body on its own orbit (js/belts.js)
   scene.updateMatrixWorld();
   for (const b of BODIES) b.group.getWorldPosition(b.world);
   updateShadows(fine ? state.moonVec : null);
@@ -685,6 +686,7 @@ function tick() {
     }
     if (b.tag.hidden !== !vis) b.tag.hidden = !vis;
   }
+  placeBeltTags(!cur && !sandbox.on && !state.flight, w, h);
 
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
@@ -823,4 +825,5 @@ async function build() {
     moonRelief.nmap.value = tex.moonNormal = t; moonRelief.nOn.value = 1;
   }).catch(() => {});
 }
+setupBeltTags();   // the belts' labels (js/belts.js), now that the labels layer exists
 build();

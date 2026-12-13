@@ -85,19 +85,6 @@ function ringMesh(inner, outer, map, tint) {
   m.rotation.x = -PI / 2;
   return m;
 }
-function beltPoints(n, rMin, rMax, height, color, size, opacity) {
-  const pos = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * TAU, r = rMin + (rMax - rMin) * Math.pow(Math.random(), 0.8);
-    pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = (Math.random() + Math.random() - 1) * height; pos[i * 3 + 2] = Math.sin(a) * r;
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  const p = new THREE.Points(g, new THREE.PointsMaterial({ color, size, sizeAttenuation: false, transparent: true, opacity, depthWrite: false }));
-  scene.add(p);
-  return p;
-}
-
 // Starfield
 (() => {
   const n = 7000, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
@@ -112,5 +99,4 @@ function beltPoints(n, rMin, rMax, height, color, size, opacity) {
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true })));
 })();
-const asteroidBelt = beltPoints(4000, 50, 58, 1.2, 0xa89a88, 1.4, 0.7);
-const kuiperBelt = beltPoints(3500, 152, 200, 7, 0x8fa0bc, 1.3, 0.45);
+// The asteroid and Kuiper belts: js/belts.js (they need sceneDist from js/orbits.js).
