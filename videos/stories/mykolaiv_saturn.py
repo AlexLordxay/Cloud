@@ -14,11 +14,19 @@ for _ in range(260):
 img.alpha_composite(st)
 # Saturn from our video: the planet with its rings almost edge-on, faded into the night at the top and bottom
 fr = Image.open(os.path.join(HERE, 'assets', 'saturn_rings_edge.jpg')).convert('RGB')
-fr = fr.crop((0, int(0.29 * fr.height), fr.width, int(0.665 * fr.height)))
+fr = fr.convert('RGBA').rotate(-14, resample=Image.BICUBIC, center=(500, 957))   # a little on its side
+rot_alpha = fr.getchannel('A').filter(ImageFilter.GaussianBlur(40))
+fr = fr.convert('RGB')
+box = (0, int(0.29 * fr.height), fr.width, int(0.665 * fr.height))
+fr = fr.crop(box); rot_alpha = rot_alpha.crop(box)
 fr = fr.resize((W, round(fr.height * W / fr.width)), Image.LANCZOS)
 fa = np.asarray(fr).astype(np.float32); fa = np.clip(fa * 1.05, 0, 255).astype(np.uint8); fr = Image.fromarray(fa)
 mask = np.ones((fr.height, W), np.float32); yy = np.arange(fr.height)[:, None] / fr.height
-mask *= np.clip(yy / 0.16, 0, 1) * np.clip((1 - yy) / 0.16, 0, 1)
+mask *= np.clip(yy / 0.16, 0, 1) * np.clip((0.86 - yy) / 0.2, 0, 1) ** 1.5   # the lower half sinks into the night
+mask *= np.clip((np.asarray(rot_alpha, np.float32) / 255 - 0.5) * 2, 0, 1)   # no hard frame edges after the tilt
+# the video's Milky Way behind Saturn would show as a patch: darken it to our sky, keep the bright planet and rings
+lum = fa.mean(-1) / 255; keep = np.clip((lum - 0.1) / 0.15, 0, 1)
+mask *= keep * 0.95 + 0.05
 y0 = 500
 img.paste(fr, (0, y0), Image.fromarray((mask * 255).astype(np.uint8)))
 
@@ -44,7 +52,7 @@ def ctext(y, t, font, fill, glow=0):
 ctext(120, 'СЬОГОДНІ · 13 ГРУДНЯ', C(40, 700), gold)
 ctext(180, 'САТУРН', U(118, 800), white, glow=22)
 ctext(330, 'у телескоп обсерваторії', C(50, 600), white)
-ctext(398, 'Миколаївська астрономічна обсерваторія', C(38, 500), soft)
+# 398–470: left empty for the @mykolaiv_observatory mention sticker
 rows = [('Вечірня екскурсія з чаюванням · о 16:20', C(44, 700), white),
         ('У телескоп: Сатурн, Уран, Місяць і зорі', C(42, 500), soft),
         ('Музей обсерваторії й прогулянка зоряним небом', C(38, 500), soft),
