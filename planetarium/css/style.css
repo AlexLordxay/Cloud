@@ -479,3 +479,30 @@ body.touring .next-ev, body.sandboxing .next-ev { display: none !important; }
 }
 .news-row button { padding: 12px 16px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--fg); font-size: 14px; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .news, .news-back { transition: none; } }
+
+/* Computers: one tidy header in the top-left corner — the name, under it the controls in one slim line, then the date
+   and the nearest sky event — so the middle of the screen stays for the Solar System. The info card starts below
+   the controls. (Phones keep their own layout: the menu button.) */
+@media (min-width: 721px) {
+  .topbar { display: grid; grid-template-columns: minmax(0, max-content); justify-items: start; row-gap: 10px; }
+  .brand-col { display: contents; }
+  .brand { order: 1; }
+  .menu-wrap { order: 2; max-width: 100%; }
+  .clock { order: 3; }
+  .next-ev { order: 4; }
+  .controls { gap: 2px; padding: 4px; flex-wrap: wrap; }
+  .controls .btn { padding: 6px 11px; font-size: 12.5px; }
+  .speed { padding: 0 8px; }
+  .speed input { width: 76px; }
+  /* the social icons sit beside the name, so the controls stay on one line */
+  .socials { position: absolute; left: 172px; top: -66px; border-left: 0; margin: 0; padding: 0; }   /* placed from the controls bar (its blur makes it their frame): up to the name's line */
+  .socials a, .socials .support-icon { width: 30px; height: 30px; }
+  .socials svg { width: 17px; height: 17px; }
+  .info { top: calc(env(safe-area-inset-top, 0px) + 128px); max-height: calc(100% - 128px - 110px - env(safe-area-inset-bottom, 0px)); }
+  .toast { top: calc(env(safe-area-inset-top, 0px) + 128px); }
+}
+/* Narrow computer screens and tablets: the controls may take two lines, so the info card starts a line lower. */
+@media (min-width: 721px) and (max-width: 1060px) {
+  .info { top: calc(env(safe-area-inset-top, 0px) + 176px); max-height: calc(100% - 176px - 110px - env(safe-area-inset-bottom, 0px)); }
+  .toast { top: calc(env(safe-area-inset-top, 0px) + 176px); }
+}
