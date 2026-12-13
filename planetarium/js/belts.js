@@ -1,15 +1,12 @@
-// The belts of small bodies, drawn from how the real ones are built (no files: the orbits are made up at start-up and
-// each point flies its own Kepler orbit on the graphics card, so inner asteroids overtake outer ones).
-//   Main belt   2.1–3.3 AU, densest at 2.2–3.0, gaps at the 3:1, 5:2, 7:3 resonances with Jupiter (in the orbits' sizes;
-//               with their eccentricities the gaps blur in a snapshot, as in the real sky), Hungarias at 1.8–2.0 AU.
-//   Hildas      3:2 with Jupiter (3.97 AU): together they make a slowly turning triangle with corners at L4, L5 and
-//               opposite Jupiter.
-//   Trojans     Jupiter's orbit, 60° ahead (L4, more of them) and behind (L5).
-//   Kuiper belt the cold classical "kernel" at 42–47 AU (thin, red), the hot classicals (tilted), plutinos in 3:2 with
-//               Neptune at 39.4 AU (their perihelia keep away from Neptune, like Pluto's), and a sparse scattered disk.
-// Colours by type: S (tan stone, mostly inner), C (dark carbon, mostly outer), M (metal), D (dark red, Trojans/Hildas),
-// red ice (cold Kuiper belt). Sizes follow a steep power law: many specks, a few bigger rocks; the points grow as the
-// camera comes close, so flying through the belt shows single rocks, and from afar it is a soft haze.
+// The belts of small bodies (no files: the orbits are made up at start-up and each point flies its own Kepler orbit on
+// the graphics card, so inner asteroids overtake outer ones). Gathered into tidy flat rings, as the site's belts always
+// were, so they keep their shape and stay out of the other bodies' way:
+//   Main belt   2.1–3.3 AU, densest at 2.2–3.0, the Kirkwood gaps (3:1, 5:2, 7:3 with Jupiter) in the orbits' sizes;
+//               stony S-types inside, dark C-types outside; Jupiter's Trojans as two compact clumps 60° ahead and behind.
+//   Kuiper belt the classical belt at 42–47 AU (red ice, densest near 44 AU), wider greyer classicals, and the plutinos'
+//               ring at 39.4 AU (3:2 with Neptune, where Pluto lives).
+// Sizes follow a steep power law: many specks, a few bigger rocks; the points grow a little as the camera comes close.
+// A warm dust glow gives each belt its shape from afar; 3D rocks show up only inside the asteroid belt (belt view, Ceres).
 // Positions: ecliptic J2000 as in orbits.js (scene x = X, y = Z, z = −Y), distances through sceneDist (a lookup here).
 "use strict";
 
@@ -111,52 +108,39 @@ function rockColour(a, rnd) {
   return shade(c, 0.75 + 0.35 * rnd());
 }
 
+// Gathered into tidy flat rings (as the site's belts always were): nearly circular orbits, barely tilted, so the belts
+// keep their shape and stay out of the other bodies' way. The real ones are puffier (tilts up to 20–30°), the cards say
+// the model is for the eye; the structure — where each belt lies, its colours, Jupiter's Trojans — is the real one.
 const asteroidBelt = makeBelt({
-  seed: 20261213, radius: 90, ref: 420, gain: 0.7,
+  seed: 20261213, radius: 90, ref: 420, gain: 0.72,
   groups: [
-    { n: 5000, make: ({ rnd, rayleigh }) => {
+    { n: 6500, make: ({ rnd, rayleigh }) => {
       const a = mainBeltA(rnd);
-      let e = Math.min(0.32, rayleigh(0.11));
-      if (a * (1 - e) < 1.75) e = 1 - 1.75 / a;                                 // Mars clears what comes closer
-      return { a, e, i: Math.min(30, rayleigh(6.5)), node: 360 * rnd(), peri: 360 * rnd(), L0: 360 * rnd(), size: speck(rnd), c: rockColour(a, rnd) };
+      return { a, e: Math.min(0.06, rayleigh(0.025)), i: Math.min(2.5, rayleigh(0.8)), node: 360 * rnd(), peri: 360 * rnd(), L0: 360 * rnd(), size: speck(rnd), c: rockColour(a, rnd) };
     } },
-    { n: 280, make: ({ rnd, rayleigh }) => {                                   // Hungarias: inside the belt, steeply tilted
-      const a = 1.8 + 0.2 * rnd();
-      return { a, e: rayleigh(0.06), i: 16 + 18 * rnd(), node: 360 * rnd(), peri: 360 * rnd(), L0: 360 * rnd(), size: speck(rnd), c: shade(BCOL.S, 0.9 + 0.3 * rnd()) };
-    } },
-    { n: 350, make: ({ rnd, rayleigh, gauss }) => {                            // Hildas: 3:2 with Jupiter, ϖ = 3λJ − 2λ
-      const L0 = 360 * rnd();
-      return { a: 3.97, n: JUP_N * 1.5, e: 0.12 + 0.14 * rnd(), i: Math.min(25, rayleigh(7)), node: 360 * rnd(),
-        peri: 3 * JUP_L0 - 2 * L0 + gauss() * 12, L0, size: speck(rnd), c: shade(BCOL.D, 0.55 + 0.3 * rnd()) };
-    } },
-    { n: 1200, make: ({ rnd, rayleigh, gauss }) => {                           // Trojans: Jupiter's orbit, ±60°
-      const lead = rnd() < 0.62, L0 = JUP_L0 + (lead ? 60 : -60) + gauss() * 13;
-      return { a: 5.2026 + gauss() * 0.06, n: JUP_N, e: Math.min(0.2, rayleigh(0.06)), i: Math.min(35, rayleigh(11)), node: 360 * rnd(),
+    { n: 500, make: ({ rnd, rayleigh, gauss }) => {                            // Trojans: two compact clumps on Jupiter's orbit, ±60°
+      const lead = rnd() < 0.62, L0 = JUP_L0 + (lead ? 60 : -60) + gauss() * 7;
+      return { a: 5.2026 + gauss() * 0.02, n: JUP_N, e: Math.min(0.05, rayleigh(0.02)), i: Math.min(3, rayleigh(1.1)), node: 360 * rnd(),
         peri: 360 * rnd(), L0, size: speck(rnd), c: shade(BCOL.D, 0.55 + 0.3 * rnd()) };
     } },
   ],
 });
-// mean motions: the shader takes the elements' own unless given (n); the Hildas' and Trojans' are tied to Jupiter's
+// mean motions: the shader takes the elements' own unless given (n); the Trojans' are tied to Jupiter's
 const kuiperBelt = makeBelt({
-  seed: 1992, radius: 260, ref: 700, gain: 0.78,
+  seed: 1992, radius: 260, ref: 700, gain: 0.8,
   groups: [
-    { n: 2000, make: ({ rnd, rayleigh }) => {                                  // cold classicals: the kernel near 44 AU
+    { n: 2400, make: ({ rnd, rayleigh }) => {                                  // classical belt, densest near 44 AU, reddish ice
       const a = rnd() < 0.45 ? 43.6 + rayleigh(0.35) * (rnd() < 0.5 ? 1 : -1) : 42.4 + 5.3 * rnd();
-      return { a, e: rayleigh(0.035), i: rayleigh(2.2), node: 360 * rnd(), peri: 360 * rnd(), L0: 360 * rnd(), size: speck(rnd), c: shade(BCOL.redIce, 0.7 + 0.4 * rnd()) };
+      return { a, e: rayleigh(0.015), i: rayleigh(0.8), node: 360 * rnd(), peri: 360 * rnd(), L0: 360 * rnd(), size: speck(rnd), c: shade(BCOL.redIce, 0.7 + 0.4 * rnd()) };
     } },
-    { n: 900, make: ({ rnd, rayleigh }) => {                                   // hot classicals: tilted, greyer
+    { n: 900, make: ({ rnd, rayleigh }) => {                                   // the wider, greyer classicals
       const a = 40.5 + 7 * rnd();
-      return { a, e: Math.min(0.24, rayleigh(0.08)), i: Math.min(40, rayleigh(13)), node: 360 * rnd(), peri: 360 * rnd(), L0: 360 * rnd(),
+      return { a, e: rayleigh(0.03), i: Math.min(4, rayleigh(1.5)), node: 360 * rnd(), peri: 360 * rnd(), L0: 360 * rnd(),
         size: speck(rnd), c: shade(rnd() < 0.3 ? BCOL.blueIce : BCOL.greyIce, 0.7 + 0.4 * rnd()) };
     } },
-    { n: 800, make: ({ rnd, rayleigh, gauss }) => {                            // plutinos: 3:2 with Neptune, ϖ = 3λ − 2λN − 180°
-      const L0 = 360 * rnd();
-      return { a: 39.45, n: NEP_N * 2 / 3, e: 0.1 + 0.18 * rnd(), i: Math.min(30, rayleigh(10)), node: 360 * rnd(),
-        peri: 3 * L0 - 2 * NEP_L0 - 180 + gauss() * 25, L0, size: speck(rnd), c: shade(rnd() < 0.5 ? BCOL.greyIce : BCOL.redIce, 0.7 + 0.4 * rnd()) };
-    } },
-    { n: 150, make: ({ rnd, rayleigh }) => {                                   // scattered disk: far, stretched, tilted
-      const q = 32 + 8 * rnd(), a = 50 + 60 * Math.pow(rnd(), 1.5);
-      return { a, e: 1 - q / a, i: Math.min(45, rayleigh(15)), node: 360 * rnd(), peri: 360 * rnd(), L0: 360 * rnd(), size: speck(rnd), c: shade(BCOL.greyIce, 0.6 + 0.4 * rnd()) };
+    { n: 600, make: ({ rnd, rayleigh }) => {                                   // plutinos' ring at 39.4 AU, where Pluto lives
+      return { a: 39.45 + rayleigh(0.15), n: NEP_N * 2 / 3, e: rayleigh(0.02), i: Math.min(4, rayleigh(1.3)), node: 360 * rnd(),
+        peri: 360 * rnd(), L0: 360 * rnd(), size: speck(rnd), c: shade(rnd() < 0.5 ? BCOL.greyIce : BCOL.redIce, 0.7 + 0.4 * rnd()) };
     } },
   ],
 });
@@ -187,8 +171,8 @@ function makeDust(n, seed, aOf, thick, size, col, alpha) {
   scene.add(p);
   return p;
 }
-const beltDust = makeDust(900, 7, mainBeltA, 0.05, 6, [1.0, 0.8, 0.56], 0.032);
-const kuiperDust = makeDust(500, 11, r => 42.5 + 4.5 * r(), 0.035, 16, [0.85, 0.66, 0.56], 0.015);
+const beltDust = makeDust(900, 7, mainBeltA, 0.018, 5, [1.0, 0.8, 0.56], 0.034);
+const kuiperDust = makeDust(500, 11, r => 42.5 + 4.5 * r(), 0.02, 13, [0.85, 0.66, 0.56], 0.016);
 
 /* ---------- Rocks: a stream of real 3D boulders, built the first time the camera comes into the belt ---------- */
 // Lumpy bodies like Eros, Itokawa or Bennu: low hills from 3D noise, bowl craters with raised rims, a grey-brown mottled
@@ -269,7 +253,7 @@ function buildRocks() {
     const big = j < nBig, a = 2.35 + 0.75 * rnd(), n = 0.9856076686 / Math.pow(a, 1.5) * DEG;
     const Lnow = ROCK_LON + gauss() * 22 * DEG;
     rocks.push({
-      a, e: rayleigh(0.04), i: rayleigh(2.2) * DEG, node: TAU * rnd(), peri: TAU * rnd(), L0: Lnow - n * days, n,
+      a, e: rayleigh(0.025), i: rayleigh(0.9) * DEG, node: TAU * rnd(), peri: TAU * rnd(), L0: Lnow - n * days, n,
       size: big ? 0.1 + 0.22 * Math.pow(rnd(), 2) : 0.015 + 0.07 * Math.pow(rnd(), 3),
       spin: 0.04 + 0.25 * rnd(), axis: new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), q0: TAU * rnd(),
       type: rnd() < 0.07 ? 2 : rnd() < 0.62 - 0.3 * (a - 2.35) ? 0 : 1, big,
