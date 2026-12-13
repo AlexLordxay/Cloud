@@ -187,57 +187,110 @@ function makeDust(n, seed, aOf, thick, size, col, alpha) {
   scene.add(p);
   return p;
 }
-const beltDust = makeDust(900, 7, mainBeltA, 0.07, 7, [1.0, 0.8, 0.56], 0.05);
+const beltDust = makeDust(900, 7, mainBeltA, 0.07, 7, [1.0, 0.8, 0.56], 0.04);
 const kuiperDust = makeDust(700, 11, r => 42 + 5.5 * r(), 0.06, 22, [0.85, 0.62, 0.5], 0.03);
 
-/* ---------- Rocks: real 3D boulders among the points, seen only up close ---------- */
-// Lumpy "potatoes" like Eros, Itokawa or Bennu: a sphere pushed out and in by random bumps and dents, lit by the Sun.
-// Enlarged and crowded for the eye (real neighbours are ~1 million km apart) — the belt cards say so.
-function rockGeometry(seed) {
+/* ---------- Rocks: a stream of real 3D boulders, built the first time the camera comes into the belt ---------- */
+// Lumpy bodies like Eros, Itokawa or Bennu: low hills from 3D noise, bowl craters with raised rims, a grey-brown mottled
+// surface with fine grit (a bump map drawn here, no files), lit by the Sun. They fill one stretch of the belt — the one
+// the «Пояс астероїдів» flight shows, looking along the belt towards Jupiter — and fly their own orbits like the points.
+// Enlarged and crowded for the eye (real neighbours are ~1 million km apart): the belt card says so.
+const rockNoise = (() => {
+  const P = new Uint8Array(512); let sd = 77;
+  for (let i = 0; i < 256; i++) P[i] = i;
+  for (let i = 255; i > 0; i--) { sd = sd * 16807 % 2147483647; const j = sd % (i + 1); [P[i], P[j]] = [P[j], P[i]]; }
+  for (let i = 0; i < 256; i++) P[i + 256] = P[i];
+  const fade = t => t * t * (3 - 2 * t), h = (x, y, z) => P[P[P[x & 255] + (y & 255)] + (z & 255)] / 255;
+  const n3 = (x, y, z) => {
+    const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), u = fade(x - X), v = fade(y - Y), w = fade(z - Z);
+    const l = (a, b, t) => a + (b - a) * t;
+    return l(l(l(h(X, Y, Z), h(X + 1, Y, Z), u), l(h(X, Y + 1, Z), h(X + 1, Y + 1, Z), u), v),
+             l(l(h(X, Y, Z + 1), h(X + 1, Y, Z + 1), u), l(h(X, Y + 1, Z + 1), h(X + 1, Y + 1, Z + 1), u), v), w) * 2 - 1;
+  };
+  return (x, y, z, oct) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < oct; i++) { s += a * n3(x * f, y * f, z * f); a *= 0.5; f *= 2.03; } return s; };
+})();
+// the surface texture: mottled albedo and a bump map with small craters and grit, seamless (from 3D noise on the sphere)
+function rockTextures() {
+  const W = 512, H = 256, cA = document.createElement("canvas"), cB = document.createElement("canvas");
+  cA.width = cB.width = W; cA.height = cB.height = H;
+  const gA = cA.getContext("2d"), gB = cB.getContext("2d"), iA = gA.createImageData(W, H), iB = gB.createImageData(W, H);
+  let sd = 31; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+  const cr = Array.from({ length: 140 }, () => { const z = rnd() * 2 - 1, t = TAU * rnd(), q = Math.sqrt(1 - z * z); return [q * Math.cos(t), z, q * Math.sin(t), 0.03 + 0.12 * Math.pow(rnd(), 2.5)]; });
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const th = (y + 0.5) / H * Math.PI, ph = (x + 0.5) / W * TAU, dx = Math.sin(th) * Math.cos(ph), dy = Math.cos(th), dz = Math.sin(th) * Math.sin(ph);
+    let hgt = rockNoise(dx * 5, dy * 5, dz * 5, 4) * 0.5 + rockNoise(dx * 12, dy * 12, dz * 12, 2) * 0.18, alb = 0.62 + 0.16 * rockNoise(dx * 3 + 9, dy * 3, dz * 3, 3);
+    for (const [cx, cy, cz, r] of cr) {
+      const d = Math.acos(Math.min(1, dx * cx + dy * cy + dz * cz)) / r;
+      if (d < 1.4) { hgt += d < 1 ? -0.8 * (1 - d * d) : 0.35 * Math.exp(-(((d - 1) / 0.18) ** 2)); if (d < 0.9) alb -= 0.06 * (1 - d); if (d > 0.9 && d < 1.2) alb += 0.04; }
+    }
+    const k = (y * W + x) * 4, hv = Math.max(0, Math.min(255, 128 + hgt * 110)), av = Math.max(0, Math.min(255, alb * 255));
+    iB.data[k] = iB.data[k + 1] = iB.data[k + 2] = hv; iB.data[k + 3] = 255;
+    iA.data[k] = av; iA.data[k + 1] = av * 0.97; iA.data[k + 2] = av * 0.93; iA.data[k + 3] = 255;
+  }
+  gA.putImageData(iA, 0, 0); gB.putImageData(iB, 0, 0);
+  const tA = new THREE.CanvasTexture(cA), tB = new THREE.CanvasTexture(cB);
+  tA.encoding = THREE.sRGBEncoding; tA.anisotropy = tB.anisotropy = 4;
+  return [tA, tB];
+}
+// the shape: hills from 3D noise, a few big bowl craters with rims, stretched like a potato
+function rockGeometry(seed, wSeg, hSeg) {
   let sd = seed;
   const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
-  const g = new THREE.SphereGeometry(1, 20, 14), p = g.attributes.position, v = new THREE.Vector3();
-  const bumps = Array.from({ length: 9 }, () => [new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), 0.12 + 0.28 * rnd(), 3 + 10 * rnd(), rnd() < 0.35 ? -1 : 1]);
-  const squash = [0.75 + 0.5 * rnd(), 0.6 + 0.3 * rnd(), 0.5 + 0.3 * rnd()];
-  const col = new Float32Array(p.count * 3);
+  const g = new THREE.SphereGeometry(1, wSeg, hSeg), p = g.attributes.position, v = new THREE.Vector3();
+  const off = [rnd() * 50, rnd() * 50, rnd() * 50], amp = 0.22 + 0.2 * rnd();
+  const cr = Array.from({ length: 3 + Math.floor(rnd() * 5) }, () => [new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), 0.25 + 0.35 * rnd(), 0.12 + 0.12 * rnd()]);
+  const sq = [1, 0.62 + 0.3 * rnd(), 0.5 + 0.3 * rnd()];
   for (let k = 0; k < p.count; k++) {
     v.fromBufferAttribute(p, k).normalize();
-    let r = 1, dent = 0;
-    for (const [c, h, sharp, sign] of bumps) { const w = Math.pow(Math.max(0, v.dot(c)), sharp); r += sign * h * w; if (sign < 0) dent += w; }
-    p.setXYZ(k, v.x * r * squash[0], v.y * r * squash[1], v.z * r * squash[2]);
-    const shade = 0.78 + 0.22 * Math.min(1, r) - 0.25 * Math.min(1, dent);
-    col.set([shade, shade, shade], k * 3);
+    let r = 1 + amp * rockNoise(v.x * 1.4 + off[0], v.y * 1.4 + off[1], v.z * 1.4 + off[2], 4) + 0.05 * rockNoise(v.x * 5 + off[1], v.y * 5, v.z * 5, 3);
+    for (const [c, rad, depth] of cr) {
+      const d = Math.acos(Math.min(1, v.dot(c))) / rad;
+      if (d < 1.5) r += d < 1 ? -depth * (1 - d * d) : depth * 0.35 * Math.exp(-(((d - 1) / 0.2) ** 2));
+    }
+    p.setXYZ(k, v.x * r * sq[0], v.y * r * sq[1], v.z * r * sq[2]);
   }
-  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();
   return g;
 }
-const ROCK_TYPES = [[0.62, 0.55, 0.47], [0.42, 0.41, 0.4], [0.55, 0.53, 0.52], [0.5, 0.4, 0.34]];   // S, C, M, D (Trojans)
-const beltRocks = (() => {
+const ROCK_TYPES = [[0.78, 0.68, 0.56], [0.5, 0.48, 0.46], [0.7, 0.69, 0.7], [0.62, 0.48, 0.4]];   // S, C, M, D (Trojans)
+const jdNowAtLoad = Date.now() / 864e5 + 2440587.5;
+// the stretch of the belt the rocks fill: from 45° behind Jupiter (now) towards it
+const ROCK_LON = (JUP_L0 + JUP_N * (jdNowAtLoad - J2000) - 45) * DEG;
+let beltRocks = null;
+function buildRocks() {
   let sd = 424242;
   const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(TAU * rnd());
   const rayleigh = s => s * Math.sqrt(-2 * Math.log(rnd() + 1e-12));
+  const k = typeof eco !== "undefined" && eco ? 0.45 : 1, days = jdNowAtLoad - J2000;
   const rocks = [];
-  for (let k = 0; k < 760; k++) {
-    const troj = k >= 620, a = troj ? 5.2026 : mainBeltA(rnd);
+  const nBig = Math.round(150 * k), nSmall = Math.round(1700 * k);
+  for (let j = 0; j < nBig + nSmall; j++) {
+    const big = j < nBig, a = 2.35 + 0.75 * rnd(), n = 0.9856076686 / Math.pow(a, 1.5) * DEG;
+    const Lnow = ROCK_LON + gauss() * 22 * DEG;
     rocks.push({
-      a, e: troj ? rayleigh(0.05) : Math.min(0.25, rayleigh(0.1)), i: (troj ? rayleigh(9) : rayleigh(5.5)) * DEG, node: TAU * rnd(), peri: TAU * rnd(),
-      L0: troj ? (JUP_L0 + (rnd() < 0.62 ? 60 : -60) + (rnd() - 0.5) * 30) * DEG : TAU * rnd(),
-      n: (troj ? JUP_N : 0.9856076686 / Math.pow(a, 1.5)) * DEG,
-      size: 0.05 + 0.42 * Math.pow(rnd(), 3.5), spin: 0.05 + 0.3 * rnd(), axis: new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(),
-      stretch: new THREE.Vector3(1, 0.8 + 0.4 * rnd(), 0.8 + 0.4 * rnd()), type: troj ? 3 : (rnd() < 0.08 ? 2 : rnd() < 0.6 - 0.25 * (a - 2.2) ? 0 : 1),
+      a, e: rayleigh(0.04), i: rayleigh(2.2) * DEG, node: TAU * rnd(), peri: TAU * rnd(), L0: Lnow - n * days, n,
+      size: big ? 0.1 + 0.22 * Math.pow(rnd(), 2) : 0.015 + 0.07 * Math.pow(rnd(), 3),
+      spin: 0.04 + 0.25 * rnd(), axis: new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), q0: TAU * rnd(),
+      type: rnd() < 0.07 ? 2 : rnd() < 0.62 - 0.3 * (a - 2.35) ? 0 : 1, big,
     });
   }
-  const meshes = [0, 1, 2, 3, 4].map(v => {
-    const list = rocks.filter((_, k) => k % 5 === v);
-    const m = new THREE.InstancedMesh(rockGeometry(9001 + v * 77), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }), list.length);
-    list.forEach((r, k) => { const c = ROCK_TYPES[r.type]; m.setColorAt(k, new THREE.Color(c[0] * (0.85 + 0.3 * rnd()), c[1] * (0.85 + 0.3 * rnd()), c[2] * (0.85 + 0.3 * rnd()))); });
-    m.frustumCulled = false;
-    scene.add(m);
-    return { m, list };
-  });
-  return { meshes };
-})();
+  const [map, bump] = rockTextures();
+  const mat = new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 0.035, roughness: 0.95, metalness: 0 });
+  const meshes = [];
+  for (const [big, shapes, seg] of [[true, 4, [44, 30]], [false, 4, [18, 13]]]) {
+    for (let v = 0; v < shapes; v++) {
+      const list = rocks.filter((r, j) => r.big === big && j % shapes === v);
+      if (!list.length) continue;
+      const m = new THREE.InstancedMesh(rockGeometry(9001 + v * 77 + (big ? 0 : 500), seg[0], seg[1]), mat, list.length);
+      list.forEach((r, j) => { const c = ROCK_TYPES[r.type], t = 0.85 + 0.3 * rnd(); m.setColorAt(j, new THREE.Color(c[0] * t, c[1] * t, c[2] * t)); });
+      m.frustumCulled = false;
+      scene.add(m);
+      meshes.push({ m, list });
+    }
+  }
+  beltRocks = { meshes };
+}
 const rockM = new THREE.Matrix4(), rockQ = new THREE.Quaternion(), rockP = new THREE.Vector3(), rockS = new THREE.Vector3();
 function placeRocks(days) {
   const now = performance.now() / 1000;
@@ -245,14 +298,16 @@ function placeRocks(days) {
     list.forEach((r, k) => {
       const M = (r.L0 + r.n * days - r.peri) % TAU;
       let E = M + r.e * Math.sin(M);
-      for (let it = 0; it < 4; it++) E -= (E - r.e * Math.sin(E) - M) / (1 - r.e * Math.cos(E));
+      for (let it = 0; it < 3; it++) E -= (E - r.e * Math.sin(E) - M) / (1 - r.e * Math.cos(E));
       const xp = r.a * (Math.cos(E) - r.e), yp = r.a * Math.sqrt(1 - r.e * r.e) * Math.sin(E);
       const w = r.peri - r.node, cw = Math.cos(w), sw = Math.sin(w), cn = Math.cos(r.node), sn = Math.sin(r.node), ci = Math.cos(r.i), si = Math.sin(r.i);
       const x1 = xp * cw - yp * sw, y1 = xp * sw + yp * cw;
       const X = x1 * cn - y1 * ci * sn, Y = x1 * sn + y1 * ci * cn, Z = y1 * si, R = Math.hypot(X, Y, Z), f = sceneDist(R) / R;
       rockP.set(X * f, Z * f, -Y * f);
-      rockQ.setFromAxisAngle(r.axis, r.spin * now);
-      rockS.copy(r.stretch).multiplyScalar(r.size);
+      rockQ.setFromAxisAngle(r.axis, r.q0 + r.spin * now);
+      // a rock right by the camera would fill the screen: it steps aside (shrinks away) as the camera comes
+      const dc = camera.position.distanceTo(rockP);
+      rockS.setScalar(r.size * Math.min(1, Math.max(0, (dc - 0.6) / 1.4)));
       m.setMatrixAt(k, rockM.compose(rockP, rockQ, rockS));
     });
     m.instanceMatrix.needsUpdate = true;
@@ -274,8 +329,9 @@ function updateBelts(jd, dt) {
   }
   const h = renderer.domElement.height / (2 * Math.tan(camera.fov * DEG / 2));
   for (const d of [beltDust, kuiperDust]) { d.material.uniforms.uScale.value = h; d.material.uniforms.uOp.value = asteroidBelt.material.opacity * beltFade; }
-  const rocksOn = beltFade > 0.5 && asteroidBelt.visible;
-  for (const { m } of beltRocks.meshes) m.visible = rocksOn;
+  const rocksOn = beltFade > 0.5 && asteroidBelt.visible && camera.position.length() < 120;
+  if (rocksOn && !beltRocks) buildRocks();
+  if (beltRocks) for (const { m } of beltRocks.meshes) m.visible = rocksOn;
   if (rocksOn) placeRocks(jd - J2000);
 }
 
@@ -331,11 +387,10 @@ function showBelt(id) {
   state.mode = "overview"; state.index = -1;
   const k = Math.max(1, 1.5 / (innerWidth / innerHeight));
   if (id === "asteroid-belt") {
-    // into the belt: a point on it beside the camera's side, seen from just outside and above, looking along it
-    const az = Math.atan2(camera.position.z, camera.position.x) + 0.35, R = sceneDist(2.75);
-    const P = new THREE.Vector3(Math.cos(az) * R, 0, Math.sin(az) * R);
-    const off = new THREE.Vector3(-Math.sin(az), 0, Math.cos(az)).multiplyScalar(-9 * k).add(new THREE.Vector3(Math.cos(az), 0, Math.sin(az)).multiplyScalar(4 * k)).add(new THREE.Vector3(0, 2.6 * k, 0));
-    startFlight(() => P, off, 2400, null);
+    // into the rock stream: the camera inside the belt, looking along it towards Jupiter, the Sun to one side
+    const at = (lon, au, y) => new THREE.Vector3(Math.cos(lon) * sceneDist(au), y, -Math.sin(lon) * sceneDist(au));
+    const P = at(ROCK_LON + 14 * DEG, 2.72, 0), C = at(ROCK_LON - 18 * DEG, 2.5, 2.2);
+    startFlight(() => P, C.sub(P), 2600, null);
   } else startFlight(() => ORIGIN, new THREE.Vector3(info.cam[0] * k, info.cam[1] * k, info.cam[2] * k), 2000, null);
   renderInfo(null);
   $("kind").textContent = info.kind;
