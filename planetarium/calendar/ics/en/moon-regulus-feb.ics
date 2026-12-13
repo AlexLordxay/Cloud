@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:moon-regulus-feb@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270220T193000Z
+DTEND:20270220T210000Z
+SUMMARY:The Moon and Regulus — Nebozvid
+DESCRIPTION:20 February\, ~22:00. Regulus is the brightest star in Leo. This winter Jupiter and Mars are in Leo too\, so the constellation is unusually bright.\n\nnebozvid.com.ua/calendar/?lang=en#moon-regulus-feb
+URL:https://nebozvid.com.ua/calendar/?lang=en#moon-regulus-feb
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:The Moon and Regulus
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

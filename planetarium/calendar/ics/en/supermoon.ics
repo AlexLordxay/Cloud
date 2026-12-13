@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:supermoon@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20261224T140000Z
+DTEND:20261224T160000Z
+SUMMARY:Supermoon on Christmas Eve — Nebozvid
+DESCRIPTION:24 December\, rises at 16:05. Full Moon is at 03:28\, and seven hours later the Moon passes the closest point of its orbit. In the evening look for it low in the north-east: near the horizon it looks enormous. *Compared with the smallest full Moon of the year.\n\nnebozvid.com.ua/calendar/?lang=en#supermoon
+URL:https://nebozvid.com.ua/calendar/?lang=en#supermoon
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Supermoon on Christmas Eve
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

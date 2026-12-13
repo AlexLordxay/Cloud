@@ -366,12 +366,12 @@ function showWelcome() {
 }
 
 // What's new (version 1.1: the sky calendar): a card once per version, then the first-visit hints as before.
-// The calendar is in Ukrainian only for now, so the English site skips it (and its links).
+// Both languages: the English site opens the English calendar (calendar/?lang=en, events_en.json).
 const NEWS_KEY = "planetarium.news", NEWS_VER = "1.1";
 function showIntro() {
   let seen = null;
   try { seen = localStorage.getItem(NEWS_KEY); } catch (e) { /* storage blocked: show it */ }
-  if (EN_ON || seen === NEWS_VER) { showWelcome(); return; }
+  if (seen === NEWS_VER) { showWelcome(); return; }
   const box = $("news"), back = $("newsBack");
   box.hidden = back.hidden = false;
   requestAnimationFrame(() => requestAnimationFrame(() => { box.classList.add("show"); back.classList.add("show"); }));
@@ -393,10 +393,12 @@ function showIntro() {
 // The nearest sky event (calendar/events.json) under the date; it links straight to that event in the calendar.
 // Night events ("13–14") count as tonight until the morning after; anniversaries and Moon quarters are skipped.
 function nextEvent() {
-  if (EN_ON) { $("calLink").hidden = true; return; }
-  fetch("calendar/events.json").then(r => r.json()).then(list => {
+  const cal = EN_ON ? "calendar/?lang=en" : "calendar/";   // ?lang keeps English even when storage is blocked
+  $("calLink").href = $("newsGo").href = cal;
+  fetch(EN_ON ? "calendar/events_en.json" : "calendar/events.json").then(r => r.json()).then(list => {
     const now = new Date(), d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const MG = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
+    const MG = EN_ON ? ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+      : ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
     let best = null, days = 0;
     for (const e of list) {
       if (e.yr || /^q[13]-/.test(e.id)) continue;
@@ -405,13 +407,13 @@ function nextEvent() {
     }
     if (!best) return;
     const night = best.w.includes("→");
-    const when = days < 0 ? "цієї ночі" : days === 0 ? (night ? "сьогодні вночі" : "сьогодні") : days === 1 ? (night ? "завтра вночі" : "завтра") : best.dt[2] + " " + MG[best.dt[1] - 1];
+    const when = T(days < 0 ? "цієї ночі" : days === 0 ? (night ? "сьогодні вночі" : "сьогодні") : days === 1 ? (night ? "завтра вночі" : "завтра") : "") || best.dt[2] + " " + MG[best.dt[1] - 1];
     const el = $("nextEv");
     el.innerHTML = '<i aria-hidden="true">✦</i><b></b><span></span><em aria-hidden="true">›</em>';
     el.querySelector("b").textContent = best.t;
     el.querySelector("span").textContent = "· " + when;
-    el.href = "calendar/#" + best.id;
-    el.setAttribute("aria-label", "Найближча подія: " + best.t + ", " + when + ". Відкрити календар неба");
+    el.href = cal + "#" + best.id;
+    el.setAttribute("aria-label", T("Найближча подія: {0}, {1}. Відкрити календар неба", best.t, when));
     el.hidden = false;
   }).catch(() => { /* no calendar: nothing under the date */ });
 }

@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:mars@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270219T180000Z
+DTEND:20270219T210000Z
+SUMMARY:Mars at opposition — Nebozvid
+DESCRIPTION:19 February\, all night. This time Mars is far from the Sun\, so it looks small in a telescope. But to the naked eye it's a bright orange “star” you can't mistake.\n\nnebozvid.com.ua/calendar/?lang=en#mars
+URL:https://nebozvid.com.ua/calendar/?lang=en#mars
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Mars at opposition
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

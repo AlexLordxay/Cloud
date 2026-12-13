@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:solstice@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20261221T205000Z
+DTEND:20261221T210000Z
+SUMMARY:Winter solstice — Nebozvid
+DESCRIPTION:21 December\, 22:50. From this day on the days start to grow: by seconds at first\, and by minutes a day in January.\n\nnebozvid.com.ua/calendar/?lang=en#solstice
+URL:https://nebozvid.com.ua/calendar/?lang=en#solstice
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Winter solstice
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

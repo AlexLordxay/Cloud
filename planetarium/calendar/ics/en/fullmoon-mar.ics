@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:fullmoon-mar@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270322T164000Z
+DTEND:20270322T184000Z
+SUMMARY:Full Moon — Nebozvid
+DESCRIPTION:22 March\, rises at 18:37. Even ordinary binoculars show the dark “seas”\, the bright highlands and the rays from the crater Tycho near the bottom of the disc.\n\nnebozvid.com.ua/calendar/?lang=en#fullmoon-mar
+URL:https://nebozvid.com.ua/calendar/?lang=en#fullmoon-mar
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Full Moon
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

@@ -662,4 +662,25 @@ Object.assign(EN, {
   "Відкриття, 1995": "Discovery, 1995",
   "Найкраще видно, березень 1997": "Best seen, March 1997",
   "Найближче до Сонця, 1997": "Closest to the Sun, 1997",
+
+  /* ---------- The sky calendar: the menu link, the next event under the date, the «What's new» card ---------- */
+  "Календар неба": "Sky calendar",
+  "Оновлення 1.1": "Update 1.1",
+  "Що нового": "What's new",
+  "Що й коли видно з України: метеорні потоки, фази Місяця, Місяць поруч із планетами, затемнення й дати з історії космонавтики.":
+    "What you can see from Ukraine, and when: meteor showers, Moon phases, the Moon next to planets, eclipses and dates from the history of spaceflight.",
+  "Торкніться будь-якої дати": "Tap any date",
+  "— вона відкриється великою карткою: коли, куди дивитися й як зняти на телефон.": "— it opens as a big card: when, where to look and how to photograph it with a phone.",
+  "«Додати в календар»": "“Add to calendar”",
+  "— телефон сам нагадає про подію.": "— your phone will remind you about the event.",
+  "Найближча подія": "The next event",
+  "тепер завжди під датою вгорі.": "is now always under the date at the top.",
+  "Відкрити календар": "Open the calendar",
+  "Пізніше": "Later",
+  "сьогодні": "today",
+  "сьогодні вночі": "tonight",
+  "цієї ночі": "tonight",
+  "завтра": "tomorrow",
+  "завтра вночі": "tomorrow night",
+  "Найближча подія: {0}, {1}. Відкрити календар неба": "Next event: {0}, {1}. Open the sky calendar",
 });

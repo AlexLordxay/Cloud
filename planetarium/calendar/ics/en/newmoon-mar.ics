@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:newmoon-mar@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270308T180000Z
+DTEND:20270308T210000Z
+SUMMARY:New Moon — Nebozvid
+DESCRIPTION:8 March and a few nights around it. The last chance this spring to see the winter constellations in a dark sky: Orion already sets early in the west.\n\nnebozvid.com.ua/calendar/?lang=en#newmoon-mar
+URL:https://nebozvid.com.ua/calendar/?lang=en#newmoon-mar
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:New Moon
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

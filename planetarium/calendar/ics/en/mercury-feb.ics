@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:mercury-feb@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270203T153000Z
+DTEND:20270203T161500Z
+SUMMARY:Mercury in the evening — Nebozvid
+DESCRIPTION:3 February\, after sunset. Look for a bright “star” above the western horizon half an hour after sunset. Any evening from 30 January to 8 February will do.\n\nnebozvid.com.ua/calendar/?lang=en#mercury-feb
+URL:https://nebozvid.com.ua/calendar/?lang=en#mercury-feb
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Mercury in the evening
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

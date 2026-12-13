@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:fullmoon-jan@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270122T142000Z
+DTEND:20270122T162000Z
+SUMMARY:Big full Moon — Nebozvid
+DESCRIPTION:22 January\, rises at 16:27. The Moon passes the closest point of its orbit 15 hours before full Moon. In winter the full Moon climbs higher than at any other time of year and lights up the snow almost like a street lamp.\n\nnebozvid.com.ua/calendar/?lang=en#fullmoon-jan
+URL:https://nebozvid.com.ua/calendar/?lang=en#fullmoon-jan
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Big full Moon
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

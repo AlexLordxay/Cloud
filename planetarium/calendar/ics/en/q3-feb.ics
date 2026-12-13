@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:q3-feb@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270228T034500Z
+DTEND:20270228T044500Z
+SUMMARY:Last quarter — Nebozvid
+DESCRIPTION:28 February\, 07:17. Until the new Moon on 8 March the evenings are dark — a good time for the galaxies of Leo and Ursa Major through a telescope.\n\nnebozvid.com.ua/calendar/?lang=en#q3-feb
+URL:https://nebozvid.com.ua/calendar/?lang=en#q3-feb
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Last quarter
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:newmoon-jan@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270107T170000Z
+DTEND:20270107T210000Z
+SUMMARY:New Moon — Nebozvid
+DESCRIPTION:7 January and a few nights around it. Without the Moon the sky is at its darkest. With binoculars\, look in the west for a misty smudge — the Andromeda Galaxy\, 2.5 million light years away.\n\nnebozvid.com.ua/calendar/?lang=en#newmoon-jan
+URL:https://nebozvid.com.ua/calendar/?lang=en#newmoon-jan
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:New Moon
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

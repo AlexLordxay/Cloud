@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:ursids@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20261222T010000Z
+DTEND:20261222T040000Z
+SUMMARY:Ursids — Nebozvid
+DESCRIPTION:night of 21 → 22 December. The peak falls in the daytime on 22 December\, so look before dawn on the 22nd or that evening. The radiant is near the Little Dipper\, in the north: stand with your back to the Moon.\n\nnebozvid.com.ua/calendar/?lang=en#ursids
+URL:https://nebozvid.com.ua/calendar/?lang=en#ursids
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Ursids
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

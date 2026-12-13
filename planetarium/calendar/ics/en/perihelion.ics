@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:perihelion@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270103T020700Z
+DTEND:20270103T021700Z
+SUMMARY:Earth closest to the Sun — Nebozvid
+DESCRIPTION:3 January\, 04:07. Winter isn't caused by our distance from the Sun but by the tilt of Earth's axis: in winter the Sun shines on us at a slant.\n\nnebozvid.com.ua/calendar/?lang=en#perihelion
+URL:https://nebozvid.com.ua/calendar/?lang=en#perihelion
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Earth closest to the Sun
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

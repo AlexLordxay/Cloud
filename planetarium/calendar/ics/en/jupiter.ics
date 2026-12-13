@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:jupiter@nebozvid.com.ua
+DTSTAMP:20261213T230525Z
+DTSTART:20270211T180000Z
+DTEND:20270211T210000Z
+SUMMARY:Jupiter at opposition — Nebozvid
+DESCRIPTION:11 February\, all night. It rises at sunset and shines all night. Through binoculars you can see four moons that change places every night.\n\nnebozvid.com.ua/calendar/?lang=en#jupiter
+URL:https://nebozvid.com.ua/calendar/?lang=en#jupiter
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Jupiter at opposition
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR
