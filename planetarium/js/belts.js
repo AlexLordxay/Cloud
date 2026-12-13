@@ -112,9 +112,9 @@ function rockColour(a, rnd) {
 }
 
 const asteroidBelt = makeBelt({
-  seed: 20261213, radius: 90, ref: 420, gain: 0.8,
+  seed: 20261213, radius: 90, ref: 420, gain: 0.7,
   groups: [
-    { n: 7000, make: ({ rnd, rayleigh }) => {
+    { n: 5000, make: ({ rnd, rayleigh }) => {
       const a = mainBeltA(rnd);
       let e = Math.min(0.32, rayleigh(0.11));
       if (a * (1 - e) < 1.75) e = 1 - 1.75 / a;                                 // Mars clears what comes closer
@@ -124,37 +124,37 @@ const asteroidBelt = makeBelt({
       const a = 1.8 + 0.2 * rnd();
       return { a, e: rayleigh(0.06), i: 16 + 18 * rnd(), node: 360 * rnd(), peri: 360 * rnd(), L0: 360 * rnd(), size: speck(rnd), c: shade(BCOL.S, 0.9 + 0.3 * rnd()) };
     } },
-    { n: 700, make: ({ rnd, rayleigh, gauss }) => {                            // Hildas: 3:2 with Jupiter, ϖ = 3λJ − 2λ
+    { n: 350, make: ({ rnd, rayleigh, gauss }) => {                            // Hildas: 3:2 with Jupiter, ϖ = 3λJ − 2λ
       const L0 = 360 * rnd();
       return { a: 3.97, n: JUP_N * 1.5, e: 0.12 + 0.14 * rnd(), i: Math.min(25, rayleigh(7)), node: 360 * rnd(),
-        peri: 3 * JUP_L0 - 2 * L0 + gauss() * 12, L0, size: speck(rnd), c: shade(BCOL.D, 0.8 + 0.4 * rnd()) };
+        peri: 3 * JUP_L0 - 2 * L0 + gauss() * 12, L0, size: speck(rnd), c: shade(BCOL.D, 0.55 + 0.3 * rnd()) };
     } },
-    { n: 2000, make: ({ rnd, rayleigh, gauss }) => {                           // Trojans: Jupiter's orbit, ±60°
+    { n: 1200, make: ({ rnd, rayleigh, gauss }) => {                           // Trojans: Jupiter's orbit, ±60°
       const lead = rnd() < 0.62, L0 = JUP_L0 + (lead ? 60 : -60) + gauss() * 13;
       return { a: 5.2026 + gauss() * 0.06, n: JUP_N, e: Math.min(0.2, rayleigh(0.06)), i: Math.min(35, rayleigh(11)), node: 360 * rnd(),
-        peri: 360 * rnd(), L0, size: speck(rnd), c: shade(BCOL.D, 0.75 + 0.4 * rnd()) };
+        peri: 360 * rnd(), L0, size: speck(rnd), c: shade(BCOL.D, 0.55 + 0.3 * rnd()) };
     } },
   ],
 });
 // mean motions: the shader takes the elements' own unless given (n); the Hildas' and Trojans' are tied to Jupiter's
 const kuiperBelt = makeBelt({
-  seed: 1992, radius: 260, ref: 700, gain: 1.05,
+  seed: 1992, radius: 260, ref: 700, gain: 0.78,
   groups: [
-    { n: 2600, make: ({ rnd, rayleigh }) => {                                  // cold classicals: the kernel near 44 AU
+    { n: 2000, make: ({ rnd, rayleigh }) => {                                  // cold classicals: the kernel near 44 AU
       const a = rnd() < 0.45 ? 43.6 + rayleigh(0.35) * (rnd() < 0.5 ? 1 : -1) : 42.4 + 5.3 * rnd();
       return { a, e: rayleigh(0.035), i: rayleigh(2.2), node: 360 * rnd(), peri: 360 * rnd(), L0: 360 * rnd(), size: speck(rnd), c: shade(BCOL.redIce, 0.7 + 0.4 * rnd()) };
     } },
-    { n: 1700, make: ({ rnd, rayleigh }) => {                                  // hot classicals: tilted, greyer
+    { n: 900, make: ({ rnd, rayleigh }) => {                                   // hot classicals: tilted, greyer
       const a = 40.5 + 7 * rnd();
       return { a, e: Math.min(0.24, rayleigh(0.08)), i: Math.min(40, rayleigh(13)), node: 360 * rnd(), peri: 360 * rnd(), L0: 360 * rnd(),
         size: speck(rnd), c: shade(rnd() < 0.3 ? BCOL.blueIce : BCOL.greyIce, 0.7 + 0.4 * rnd()) };
     } },
-    { n: 1200, make: ({ rnd, rayleigh, gauss }) => {                           // plutinos: 3:2 with Neptune, ϖ = 3λ − 2λN − 180°
+    { n: 800, make: ({ rnd, rayleigh, gauss }) => {                            // plutinos: 3:2 with Neptune, ϖ = 3λ − 2λN − 180°
       const L0 = 360 * rnd();
       return { a: 39.45, n: NEP_N * 2 / 3, e: 0.1 + 0.18 * rnd(), i: Math.min(30, rayleigh(10)), node: 360 * rnd(),
         peri: 3 * L0 - 2 * NEP_L0 - 180 + gauss() * 25, L0, size: speck(rnd), c: shade(rnd() < 0.5 ? BCOL.greyIce : BCOL.redIce, 0.7 + 0.4 * rnd()) };
     } },
-    { n: 700, make: ({ rnd, rayleigh }) => {                                   // scattered disk: far, stretched, tilted
+    { n: 150, make: ({ rnd, rayleigh }) => {                                   // scattered disk: far, stretched, tilted
       const q = 32 + 8 * rnd(), a = 50 + 60 * Math.pow(rnd(), 1.5);
       return { a, e: 1 - q / a, i: Math.min(45, rayleigh(15)), node: 360 * rnd(), peri: 360 * rnd(), L0: 360 * rnd(), size: speck(rnd), c: shade(BCOL.greyIce, 0.6 + 0.4 * rnd()) };
     } },
@@ -187,8 +187,8 @@ function makeDust(n, seed, aOf, thick, size, col, alpha) {
   scene.add(p);
   return p;
 }
-const beltDust = makeDust(900, 7, mainBeltA, 0.07, 7, [1.0, 0.8, 0.56], 0.04);
-const kuiperDust = makeDust(700, 11, r => 42 + 5.5 * r(), 0.06, 22, [0.85, 0.62, 0.5], 0.03);
+const beltDust = makeDust(900, 7, mainBeltA, 0.05, 6, [1.0, 0.8, 0.56], 0.032);
+const kuiperDust = makeDust(500, 11, r => 42.5 + 4.5 * r(), 0.035, 16, [0.85, 0.66, 0.56], 0.015);
 
 /* ---------- Rocks: a stream of real 3D boulders, built the first time the camera comes into the belt ---------- */
 // Lumpy bodies like Eros, Itokawa or Bennu: low hills from 3D noise, bowl craters with raised rims, a grey-brown mottled
@@ -314,12 +314,12 @@ function placeRocks(days) {
   }
 }
 
-// Near another planet the belts step back to a faint trace (they would only clutter the view); in the overview, by
-// Ceres or by Jupiter (its Trojans) they stay.
+// Near a planet the belts step back to a faint trace (they would only clutter the view): by Jupiter a little more
+// of them stays; in the overview and by Ceres (it lives in the belt) they are whole.
 let beltFade = 1;
 function updateBelts(jd, dt) {
   const b = state.index >= 0 ? BODIES[state.index] : null;
-  const want = !b || ["ceres", "jupiter", "io", "europa", "ganymede", "callisto"].includes(b.id) ? 1 : 0.06;
+  const want = !b || b.id === "ceres" ? 1 : ["jupiter", "io", "europa", "ganymede", "callisto"].includes(b.id) ? 0.2 : 0.06;
   beltFade += (want - beltFade) * Math.min(1, (dt || 0.016) * 2.5);
   for (const p of [asteroidBelt, kuiperBelt]) {
     const u = p.material.uniforms;
@@ -329,7 +329,7 @@ function updateBelts(jd, dt) {
   }
   const h = renderer.domElement.height / (2 * Math.tan(camera.fov * DEG / 2));
   for (const d of [beltDust, kuiperDust]) { d.material.uniforms.uScale.value = h; d.material.uniforms.uOp.value = asteroidBelt.material.opacity * beltFade; }
-  const rocksOn = beltFade > 0.5 && asteroidBelt.visible && camera.position.length() < 120;
+  const rocksOn = beltFade > 0.5 && asteroidBelt.visible && camera.position.length() < 120 && (!b || b.id === "ceres");
   if (rocksOn && !beltRocks) buildRocks();
   if (beltRocks) for (const { m } of beltRocks.meshes) m.visible = rocksOn;
   if (rocksOn) placeRocks(jd - J2000);
