@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:moon-jupiter-dec@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20261227T210000Z
+DTEND:20261227T223000Z
+SUMMARY:Місяць\, Юпітер і Регул — Небозвід
+DESCRIPTION:27 грудня\, ~23:40. Над Місяцем — найяскравіша «зоря»\, яка не мерехтить: це Юпітер. Поруч блакитнуватий Регул\, серце Лева.\n\nnebozvid.com.ua/calendar/#moon-jupiter-dec
+URL:https://nebozvid.com.ua/calendar/#moon-jupiter-dec
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Місяць\, Юпітер і Регул
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

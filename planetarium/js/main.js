@@ -97,10 +97,12 @@ const SLUG = { cg67p: "67p" };
 function linkTarget(hash) {
   const k = decodeURIComponent((hash || "").replace(/^#/, "")).toLowerCase();
   if (!k) return null;
+  if (BELT_INFO[k]) return { belt: k };
   if (LINKS[k]) return LINKS[k];
   return byId[k] ? { body: k } : null;
 }
 function openLink(t) {
+  if (t.belt) { showBelt(t.belt); return; }
   state.linkZoom = t.zoom ? t : null;
   if (t.date) jumpTo(Date.parse(t.date), t.rate, t.label);
   focusBody(byId[t.body].index);
@@ -363,6 +365,57 @@ function showWelcome() {
   welcomeClose = close;
 }
 
+// What's new (version 1.1: the sky calendar): a card once per version, then the first-visit hints as before.
+// The calendar is in Ukrainian only for now, so the English site skips it (and its links).
+const NEWS_KEY = "planetarium.news", NEWS_VER = "1.1";
+function showIntro() {
+  let seen = null;
+  try { seen = localStorage.getItem(NEWS_KEY); } catch (e) { /* storage blocked: show it */ }
+  if (EN_ON || seen === NEWS_VER) { showWelcome(); return; }
+  const box = $("news"), back = $("newsBack");
+  box.hidden = back.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => { box.classList.add("show"); back.classList.add("show"); }));
+  const save = () => { try { localStorage.setItem(NEWS_KEY, NEWS_VER); } catch (e) { /* not saved */ } };
+  let gone = false;
+  const close = () => {
+    if (gone) return;
+    gone = true; save();
+    box.classList.remove("show"); back.classList.remove("show");
+    setTimeout(() => { box.hidden = back.hidden = true; showWelcome(); }, reduceMotion ? 0 : 500);
+  };
+  $("newsClose").addEventListener("click", close);
+  $("newsLater").addEventListener("click", close);
+  back.addEventListener("click", close);
+  $("newsGo").addEventListener("click", save);
+  addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+}
+
+// The nearest sky event (calendar/events.json) under the date; it links straight to that event in the calendar.
+// Night events ("13–14") count as tonight until the morning after; anniversaries and Moon quarters are skipped.
+function nextEvent() {
+  if (EN_ON) { $("calLink").hidden = true; return; }
+  fetch("calendar/events.json").then(r => r.json()).then(list => {
+    const now = new Date(), d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const MG = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
+    let best = null, days = 0;
+    for (const e of list) {
+      if (e.yr || /^q[13]-/.test(e.id)) continue;
+      const d = Math.round((new Date(e.dt[0], e.dt[1] - 1, e.dt[2]) - d0) / 864e5);
+      if (d >= 0 || (d === -1 && e.w.includes("→") && now.getHours() < 8)) { best = e; days = d; break; }
+    }
+    if (!best) return;
+    const night = best.w.includes("→");
+    const when = days < 0 ? "цієї ночі" : days === 0 ? (night ? "сьогодні вночі" : "сьогодні") : days === 1 ? (night ? "завтра вночі" : "завтра") : best.dt[2] + " " + MG[best.dt[1] - 1];
+    const el = $("nextEv");
+    el.innerHTML = '<i aria-hidden="true">✦</i><b></b><span></span><em aria-hidden="true">›</em>';
+    el.querySelector("b").textContent = best.t;
+    el.querySelector("span").textContent = "· " + when;
+    el.href = "calendar/#" + best.id;
+    el.setAttribute("aria-label", "Найближча подія: " + best.t + ", " + when + ". Відкрити календар неба");
+    el.hidden = false;
+  }).catch(() => { /* no calendar: nothing under the date */ });
+}
+
 // Click / tap a body in space
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 let downAt = null;
@@ -491,8 +544,7 @@ function tick() {
     if (b.id === "earth" && rateS <= 3600) b.mesh.rotation.y = gmst(jd);   // the real meridian faces the Sun
     else b.mesh.rotation.y += clampAbs(TAU * dDays / b.rot, 0.04);
   }
-  asteroidBelt.rotation.y += clampAbs(TAU * dDays / 1700, 0.01);
-  kuiperBelt.rotation.y += clampAbs(TAU * dDays / 90000, 0.01);
+  updateBelts(jd, dt);   // every small body on its own orbit (js/belts.js)
   scene.updateMatrixWorld();
   for (const b of BODIES) b.group.getWorldPosition(b.world);
   updateShadows(fine ? state.moonVec : null);
@@ -630,6 +682,7 @@ function tick() {
     }
     if (b.tag.hidden !== !vis) b.tag.hidden = !vis;
   }
+  placeBeltTags(!cur && !state.flight, w, h);
 
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
@@ -742,11 +795,15 @@ async function build() {
   await new Promise(r => requestAnimationFrame(r));
   loaderEl.classList.add("done");
   setTimeout(preloadSurfaces, 5000);
-  const first = linkTarget(location.hash);
+  let first = linkTarget(location.hash);
+  // the calendar's «Показати в 3D»: /?date=2027-02-11T00:17:00Z#jupiter opens the body at that moment, in real time
+  const qDate = Date.parse(new URLSearchParams(location.search).get("date") || "");
+  if (first && !isNaN(qDate)) first = { ...first, date: new Date(qDate).toISOString(), rate: 0, label: T("Подія з календаря неба") };
   if (first) openLink(first); else startFlight(() => ORIGIN, end, 3200, null);
   // nebozvid.com.ua/#tour starts the guided tour (js/tour.js) once the opening flight is done
   if (location.hash === "#tour") setTimeout(startTour, reduceMotion ? 300 : 3300);
-  else setTimeout(showWelcome, reduceMotion ? 800 : 3800);
+  else setTimeout(showIntro, reduceMotion ? 800 : 3800);
+  nextEvent();
   updateQualityButton();
   tick();
 
@@ -762,4 +819,5 @@ async function build() {
     moonRelief.nmap.value = tex.moonNormal = t; moonRelief.nOn.value = 1;
   }).catch(() => {});
 }
+setupBeltTags();   // the belts' labels (js/belts.js), now that the labels layer exists
 build();

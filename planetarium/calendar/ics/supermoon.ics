@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:supermoon@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20261224T140000Z
+DTEND:20261224T160000Z
+SUMMARY:Суперповня на Святвечір — Небозвід
+DESCRIPTION:24 грудня\, схід о 16:05. Повня о 03:28\, а за сім годин Місяць пройде найближчу точку орбіти. Увечері шукайте його низько на північному сході: біля обрію він здається велетенським. *Порівняно з найменшою повнею року.\n\nnebozvid.com.ua/calendar/#supermoon
+URL:https://nebozvid.com.ua/calendar/#supermoon
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Суперповня на Святвечір
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

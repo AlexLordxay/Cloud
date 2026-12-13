@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:q1-dec@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20261217T170000Z
+DTEND:20261217T200000Z
+SUMMARY:Перша чверть — Небозвід
+DESCRIPTION:17 грудня\, 07:43. Найцікавіше — межа світла й тіні: там довгі тіні роблять кратери й гори об'ємними навіть у бінокль.\n\nnebozvid.com.ua/calendar/#q1-dec
+URL:https://nebozvid.com.ua/calendar/#q1-dec
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Перша чверть
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

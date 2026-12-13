@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:moon-regulus-feb@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20270220T193000Z
+DTEND:20270220T210000Z
+SUMMARY:Місяць і Регул — Небозвід
+DESCRIPTION:20 лютого\, ~22:00. Регул — найяскравіша зоря Лева. Цієї зими в Леві ще й Юпітер з Марсом\, тож сузір'я незвично яскраве.\n\nnebozvid.com.ua/calendar/#moon-regulus-feb
+URL:https://nebozvid.com.ua/calendar/#moon-regulus-feb
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Місяць і Регул
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

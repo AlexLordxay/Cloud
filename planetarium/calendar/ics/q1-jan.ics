@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:q1-jan@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20270115T170000Z
+DTEND:20270115T200000Z
+SUMMARY:Перша чверть — Небозвід
+DESCRIPTION:15 січня\, 22:35. Узимку перша чверть стоїть високо: найкращий час роздивитися кратери вздовж межі світла й тіні.\n\nnebozvid.com.ua/calendar/#q1-jan
+URL:https://nebozvid.com.ua/calendar/#q1-jan
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Перша чверть
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

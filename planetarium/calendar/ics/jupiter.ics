@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:jupiter@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20270211T180000Z
+DTEND:20270211T210000Z
+SUMMARY:Юпітер у протистоянні — Небозвід
+DESCRIPTION:11 лютого\, всю ніч. Сходить на заході Сонця й світить усю ніч. У бінокль видно чотири супутники\, які щоночі міняють місце.\n\nnebozvid.com.ua/calendar/#jupiter
+URL:https://nebozvid.com.ua/calendar/#jupiter
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Юпітер у протистоянні
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

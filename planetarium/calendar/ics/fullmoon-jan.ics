@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:fullmoon-jan@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20270122T142000Z
+DTEND:20270122T162000Z
+SUMMARY:Велика повня — Небозвід
+DESCRIPTION:22 січня\, схід о 16:27. Місяць пройде найближчу точку орбіти за 15 годин до повні. Узимку повня піднімається найвище за рік і освітлює сніг майже як ліхтар.\n\nnebozvid.com.ua/calendar/#fullmoon-jan
+URL:https://nebozvid.com.ua/calendar/#fullmoon-jan
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Велика повня
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

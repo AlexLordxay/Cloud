@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:geminids@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20261213T230000Z
+DTEND:20261214T040000Z
+SUMMARY:Гемініди — Небозвід
+DESCRIPTION:ніч 13 → 14 грудня. Пік — під ранок 14 грудня. Дивіться високо\, у будь-який бік: радіант біля Кастора в Близнюках. *У ідеально темному небі\, без засвітки.\n\nnebozvid.com.ua/calendar/#geminids
+URL:https://nebozvid.com.ua/calendar/#geminids
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Гемініди
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

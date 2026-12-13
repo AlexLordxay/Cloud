@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nebozvid//Sky calendar//UK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:q1-mar@nebozvid.com.ua
+DTSTAMP:20261213T001320Z
+DTSTART:20270315T173000Z
+DTEND:20270315T203000Z
+SUMMARY:Перша чверть — Небозвід
+DESCRIPTION:15 березня\, 18:25. Найкращий час для кратерів у бінокль. А 19 березня Місяць підійде до Марса й Юпітера.\n\nnebozvid.com.ua/calendar/#q1-mar
+URL:https://nebozvid.com.ua/calendar/#q1-mar
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Перша чверть
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR
