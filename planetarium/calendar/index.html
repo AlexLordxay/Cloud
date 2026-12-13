@@ -220,7 +220,7 @@ $("list").addEventListener("click",ev=>{const b=ev.target.closest(".ev");if(b)sh
 $("cats").innerHTML=[["all","Усі","var(--fg)"],...Object.entries(C).map(([k,v])=>[k,v[0],v[1]])].map(([k,n,c])=>`<button class="chip" type="button" data-k="${k}" aria-pressed="${k==="all"}" style="--c:${c}">${k==="all"?"":"<i></i>"}${n}</button>`).join("");
 $("cats").addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;f=b.dataset.k;$("cats").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));draw()});
 addEventListener("hashchange",()=>{const h=decodeURIComponent(location.hash.slice(1));if(E.some(e=>e.id===h))show(h,true)});
-fetch("/calendar/events.json").then(r=>r.json()).then(d=>{
+fetch("events.json").then(r=>r.json()).then(d=>{
  E=d;draw();
  const h=decodeURIComponent(location.hash.slice(1)),first=E.find(e=>!e.yr&&live(e))||E[E.length-1];
  show(E.some(e=>e.id===h)?h:first.id,false);

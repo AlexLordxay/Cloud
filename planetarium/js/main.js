@@ -392,7 +392,7 @@ function showIntro() {
 // Night events ("13–14") count as tonight until the morning after; anniversaries and Moon quarters are skipped.
 function nextEvent() {
   if (EN_ON) { $("calLink").hidden = true; return; }
-  fetch("/calendar/events.json").then(r => r.json()).then(list => {
+  fetch("calendar/events.json").then(r => r.json()).then(list => {
     const now = new Date(), d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const MG = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
     let best = null, days = 0;
@@ -408,7 +408,7 @@ function nextEvent() {
     el.innerHTML = '<i aria-hidden="true">✦</i><b></b><span></span><em aria-hidden="true">›</em>';
     el.querySelector("b").textContent = best.t;
     el.querySelector("span").textContent = "· " + when;
-    el.href = "/calendar/#" + best.id;
+    el.href = "calendar/#" + best.id;
     el.setAttribute("aria-label", "Найближча подія: " + best.t + ", " + when + ". Відкрити календар неба");
     el.hidden = false;
   }).catch(() => { /* no calendar: nothing under the date */ });
