@@ -548,7 +548,7 @@ function tick() {
     if (b.id === "earth" && rateS <= 3600) b.mesh.rotation.y = gmst(jd);   // the real meridian faces the Sun
     else b.mesh.rotation.y += clampAbs(TAU * dDays / b.rot, 0.04);
   }
-  updateBelts(jd);   // every small body on its own orbit (js/belts.js)
+  updateBelts(jd, dt);   // every small body on its own orbit (js/belts.js)
   scene.updateMatrixWorld();
   for (const b of BODIES) b.group.getWorldPosition(b.world);
   updateShadows(fine ? state.moonVec : null);
