@@ -167,8 +167,6 @@ button { font: inherit; color: inherit; }
 .tag:hover { color: var(--sun); }
 .tag.dwarf { color: rgba(200,188,230,0.8); }
 .tag.moon { font-size: 10.5px; color: rgba(233,237,246,0.7); }
-.tag.belt { font-size: 11px; font-style: italic; letter-spacing: 0.08em; color: rgba(222,200,170,0.72); background: rgba(4,6,12,0.35); }
-.tag.belt:hover { color: var(--sun); }
 [hidden] { display: none !important; }
 .sep { flex: none; width: 1px; height: 20px; margin: 0 4px; background: var(--line); align-self: center; }
 /* Catalogue: every body in three columns (planets with dwarfs, moons by planet, comets) */
@@ -365,54 +363,8 @@ body.touring .info, body.touring .dock, body.touring .catalog, body.touring .wel
   .chips { scroll-behavior: auto; }
 }
 
-/* The sky calendar (calendar/): the nearest event under the date, the menu link and the "what's new" card (version 1.1) */
-.next-ev {
-  display: inline-flex; align-items: center; gap: 8px; max-width: min(360px, calc(100vw - 32px)); padding: 7px 12px 7px 11px;
-  border-radius: 999px; color: var(--fg); text-decoration: none; font-size: 13px; box-shadow: inset 0 0 0 1px rgba(243,185,100,0.32);
-}
-.next-ev:hover { background: rgba(20, 26, 44, 0.85); }
-.next-ev[hidden], .cal-link[hidden] { display: none !important; }
-.next-ev i { font-style: normal; color: var(--sun); text-shadow: 0 0 8px rgba(243,185,100,0.8); }
-.next-ev b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.next-ev span { color: var(--muted); white-space: nowrap; }
-.next-ev em { font-style: normal; color: var(--sun); }
-body.touring .next-ev, body.sandboxing .next-ev { display: none !important; }
-.cal-link { color: var(--sun); text-decoration: none; }
-.cal-link svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
-.news-back { position: fixed; inset: 0; z-index: 6; background: rgba(2, 3, 8, 0.6); opacity: 0; transition: opacity .5s; }
-.news {
-  position: fixed; z-index: 7; left: 50%; top: 50%; transform: translate(-50%, -48%); opacity: 0; transition: opacity .5s, transform .5s;
-  width: min(400px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow-y: auto; border-radius: 18px;
-  background: var(--panel-solid); border: 1px solid var(--line);
-}
-.news.show { opacity: 1; transform: translate(-50%, -50%); }
-.news-back.show { opacity: 1; }
-.news-pic {
-  height: 150px; background: #0a0f1c url("../calendar/img/sky.jpg") center 22% / cover; position: relative;
-  display: flex; align-items: flex-end; padding: 12px 18px;
-}
-.news-pic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12,17,31,0) 40%, rgba(12,17,31,1) 100%); }
-.news-pic span {
-  position: relative; z-index: 1; padding: 4px 10px; border-radius: 999px; background: rgba(243,185,100,0.18); color: var(--sun);
-  font: 600 12.5px var(--font-body); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-}
-.news .support-close { background: rgba(4,6,12,0.55); color: var(--fg); }
-.news-body { padding: 6px 20px 18px; }
-.news-kicker { margin: 0; font-size: 12px; color: var(--muted); }
-.news h2 { margin: 2px 0 8px; font: 600 22px/1.2 var(--font-display); }
-.news p { margin: 0 0 10px; color: #c9d0e0; font-size: 14.5px; line-height: 1.5; }
-.news ul { margin: 0 0 16px; padding-left: 18px; color: #c9d0e0; font-size: 14px; line-height: 1.45; display: grid; gap: 6px; }
-.news b { color: var(--fg); font-weight: 600; }
-.news-row { display: flex; gap: 8px; align-items: center; }
-.news-go {
-  flex: 1; text-align: center; padding: 12px 16px; border-radius: 999px; background: var(--sun); color: #1a1205;
-  font: 600 14.5px var(--font-body); text-decoration: none;
-}
-.news-row button { padding: 12px 16px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--fg); font-size: 14px; cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .news, .news-back { transition: none; } }
-
-/* Computers: one tidy header in the top-left corner — the name, under it the controls in one slim line, then the date
-   and the nearest sky event — so the middle of the screen stays for the Solar System. The info card starts below
+/* Computers: one tidy header in the top-left corner — the name, under it the controls in one slim line, then the date.
+   The middle of the screen stays for the Solar System. The info card starts below
    the controls. (Phones keep their own layout: the menu button.) */
 @media (min-width: 721px) {
   .topbar { display: grid; grid-template-columns: minmax(0, max-content); justify-items: start; row-gap: 10px; }
@@ -420,7 +372,6 @@ body.touring .next-ev, body.sandboxing .next-ev { display: none !important; }
   .brand { order: 1; }
   .menu-wrap { order: 2; max-width: 100%; }
   .clock { order: 3; }
-  .next-ev { order: 4; }
   .controls { gap: 2px; padding: 4px; flex-wrap: wrap; }
   .controls .btn { padding: 6px 11px; font-size: 12.5px; }
   .speed { padding: 0 8px; }
