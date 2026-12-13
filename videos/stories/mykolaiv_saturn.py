@@ -41,8 +41,8 @@ def C(sz, w=500):
     except Exception: pass
     return f
 gold, white, soft = (255, 214, 140), (255, 255, 255), (205, 214, 236)
-def ctext(y, t, font, fill, glow=0):
-    d = ImageDraw.Draw(img); w = d.textlength(t, font=font); assert w < W - 50, t; x = (W - w) / 2
+def ctext(y, t, font, fill, glow=0, x=None):
+    d = ImageDraw.Draw(img); w = d.textlength(t, font=font); assert w < W - 50, t; x = (W - w) / 2 if x is None else x
     if glow:
         gl = Image.new('RGBA', (W, H), (0, 0, 0, 0)); ImageDraw.Draw(gl).text((x, y), t, font=font, fill=fill + (180,))
         img.alpha_composite(gl.filter(ImageFilter.GaussianBlur(glow)))
@@ -60,14 +60,17 @@ rows = [('Вечірня екскурсія з чаюванням · о 16:20', 
         ('Кільця Сатурна зараз розкриті лише на 6° —', C(40, 600), gold),
         ('рідкісний вигляд, майже «ребром»', C(40, 600), gold),
         None,
-        ('Запис — у директ:', C(44, 700), white),   # the @mykolaiv_observatory mention sticker goes under it
-        None, None,
+        ('Запис — у директ:', C(44, 700), white, 0, 'left'),   # left edge of the block; the @mykolaiv_observatory sticker goes to its right
         ('Одягайтеся тепло: частина — надворі', C(36, 500), soft),
         ('Час може змінитися через графіки відключень', C(32, 500), (160, 170, 195))]
-y = 1190
+y = 1230
 for r in rows:
     if r is None: y += 28; continue
-    ctext(y, *r); y += 58
+    if len(r) > 4:
+        lx = (W - ImageDraw.Draw(img).textlength('Музей обсерваторії й прогулянка зоряним небом', font=C(38, 500))) / 2
+        ctext(y, r[0], r[1], r[2], x=lx)
+    else: ctext(y, *r)
+    y += 58
 print('rows end', y)
 ctext(1795, 'НЕБОЗВІД', U(36), gold)
 d = ImageDraw.Draw(img); cr = 'Сатурн: візуалізація Небозводу · текстури Solar System Scope (CC BY 4.0) · тло ESO'; fc = C(22)
