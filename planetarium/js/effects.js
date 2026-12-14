@@ -1319,7 +1319,31 @@ function createSunFx(sun, tex) {
     proms.push(p);
   }
 
-  const coronaQ = new THREE.Quaternion(), coronaQ2 = new THREE.Quaternion(), coronaAxis = new THREE.Vector3(), coronaP = new THREE.Vector3();
+  // Keep the corona facing the camera; scale it so its inner edge matches the visible limb from this distance.
+  // Placed right before it is drawn, from the camera of that very frame: it hangs in front of the Sun, so a camera one frame
+  // old (the controls move it after the effects update) slid it off the disc on a quick swipe — a "loose top layer".
+  const coronaQ = new THREE.Quaternion(), coronaQ2 = new THREE.Quaternion(), coronaAxis = new THREE.Vector3();
+  const coronaP = new THREE.Vector3(), coronaC = new THREE.Vector3(), coronaS = new THREE.Vector3();
+  corona.frustumCulled = false;
+  corona.onBeforeRender = (renderer, scene, cam) => {
+    coronaC.setFromMatrixPosition(cam.matrixWorld);
+    sun.group.getWorldPosition(coronaS);
+    // (the Sun as drawn: the sandbox draws it at half size — with the full radius here a black gap opened round it)
+    const Rs = R * sun.group.scale.x;
+    const D = Math.max(coronaC.distanceTo(coronaS), Rs * 1.001);
+    // Hung just in front of the near side of the Sun (its glare spills over the disc); scaled so r = 1 is the visible limb.
+    const off = Math.min(Rs * 1.04, Rs + 0.25 * (D - Rs));
+    coronaP.copy(coronaC).sub(coronaS).setLength(off).add(coronaS);
+    corona.position.copy(sun.group.worldToLocal(coronaP));
+    corona.scale.setScalar((D - off) / Math.sqrt(D * D - Rs * Rs));
+    corona.lookAt(coronaC);
+    corona.updateMatrixWorld();
+    // The solar axis in the corona's own plane (streamers round the equator, plumes over the poles).
+    (sun.tiltGroup || sun.group).getWorldQuaternion(coronaQ);
+    coronaAxis.set(0, 1, 0).applyQuaternion(coronaQ).applyQuaternion(corona.getWorldQuaternion(coronaQ2).invert());
+    corona.material.uniforms.axis.value.copy(coronaAxis);
+  };
+
   let time = Math.random() * 100, nextFlare = rnd(2, 5);
   const flareState = flares.map(() => ({ age: 99 }));
 
@@ -1327,22 +1351,6 @@ function createSunFx(sun, tex) {
     time += dt;
     surface.uniforms.time.value = time;
     corona.material.uniforms.time.value = time;
-
-    // Keep the corona facing the camera; scale it so its inner edge matches the visible limb from this distance.
-    // (the Sun as drawn: the sandbox draws it at half size — with the full radius here a black gap opened round it)
-    const Rs = R * sun.group.scale.x;
-    const D = Math.max(camera.position.distanceTo(sun.world), Rs * 1.001);
-    // Hung just in front of the near side of the Sun (its glare spills over the disc); scaled so r = 1 is the visible limb.
-    const off = Math.min(Rs * 1.04, Rs + 0.25 * (D - Rs));
-    coronaP.copy(camera.position).sub(sun.world).setLength(off).add(sun.world);
-    corona.position.copy(sun.group.worldToLocal(coronaP));
-    corona.scale.setScalar((D - off) / Math.sqrt(D * D - Rs * Rs));
-    corona.lookAt(camera.position);
-    // The solar axis in the corona's own plane (streamers round the equator, plumes over the poles).
-    corona.updateMatrixWorld();
-    (sun.tiltGroup || sun.group).getWorldQuaternion(coronaQ);
-    coronaAxis.set(0, 1, 0).applyQuaternion(coronaQ).applyQuaternion(corona.getWorldQuaternion(coronaQ2).invert());
-    corona.material.uniforms.axis.value.copy(coronaAxis);
 
     // Flares: fast rise, slow fade; a big one often launches an eruptive prominence.
     nextFlare -= dt;
