@@ -810,8 +810,9 @@ function giantMaterial(b, tex) {
   const m = new THREE.ShaderMaterial({
     uniforms: Object.assign({ map: { value: tex[b.id] }, ringMap: { value: tex.saturnRing }, sunPos: earthU.sunPos }, shadowU),
     defines: { [b.id.toUpperCase()]: 1 },
+    extensions: { derivatives: true },
     vertexShader: EARTH_VERT,
-    fragmentShader: (b.id === "neptune" || b.id === "uranus" || b.id === "jupiter" ? NOISE_GLSL : "") + `
+    fragmentShader: NOISE_GLSL + `
       uniform sampler2D map; uniform sampler2D ringMap; uniform vec3 sunPos;
       uniform vec3 ringN; uniform vec3 satCenter; uniform float satR; uniform vec4 jupMoons[4]; uniform float jFlow; uniform float sFlow;
       uniform float nFlow; uniform float nTime;
@@ -867,20 +868,54 @@ function giantMaterial(b, tex) {
         }
       #endif
       #ifdef SATURN
-        // Gentle band drift (strongest at the equatorial jet) plus a turn of the vortex inside the polar hexagon (above ~79°N);
-        // both run in two cross-faded phases, so nothing smears into rings over time.
-        vec2 saturnFlow(vec2 uv, float ph) {
+        // Zonal winds after Cassini measurements (approx.; Sánchez-Lavega et al. 2000, García-Melendo et al. 2011), relative to
+        // the broad equatorial super-rotation (~400–450 m/s, stretching to about ±35°): narrower eastward jets further out,
+        // weak westward flow between them, and the jet at 78°N that runs along the sides of the polar hexagon.
+        float sg(float x, float c, float w) { return exp(-pow((x - c) / w, 2.0)); }
+        float saturnJet(float lat) {
+          return sg(lat, 0.0, 21.0) * (1.0 - 0.15 * sg(lat, 0.0, 4.0))
+               + 0.28 * sg(lat, 47.0, 3.0) + 0.22 * sg(lat, -42.0, 3.0) + 0.22 * sg(lat, 62.0, 2.5) + 0.2 * sg(lat, -60.0, 2.5)
+               + 0.24 * sg(lat, 78.0, 2.0) + 0.18 * sg(lat, -71.0, 2.5)
+               - 0.06 * sg(lat, 40.0, 2.5) - 0.06 * sg(lat, -36.0, 2.5) - 0.05 * sg(lat, 55.0, 2.5) - 0.05 * sg(lat, -52.0, 2.5);
+        }
+        // One flow phase: bands slide at their jet speeds, gentle eddies roll where neighbouring jets shear (Saturn's are
+        // softer than Jupiter's under its thicker haze), and the vortex inside the polar hexagon (above ~79°N) turns.
+        vec2 saturnFlow(vec2 uv, float ph, float seed) {
           float lat = (uv.y - 0.5) * 180.0;
-          float jet = 0.9 * exp(-pow(lat / 18.0, 2.0)) + 0.2 * sin(radians(lat) * 9.0) * (1.0 - smoothstep(60.0, 76.0, abs(lat)));
           float polar = smoothstep(78.8, 80.0, lat);
-          return vec2(uv.x - jet * ph * 0.008 * (1.0 - polar) - polar * ph * 0.025, uv.y);
+          vec2 f = vec2(uv.x - saturnJet(lat) * ph * 0.009 * (1.0 - polar) - polar * ph * 0.025, uv.y);
+          #ifndef ECO
+            float shear = abs(saturnJet(lat + 1.0) - saturnJet(lat - 1.0));
+            if (shear > 0.02) {
+              float lon = uv.x * 6.28318, e = 0.02;
+              vec3 q = vec3(cos(lon) * 8.0, uv.y * 46.0, sin(lon) * 8.0) + seed;
+              float n0 = snoise(q), nx = snoise(q + vec3(-sin(lon), 0.0, cos(lon)) * e * 8.0), ny = snoise(q + vec3(0.0, e * 46.0, 0.0));
+              f += vec2(ny - n0, -(nx - n0)) / e * vec2(0.00012, 0.00005) * min(shear, 0.5) * ph * (1.0 - polar);
+            }
+          #endif
+          return f;
         }
         vec3 saturnAlbedo(vec2 uv) {
           float p1 = fract(sFlow), p2 = fract(sFlow + 0.5);
           float w1 = 1.0 - abs(2.0 * p1 - 1.0);
-          vec3 a = texture2D(map, saturnFlow(uv, p1)).rgb;
-          vec3 b = texture2D(map, saturnFlow(uv, p2)).rgb;
-          return pow(a * w1 + b * (1.0 - w1), vec3(2.2));
+          float s1 = floor(sFlow) * 5.17, s2 = floor(sFlow + 0.5) * 5.17 + 2.9;
+          vec2 f1 = saturnFlow(uv, p1, s1), f2 = saturnFlow(uv, p2, s2);
+          vec3 col = pow(texture2D(map, f1).rgb * w1 + texture2D(map, f2).rgb * (1.0 - w1), vec3(2.2));
+          // The many thin bands of Cassini's pictures, finer than the map shows.
+          float lat = (uv.y - 0.5) * 180.0;
+          col *= 1.0 + 0.06 * snoise(vec3(lat * 0.9, 3.1, 7.7)) + 0.035 * snoise(vec3(lat * 3.2, 1.2, 0.5));
+          #ifndef ECO
+            // Close up: fine cloud streaks drawn out along the bands (they ride the same flow), so the clouds don't go to mush.
+            float fwl = fwidth(lat);
+            float detail = 1.0 - smoothstep(0.03, 0.12, fwl);
+            if (detail > 0.0) {
+              float l1 = f1.x * 6.28318, l2 = f2.x * 6.28318;
+              float st1 = snoise(vec3(cos(l1) * 30.0, lat * 2.6, sin(l1) * 30.0)) + 0.5 * snoise(vec3(cos(l1) * 70.0, lat * 6.0, sin(l1) * 70.0));
+              float st2 = snoise(vec3(cos(l2) * 30.0, lat * 2.6, sin(l2) * 30.0)) + 0.5 * snoise(vec3(cos(l2) * 70.0, lat * 6.0, sin(l2) * 70.0));
+              col *= 1.0 + 0.11 * detail * (st1 * w1 + st2 * (1.0 - w1));
+            }
+          #endif
+          return col;
         }
       #endif
       #ifdef JUPITER
@@ -965,6 +1000,10 @@ function giantMaterial(b, tex) {
           albedo = mix(albedo, vec3(0.62, 0.66, 0.72) * 0.55, pow(1.0 - mu, 4.0) * 0.45);
         #elif defined(SATURN)
           vec3 albedo = saturnAlbedo(vUv);
+          // Limb darkening under a thick haze, and the pale golden haze itself along the very edge.
+          float mu = clamp(dot(N, normalize(cameraPosition - vW)), 0.0, 1.0);
+          albedo *= 0.55 + 0.45 * pow(mu, 0.5);
+          albedo = mix(albedo, vec3(0.8, 0.7, 0.5) * 0.5, pow(1.0 - mu, 3.5) * 0.4);
         #elif defined(NEPTUNE)
           vec3 albedo = neptuneAlbedo(vUv);
         #elif defined(URANUS)
@@ -982,14 +1021,28 @@ function giantMaterial(b, tex) {
 }
 // Saturn's rings, now dark where the planet blocks the Sun.
 function saturnRingMaterial(tex) {
-  return new THREE.ShaderMaterial({
+  const m = new THREE.ShaderMaterial({
     uniforms: Object.assign({ map: { value: tex.saturnRing }, sunPos: earthU.sunPos }, shadowU),
     vertexShader: "varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
-    fragmentShader: `
+    extensions: { derivatives: true },
+    fragmentShader: NOISE_GLSL + `
       uniform sampler2D map; uniform vec3 sunPos; uniform vec3 satCenter; uniform float satR; uniform vec3 ringN;
       varying vec2 vUv; varying vec3 vW;
       void main() {
         vec4 t = texture2D(map, vUv);
+        #ifndef ECO
+          // Close up, the rings break into ever finer ringlets (as in Cassini's close passes): fine radial structure
+          // fades in as it becomes bigger than a pixel. The big divisions stay those of the map.
+          vec3 cw = vW - satCenter;
+          float rr = length(cw - ringN * dot(cw, ringN)) / satR;
+          float fw = fwidth(rr);
+          float d1 = 1.0 - smoothstep(0.0006, 0.003, fw), d2 = 1.0 - smoothstep(0.00015, 0.0008, fw);
+          if (d1 > 0.0) {
+            float g = 0.22 * d1 * snoise(vec3(rr * 700.0, 0.5, 1.5)) + 0.16 * d2 * snoise(vec3(rr * 3100.0, 2.5, 0.5));
+            t.a = clamp(t.a * (1.0 + g * 1.4), 0.0, 1.0);
+            t.rgb *= 1.0 + g * 0.6;
+          }
+        #endif
         vec3 L = normalize(sunPos - vW), V = normalize(cameraPosition - vW), c = satCenter - vW;
         float al = dot(c, L);
         float sh = al > 0.0 ? 1.0 - smoothstep(satR * 0.97, satR * 1.03, length(c - al * L)) : 0.0;
@@ -1004,6 +1057,9 @@ function saturnRingMaterial(tex) {
       }`,
     side: THREE.DoubleSide, transparent: true, depthWrite: false,
   });
+  if (eco) m.defines.ECO = 1;
+  ecoMaterials.push(m);
+  return m;
 }
 
 const tmpQ = new THREE.Quaternion();
