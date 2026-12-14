@@ -1113,21 +1113,30 @@ function createSunFx(sun, tex) {
         p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
         return fract(sin(p) * 43758.5453123);
       }
-      // Cellular noise: F1 and F2 distances to the nearest moving feature points.
-      vec2 worley(vec3 x, float t) {
+      // Cellular noise: F1 and F2 distances to the nearest moving feature points, and a random value of the nearest one.
+      vec3 worley(vec3 x, float t) {
         vec3 n = floor(x), f = fract(x);
-        float F1 = 8.0, F2 = 8.0;
+        float F1 = 8.0, F2 = 8.0, id = 0.0;
         for (int k = -1; k <= 1; k++)
         for (int j = -1; j <= 1; j++)
         for (int i = -1; i <= 1; i++) {
           vec3 g = vec3(float(i), float(j), float(k));
-          vec3 o = hash3(n + g);
-          o = 0.5 + 0.38 * sin(t + 6.2831 * o);
-          vec3 r = g + o - f;
+          vec3 h = hash3(n + g);
+          vec3 r = g + 0.5 + 0.38 * sin(t + 6.2831 * h) - f;
           float d = dot(r, r);
-          if (d < F1) { F2 = F1; F1 = d; } else if (d < F2) { F2 = d; }
+          if (d < F1) { F2 = F1; F1 = d; id = h.x; } else if (d < F2) { F2 = d; }
         }
-        return sqrt(vec2(F1, F2));
+        return vec3(sqrt(F1), sqrt(F2), id);
+      }
+      // Granules as in close-up images of the photosphere (DKIST, SST): bright, rounded cells, each its own brightness,
+      // in a net of darker lanes of uneven width; some big ones "explode" with a darker middle before they split.
+      float granules(vec3 x, float t) {
+        x += snoise(x * 0.8 + t * 0.05) * 0.32;           // wavy, rounded edges instead of straight polygon sides
+        vec3 W = worley(x, t);
+        float lanes = smoothstep(0.02, 0.24 + 0.16 * W.z, W.y - W.x);
+        float cell = 1.0 - W.x * W.x * 0.6;
+        float expl = W.z > 0.82 ? (1.0 - smoothstep(0.0, 0.3, W.x)) * 0.3 : 0.0;
+        return lanes * cell * (0.78 + 0.34 * W.z) - expl;
       }
       vec3 ramp(float h) {
         h = clamp(h, 0.0, 1.0);
@@ -1150,23 +1159,28 @@ function createSunFx(sun, tex) {
         // Granulation: bright cells split by dark lanes, boiling quickly.
         #ifdef ECO
           float gran = 0.6 + 0.12 * snoise(p * 55.0 + vec3(0.0, t * 0.2, t * 0.15));
+          float granK = 0.3;
         #else
-          vec3 gp = p * 70.0 + snoise(p * 22.0 + t * 0.05) * 0.35;
+          vec3 gp = p * 70.0 + snoise(p * 22.0 + t * 0.05) * 0.45;
           // Cells are only worked out where they are big enough to see (close up); further away they blur to an even tone.
           float fw = fwidth(gp.x) + fwidth(gp.y);
           float detail = 1.0 - smoothstep(0.35, 1.0, fw);
           float gran = 0.62;
           if (detail > 0.0) {
-            vec2 F = worley(gp, t * 0.6);
-            float lanes = smoothstep(0.0, 0.14, F.y - F.x);
-            float cell = 1.0 - F.x * 0.55;
-            gran = mix(0.62, lanes * cell * (0.9 + 0.2 * snoise(gp * 0.4 + t * 0.1)), detail);
+            // Closer still, the cells don't just swell: a 4× finer level fades in (up to 16× finer than the first),
+            // so the surface keeps its grain all the way down. Two levels at most are worked out per pixel.
+            float lod = clamp(log2(0.05 / max(fw, 1e-6)) * 0.5, 0.0, 2.0);
+            float L = floor(lod), fr = lod - L, sc = pow(4.0, L);
+            float g = granules(gp * sc + L * 17.3, t * 0.6);
+            if (fr > 0.02 && L < 2.0) g = mix(g, granules(gp * sc * 4.0 + (L + 1.0) * 17.3, t * 0.6), smoothstep(0.0, 1.0, fr));
+            gran = mix(0.62, g * (0.92 + 0.16 * snoise(gp * 0.4 + t * 0.1)), detail);
           }
+          float granK = 0.3 + 0.2 * detail;                  // close up the lanes go properly dark
         #endif
         float activity = dot(texture2D(map, vUv).rgb, vec3(0.3, 0.5, 0.2));
         // Seen face-on we look deeper, into hotter gas: the middle of the disc runs hotter and paler than the edge.
         float mu = clamp(dot(normalize(vN), normalize(cameraPosition - vW)), 0.0, 1.0);
-        float heat = 0.14 + big * 0.42 + gran * 0.28 + activity * 0.3 + 0.12 * mu;
+        float heat = 0.15 + big * 0.42 + (gran - 0.62) * granK + 0.186 + activity * 0.3 + 0.07 * mu;
 
         // Sunspots: dark umbra, ragged penumbra, bright faculae around them.
         for (int i = 0; i < ${SPOTS}; i++) {
@@ -1176,7 +1190,14 @@ function createSunFx(sun, tex) {
           float pen = 1.0 - smoothstep(w * 0.55, w, ang);
           float umb = 1.0 - smoothstep(w * 0.2, w * 0.45, ang);
           float fac = (1.0 - smoothstep(w, w * 2.8, ang)) * (1.0 - pen);
-          heat = heat * (1.0 - 0.42 * pen) * (1.0 - 0.55 * umb) + fac * 0.08;
+          // The penumbra is made of bright and dark filaments running out from the umbra.
+          vec3 sp = spots[i].xyz, b1 = normalize(cross(sp, abs(sp.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+          vec3 q = p - sp * dot(p, sp);
+          float th = atan(dot(q, cross(sp, b1)), dot(q, b1));
+          float fil = snoise(vec3(cos(th) * 22.0, sin(th) * 22.0, ang / w * 1.2 + float(i) * 3.1));
+          pen *= 0.82 + 0.3 * fil * (1.0 - umb);
+          // Faculae: bright patches round the spots, easiest to see towards the limb.
+          heat = heat * (1.0 - 0.42 * pen) * (1.0 - 0.55 * umb) + fac * (0.06 + 0.14 * (1.0 - mu));
         }
         vec3 col = ramp(heat);
 
