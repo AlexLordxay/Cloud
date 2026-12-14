@@ -665,7 +665,6 @@ Object.assign(EN, {
 
   /* ---------- The sky calendar: the menu link, the next event under the date, the «What's new» card ---------- */
   "Календар неба": "Sky calendar",
-  "Дрібний рельєф зблизька — художній": "Fine close-up relief is illustrative",
   "Оновлення 1.1": "Update 1.1",
   "Що нового": "What's new",
   "Що й коли видно з України: метеорні потоки, фази Місяця, Місяць поруч із планетами, затемнення й дати з історії космонавтики.":

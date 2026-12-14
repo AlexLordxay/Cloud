@@ -179,13 +179,6 @@ function buildBody(b, i, tex, jd) {
   if (b.id === "titan") { b.mesh.material = titanMaterial(); b.tiltGroup.add(titanAtmosphere(b.radius)); }
   if (b.id === "mercury") b.mesh.material = mercuryMaterial(tex);
   if (["jupiter", "saturn", "neptune", "uranus"].includes(b.id)) b.mesh.material = giantMaterial(b, tex);
-  // Close-up relief below the maps' scale (rocky and icy bodies; Moon and Mercury get it in their own shaders).
-  if (b.mesh.material.uniforms && b.mesh.material.uniforms.rkR) {
-    b.mesh.material.uniforms.rkR.value = b.radius;
-    if (eco) b.mesh.material.defines.ECO = 1;
-    ecoMaterials.push(b.mesh.material);
-  }
-  else addRockDetail(b.mesh.material, b);
   pickables.push(b.mesh);
 
   if (b.id === "earth") b.tiltGroup.add(earthAtmosphere(b.radius * 1.045), earthAurora(b.radius * 1.025));

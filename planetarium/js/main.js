@@ -660,8 +660,6 @@ function tick() {
   // Near plane and drag speed follow the altitude, so the camera can skim the surface.
   const focusR = cur ? cur.radius * (cur.shape ? Math.min(...cur.shape) : 1) : 0;
   const dist = camera.position.distanceTo(controls.target);
-  // Close over a rocky or icy body the fine relief is drawn, not mapped: say so (effects.js).
-  detailNote(!!(cur && ROCK_DETAIL[cur.id] && !eco && dist / cur.radius < 1.35));
   const near = cur ? Math.max(0.001, Math.min(0.5, (dist - focusR) * 0.3)) : 0.5;
   if (Math.abs(camera.near - near) > near * 0.05) { camera.near = near; camera.updateProjectionMatrix(); }
   if (cur && !state.flight) {

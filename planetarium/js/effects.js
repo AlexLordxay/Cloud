@@ -256,12 +256,12 @@ function earthAtmosphere(radius) {
 // throws long crater shadows. Relief comes from the map's brightness via screen-space bump mapping.
 function mercuryMaterial(tex) {
   return new THREE.ShaderMaterial({
-    uniforms: Object.assign({ map: { value: tex.mercury }, sunPos: earthU.sunPos, bump: { value: 0.02 } }, rockUniforms("mercury", 1, 4096)),
+    uniforms: { map: { value: tex.mercury }, sunPos: earthU.sunPos, bump: { value: 0.02 } },
     extensions: { derivatives: true },
-    vertexShader: ROCK_VERT,
-    fragmentShader: NOISE_GLSL + ROCK_GLSL + `
+    vertexShader: EARTH_VERT,
+    fragmentShader: `
       uniform sampler2D map; uniform vec3 sunPos; uniform float bump;
-      varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vObj; varying vec3 vRkX; varying vec3 vRkY; varying vec3 vRkZ;
+      varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vObj;
       void main() {
         vec3 N = normalize(vN), L = normalize(sunPos - vW);
         vec3 albedo = pow(texture2D(map, vUv).rgb, vec3(2.2));
@@ -271,14 +271,6 @@ function mercuryMaterial(tex) {
         vec3 r1 = cross(dpdy, N), r2 = cross(N, dpdx);
         float det = dot(dpdx, r1);
         vec3 Nb = normalize(abs(det) * N - sign(det) * (hx * r1 + hy * r2) * bump);
-        // Close up, below the map's own scale: small craters (illustrative).
-        float rkPw = length(fwidth(vObj));
-        #ifndef ECO
-          float rkAlb = 1.0; vec3 rkG;
-          float rkH = rkHeight(normalize(vObj), rkPw, 4096.0, rkG, rkAlb);
-          albedo *= rkAlb;
-          if (rkH != 0.0) Nb = rkBump(Nb, normalize(vObj), rkG, vRkX, vRkY, vRkZ);
-        #endif
         float ndl = max(dot(Nb, L), 0.0) * smoothstep(-0.02, 0.02, dot(N, L));
         gl_FragColor = vec4(albedo * (0.004 + 1.3 * ndl), 1.0);
         #include <encodings_fragment>
@@ -754,175 +746,15 @@ const SOLAR_GLSL = `
 `;
 // Relief from the real terrain: a normal map derived from the USGS lunar DEM (Celestia), streamed in after start.
 const moonRelief = { nmap: { value: null }, nOn: { value: 0 } };
-/* ---------- Close-up relief of rocky and icy bodies ---------- */
-// The maps run out of detail close up (a texel of a 2K map is ~0.18° of longitude), so the surface turned to mush.
-// Below the map's own scale, three octaves of small craters (bowl, raised rim, ejecta), fine roughness and, on icy
-// moons, thin ridges fade in — each only once its features are a few pixels wide, so far views stay as they were.
-// This fine relief is illustrative: it is shaped like each world's terrain, but it is not a map of real craters.
-// Parameters per body: crater density, roughness, ridges (0…1).
-const ROCK_DETAIL = {
-  moon: [0.9, 0.5, 0], mercury: [0.9, 0.5, 0], mars: [0.3, 0.6, 0], phobos: [0.9, 0.6, 0], deimos: [0.7, 0.6, 0],
-  io: [0, 0.3, 0], europa: [0.08, 0.35, 0.9], ganymede: [0.5, 0.5, 0.4], callisto: [1, 0.5, 0], enceladus: [0.25, 0.4, 0.35],
-  rhea: [1, 0.5, 0], miranda: [0.7, 0.6, 0.3], titania: [0.8, 0.5, 0.1], oberon: [0.9, 0.5, 0], triton: [0.15, 0.45, 0.2],
-  ceres: [0.8, 0.5, 0], pluto: [0.3, 0.6, 0.1], charon: [0.6, 0.5, 0.1], haumea: [0.5, 0.5, 0], makemake: [0.4, 0.5, 0], eris: [0.4, 0.5, 0],
-};
-const ROCK_GLSL = `
-uniform vec3 rkK; uniform float rkF0; uniform float rkR;
-vec3 rkHash(vec3 p) {
-  p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
-  return fract(sin(p) * 43758.5453);
-}
-// Craters on one lattice: some cells hold one — many small, few large; fresh ones deep with a sharp rim, old ones soft.
-// Each crater reaches at most half a cell, so only the 2×2×2 cells around the point can touch it (8 cells, not 27).
-// Returns the height and, exactly, its gradient (so the shading has no blocky screen-space steps).
-float rkCraters(vec3 x, float dens, out vec3 grad) {
-  vec3 b = floor(x - 0.5);
-  float h = 0.0; grad = vec3(0.0);
-  for (int k = 0; k <= 1; k++)
-  for (int j = 0; j <= 1; j++)
-  for (int i = 0; i <= 1; i++) {
-    vec3 c = b + vec3(float(i), float(j), float(k)), o = rkHash(c);
-    if (o.z > dens) continue;
-    float rad = 0.07 + 0.22 * pow(fract(o.x * 7.3 + o.y * 3.1), 2.2);
-    float amp = (0.35 + 0.65 * fract(o.y * 5.7 + o.x * 1.9)) * rad;
-    vec3 r = c + o - x;
-    float lr = length(r), d = lr / rad;
-    if (d < 1.7 && lr > 1e-4) {
-      float e1 = exp(-pow((d - 1.0) / 0.17, 2.0)), e2 = d > 1.0 ? exp(-(d - 1.0) * 4.0) : 0.0;
-      float P = (d < 1.0 ? (d * d - 1.0) * 0.8 : 0.0) + 0.24 * e1 + 0.08 * e2;
-      float dP = (d < 1.0 ? 1.6 * d : 0.0) - 0.24 * e1 * 2.0 * (d - 1.0) / 0.0289 - 0.32 * e2;
-      h += P * amp;
-      grad -= dP * amp / rad * r / lr;        // d/dx of P(|c + o - x| / rad)
-    }
-  }
-  return h;
-}
-// Lineae: long, nearly straight double ridges (a crest pair with a groove between) crossing in a few directions and
-// coming and going in patches — as on Europa; also used, more faintly, for grooved terrain elsewhere. Returns h and dh/dp.
-float rkLineae(vec3 p, float F, out vec3 g) {
-  float h = 0.0; g = vec3(0.0);
-  for (int i = 0; i < 3; i++) {
-    vec3 D = normalize(rkHash(vec3(float(i) * 7.1, 3.3, 1.7)) - 0.5);
-    float sc = F * (0.3 + 0.13 * float(i));
-    float t = dot(p, D) * sc + 0.35 * snoise(p * F * 0.06 + float(i) * 9.0);
-    float c = fract(t) - 0.5;
-    float amp = smoothstep(-0.35, 0.35, snoise(p * F * 0.04 + float(i) * 4.0 + 20.0));
-    float e1 = exp(-c * c / 0.0049), e2 = exp(-c * c / 0.000625);
-    h += amp * (e1 - 0.7 * e2);
-    g += amp * (e1 * (-2.0 * c / 0.0049) - 0.7 * e2 * (-2.0 * c / 0.000625)) * D * sc;
-  }
-  return h;
-}
-float rkNoiseG(vec3 x, out vec3 g) {           // noise with a forward-difference gradient
-  float n = snoise(x), e = 0.12;
-  g = vec3(snoise(x + vec3(e, 0.0, 0.0)) - n, snoise(x + vec3(0.0, e, 0.0)) - n, snoise(x + vec3(0.0, 0.0, e)) - n) / e;
-  return n;
-}
-// Height (body radii) at unit-sphere point p, its gradient d/dp and an albedo factor. pw = |fwidth(p)|, worked out by the
-// caller outside any branch (derivatives inside branches are undefined on GPUs); mapW = map width in texels.
-float rkHeight(vec3 p, float pw, float mapW, out vec3 grad, out float alb) {
-  alb = 1.0; grad = vec3(0.0);
-  float gM = 1.0 - smoothstep(0.8, 2.0, pw * mapW / 6.28318);   // only where the map itself is magnified
-  if (gM <= 0.0) return 0.0;
-  float h = 0.0, F = rkF0;
-  for (int o = 0; o < 3; o++) {
-    float w = (1.0 - smoothstep(0.12, 0.4, pw * F)) * gM;       // an octave shows once its cells are a few pixels wide
-    if (w > 0.0) {
-      vec3 x = p * F + float(o) * 31.7, gc = vec3(0.0), gr = vec3(0.0), gq = vec3(0.0);
-      float c = rkK.x > 0.0 ? rkCraters(x, rkK.x, gc) : 0.0;
-      float r = 0.0;
-      if (o < 2) { r = rkNoiseG(x * 2.3, gr) * 0.09; gr *= 2.3 * 0.09; }   // (roughness on the two coarser scales only)
-      float q = 0.0;
-      if (rkK.z > 0.0 && o == 0) {                              // lineae (icy moons), on the first octave's scale
-        q = rkLineae(p, F, gq) * 0.5;                           // (its gradient is over p already: divided by F below)
-        gq *= 0.5;
-      }
-      h += w * (c + rkK.y * r + rkK.z * q) / F;
-      grad += w * (gc + rkK.y * gr + rkK.z * gq / F);          // d/dp of (·)/F at x = p·F
-      // Tone too, not only relief (under a high Sun there are no shadows to show it): patchy regolith, crater floors a
-      // little darker, rough ground mottled; lineae run darker (reddish-brown on Europa).
-      alb *= 1.0 + w * (0.22 * c + 0.9 * rkK.y * r - 0.16 * smoothstep(0.7, 0.9, rkK.z) * max(q, 0.0));   // (dark lineae: Europa only)
-    }
-    F *= 3.0;
-  }
-  return h;
-}
-// Tilt normal N by the slope: the gradient's part along the surface, taken from object space (axes X, Y, Z given in
-// the space of N) — for a sphere the slope of h·R over distance p·R is the gradient itself.
-vec3 rkBump(vec3 N, vec3 p, vec3 grad, vec3 X, vec3 Y, vec3 Z) {
-  vec3 s = grad - p * dot(grad, p);
-  vec3 S = s.x * X + s.y * Y + s.z * Z;
-  return normalize(N - S * 1.4);
-}
-`;
-const ROCK_VERT = `
-  varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vObj; varying vec3 vRkX; varying vec3 vRkY; varying vec3 vRkZ;
-  void main() {
-    vUv = uv; vObj = normalize(position);
-    vN = normalize(mat3(modelMatrix) * normal);
-    vRkX = normalize(mat3(modelMatrix) * vec3(1.0, 0.0, 0.0)); vRkY = normalize(mat3(modelMatrix) * vec3(0.0, 1.0, 0.0)); vRkZ = normalize(mat3(modelMatrix) * vec3(0.0, 0.0, 1.0));
-    vec4 w = modelMatrix * vec4(position, 1.0);
-    vW = w.xyz;
-    gl_Position = projectionMatrix * viewMatrix * w;
-  }`;
-// The relief is illustrative, so while it shows a quiet line says so.
-let detailNoteEl = null, detailNoteOn = false;
-function detailNote(on) {
-  if (on === detailNoteOn) return;
-  detailNoteOn = on;
-  if (!detailNoteEl) {
-    detailNoteEl = document.createElement("div");
-    detailNoteEl.className = "detail-note";
-    detailNoteEl.textContent = T("Дрібний рельєф зблизька — художній");
-    detailNoteEl.setAttribute("aria-hidden", "true");
-    detailNoteEl.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 172px);"
-      + "z-index:2;pointer-events:none;padding:5px 12px;border-radius:999px;background:rgba(4,6,12,0.55);color:rgba(236,232,224,0.72);"
-      + "font:500 12px/1.3 Commissioner,system-ui,sans-serif;white-space:nowrap;opacity:0;transition:opacity .6s";
-    document.body.appendChild(detailNoteEl);
-  }
-  detailNoteEl.style.opacity = on ? "1" : "0";
-}
-function rockUniforms(id, R, mapW) {
-  const k = ROCK_DETAIL[id] || [0, 0, 0];
-  return { rkK: { value: new THREE.Vector3(...k) }, rkF0: { value: (mapW || 2048) / (TAU * 5) }, rkR: { value: R } };   // first-octave cells ≈ 5 texels
-}
-// Standard-material bodies: the relief is put into three's own shader (map → albedo factor, normal → tilted).
-function addRockDetail(mat, b) {
-  if (!ROCK_DETAIL[b.id] || !mat || !mat.isMeshStandardMaterial) return;   // (maps may arrive later: the shader is rebuilt then)
-  const u = rockUniforms(b.id, b.radius, 2048);   // (the 2K maps' scale: at load a map may still be a 1-px placeholder)
-  mat.extensions = Object.assign(mat.extensions || {}, { derivatives: true });
-  mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u, { rkMapW: { value: u.rkF0.value * TAU * 5 } });
-    const V = "varying vec3 vRkP; varying vec3 vRkX; varying vec3 vRkY; varying vec3 vRkZ;\n";
-    sh.vertexShader = V + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
-      vRkP = normalize(position);
-      vRkX = normalize(mat3(modelViewMatrix) * vec3(1.0, 0.0, 0.0)); vRkY = normalize(mat3(modelViewMatrix) * vec3(0.0, 1.0, 0.0)); vRkZ = normalize(mat3(modelViewMatrix) * vec3(0.0, 0.0, 1.0));`);
-    sh.fragmentShader = V + "uniform float rkMapW;\n" + NOISE_GLSL + ROCK_GLSL + sh.fragmentShader
-      .replace("#include <map_fragment>", `#include <map_fragment>
-        float rkAlb = 1.0, rkH = 0.0; vec3 rkG = vec3(0.0), rkP = normalize(vRkP);
-        float rkPw = length(fwidth(vRkP));
-        #ifndef ECO
-          rkH = rkHeight(rkP, rkPw, rkMapW, rkG, rkAlb);
-          diffuseColor.rgb *= rkAlb;
-        #endif`)
-      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        if (rkH != 0.0) normal = rkBump(normal, rkP, rkG, vRkX, vRkY, vRkZ);`);
-  };
-  mat.customProgramCacheKey = () => "rock-" + b.id + (eco ? "-eco" : "");
-  if (eco) mat.defines.ECO = 1;
-  ecoMaterials.push(mat);
-  mat.needsUpdate = true;
-}
-
 function moonMaterial(tex) {
   return new THREE.ShaderMaterial({
-    uniforms: Object.assign({ map: { value: tex.moon } }, lunarU, moonRelief, rockUniforms("moon", 1, 4096)),
+    uniforms: Object.assign({ map: { value: tex.moon } }, lunarU, moonRelief),
     extensions: { derivatives: true },
-    vertexShader: ROCK_VERT,
-    fragmentShader: NOISE_GLSL + ROCK_GLSL + `
+    vertexShader: EARTH_VERT,
+    fragmentShader: `
       uniform sampler2D map; uniform vec3 sunPos; uniform vec3 lmCenter; uniform vec3 lAnti; uniform vec3 lCone;
       uniform sampler2D nmap; uniform float nOn;
-      varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vObj; varying vec3 vRkX; varying vec3 vRkY; varying vec3 vRkZ;
+      varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vObj;
       void main() {
         vec3 N = normalize(vN), L = normalize(sunPos - vW);
         vec3 albedo = pow(texture2D(map, vUv).rgb, vec3(2.2));
@@ -938,14 +770,6 @@ function moonMaterial(tex) {
           float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
           Ns = normalize(mix(N, mat3(T * k, B * k, N) * vec3(vec2(t.x, -t.y) * 2.5, t.z), nOn));   // ×2.5: slopes read at this scale
         }
-        // Close up, below the maps' own scale: small craters (illustrative).
-        float rkPw = length(fwidth(vObj));
-        #ifndef ECO
-          float rkAlb = 1.0; vec3 rkG;
-          float rkH = rkHeight(normalize(vObj), rkPw, 4096.0, rkG, rkAlb);
-          albedo *= rkAlb;
-          if (rkH != 0.0) Ns = rkBump(Ns, normalize(vObj), rkG, vRkX, vRkY, vRkZ);
-        #endif
         // No air: the light ends sharply at the terminator, where the relief stands out most.
         float lit = max(dot(Ns, L), 0.0) * smoothstep(-0.03, 0.03, dot(N, L));
         vec3 col = albedo * (0.02 + 1.25 * lit);
