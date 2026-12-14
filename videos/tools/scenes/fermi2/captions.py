@@ -1,144 +1,115 @@
-# «Парадокс Фермі», ч. 2 «Великий фільтр» — captions and labels over the frames (render.py).
-# Voice: voice_all.mp3 (new opening + the main read + «мабуть, ще попереду»), video time = its own + 0.3 s.
-import json, math, os
+# «Великий фільтр» (парадокс Фермі, ч. 2) — captions over render.py's frames, redone (14.12) the way part 3 and the
+# earlier videos have them: a caption for each phrase, the big numbers up top (f_tick, the sun colour) with a quiet line
+# under them, small names on things, credits at the bottom. Voice: voice_all.mp3 from 0.3 s.
+import json, os
 from PIL import Image, ImageDraw, ImageFilter
 
 DURATION = 97.0
 HOOK_SIZE = 64
-HOOK_Y = 380
+HOOK_Y = 300
 CAPTIONS = [
-    (-1.0, 4.85, 'hook', 'Життя на Марсі —\nпогана новина?'),
-    (5.00, 7.95, 'cap', 'дуже погана новина\nдля людства'),
-    (10.50, 11.60, 'hook', 'Чому?'),
-    (11.46, 15.70, 1560, 'Галактика величезна і стара —\nале ми не бачимо нікого'),
-    (21.17, 28.40, 1560, 'на шляху до зір є крок,\nкрізь який майже ніхто не проходить'),
-    (46.90, 50.40, 1760, 'хоча б один крок\nмає бути майже неможливим'),
-    (50.90, 56.40, 400, 'на Землі прості клітини\nз’явилися дуже рано'),
-    (56.80, 63.30, 400, 'а складна — лише через\n1,5–2 млрд років'),
-    (63.80, 65.75, 400, 'і, схоже, лише один раз'),
-    (66.27, 68.15, 400, 'можливо, це і є фільтр'),
-    (68.62, 71.90, 400, 'тоді ми вже по той бік —\nі, можливо, ми одні'),
-    (72.50, 76.85, 400, 'якщо життя є й на Марсі —\nперші кроки легкі'),
-    (77.17, 79.95, 400, 'тоді фільтр, мабуть,\nще попереду'),
-    (80.18, 82.50, 400, 'і досі його не пройшов ніхто'),
-    (82.85, 86.30, 'hook', 'То де ми зараз —\nза фільтром\nчи перед ним?'),
-    (86.79, 87.95, 640, 'Пишіть, що думаєте'),
-    (88.27, 92.50, 640, 'Далі: наскільки рідкісна\nнаша Земля'),
+    (-1.0, 4.68, 'hook', 'Життя на Марсі —\nпогана новина?'),
+    (5.00, 7.81, 'cap', 'Це буде дуже погана\nновина для людства'),
+    (8.01, 10.04, 'cap', 'Так писав філософ Нік Бостром'),
+    (10.45, 11.30, 'cap', 'Чому?'),
+    (11.46, 15.48, 'cap', 'Галактика величезна і стара,\nале ми не бачимо нікого'),
+    (16.17, 20.65, 'cap', 'У 1996 році економіст\nРобін Генсон припустив:'),
+    (21.17, 28.27, 'cap', 'на шляху від мертвої речовини\nдо зоряної цивілізації є крок,\nкрізь який майже ніхто не проходить'),
+    (28.63, 30.93, 'cap', 'Він назвав його\nВеликим фільтром'),
+    (31.58, 32.70, 'cap', 'Ось ці кроки'),
+    (33.16, 34.95, 'cap', 'Зоря і планета з водою'),
+    (35.25, 37.50, 'cap', 'Молекули, що копіюють себе'),
+    (37.78, 39.25, 'cap', 'Найпростіші клітини'),
+    (39.48, 40.80, 'cap', 'Складні клітини'),
+    (41.01, 42.70, 'cap', 'Багатоклітинне життя'),
+    (42.93, 43.65, 'cap', 'Розум'),
+    (43.75, 46.45, 'cap', 'І нарешті —\nвихід до інших зір'),
+    (46.83, 49.73, 'cap', 'Хоча б один із них має бути\nмайже неможливим'),
+    (50.54, 56.06, 'cap', 'На Землі прості клітини\nз’явилися дуже рано'),
+    (56.49, 63.02, 'cap', 'А складна клітина, від якої походять\nусі рослини й тварини, — лише через\nпівтора-два мільярди років'),
+    (63.50, 65.41, 'cap', 'І, схоже, лише один раз'),
+    (65.97, 67.84, 'cap', 'Можливо, це і є фільтр'),
+    (68.32, 71.52, 'cap', 'Тоді ми вже по той бік —\nі, можливо, ми одні'),
+    (72.21, 76.52, 'cap', 'Але якщо життя зародилося\nще й на Марсі — перші кроки легкі'),
+    (76.87, 79.61, 'cap', 'А значить, фільтр, мабуть,\nще попереду'),
+    (79.88, 81.88, 'cap', 'І досі його не пройшов ніхто'),
+    (82.57, 85.89, 'cap', 'То де ми зараз — уже за фільтром\nчи тільки перед ним?'),
+    (86.49, 87.52, 'cap', 'Пишіть, що думаєте'),
+    (87.97, 92.30, 'cap', 'Далі — наскільки\nрідкісна наша Земля'),
 ]
-NAMES = [(8.01, 10.40, 'Нік Бостром'), (16.17, 20.90, 'Робін Генсон')]
-SUBS = [(8.01, 10.40, 'філософ · 2008'), (16.17, 20.90, 'економіст · 1996')]
-CREDITS = [(0.0, 11.0, 'Марс: Solar System Scope (CC BY 4.0, дані NASA) · знахідка — ілюстрація'),
-           (11.2, 16.0, 'Галактика: NASA/JPL-Caltech/R. Hurt (ілюстрація)'),
-           (16.3, 31.2, 'Ілюстрація'),
-           (31.5, 50.6, 'Ілюстрації · Сонце й Земля: Solar System Scope (CC BY 4.0)'),
-           (50.9, 72.3, 'Оцінки: життя — понад 3,5 млрд р. тому, еукаріоти — ~1,8–2 млрд р. тому'),
-           (72.6, 82.6, 'Ілюстрація · Марс: Solar System Scope (CC BY 4.0)'),
-           (83.0, 92.4, 'Земля: Solar System Scope (CC BY 4.0, дані NASA)')]
+NAMES = []
+SUBS = []
+CREDITS = [(0.0, 11.0, 'Марс: Solar System Scope (CC BY 4.0, дані NASA) · небо: ESO/S. Brunier (CC BY 4.0)'),
+           (11.2, 15.9, 'Галактика: NASA/JPL-Caltech/R. Hurt (ілюстрація)'),
+           (16.1, 21.2, 'Небо: ESO/S. Brunier (CC BY 4.0) · системи: Open Exoplanet Catalogue'),
+           (21.3, 24.7, 'Меркурій: Solar System Scope (CC BY 4.0, дані NASA)'),
+           (24.9, 28.5, 'Земля вночі: NASA Black Marble'),
+           (28.7, 31.6, 'Небо: ESO/S. Brunier · згасання систем — ілюстрація'),
+           (31.8, 34.8, 'Земля: NASA Blue Marble · візуалізація: Небозвід'),
+           (35.0, 43.8, 'Художня 3D-візуалізація: Небозвід'),
+           (44.0, 46.6, 'Земля: NASA Blue Marble / Black Marble'),
+           (46.9, 50.2, 'Художня візуалізація: Небозвід'),
+           (50.4, 62.2, 'Художня 3D-візуалізація · дати — наукові оцінки'),
+           (62.4, 68.2, 'Земля: NASA Blue Marble'),
+           (68.4, 72.2, 'Земля: NASA Blue Marble / Black Marble'),
+           (72.4, 76.9, 'Марс: Solar System Scope (CC BY 4.0, дані NASA)'),
+           (77.1, 82.2, 'Небо: ESO/S. Brunier (CC BY 4.0)'),
+           (82.4, 92.4, 'Земля: NASA Blue Marble / Black Marble')]
 CUTS = []
 FADE_IN = 0
-CAP_FADE = 0.3
 SUBSCRIBE_AT = 23.5
-SUBSCRIBE_Y = 330
 END_CARD = 92.6
-END_TITLE = 'Парадокс Фермі\nчастина 2'
+END_TITLE = 'Великий фільтр'
 NEXT_TEASE = 'Далі: «Рідкісна Земля»'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _LP = os.path.join(HERE, '..', '..', 'work', 'fermi2', 'labels.json')
 LAB = json.load(open(_LP)) if os.path.exists(_LP) else {}
-SUN_C = (243, 185, 100)
-GREY = (205, 212, 228)
+GREYL = (200, 208, 224)
+SOFT = (200, 208, 224)
 BLUE = (150, 200, 255)
-GREEN = (140, 240, 170)
-RED = (255, 120, 100)
-STEP_NAMES = ['Зоря і планета з водою', 'Молекули, що копіюють себе', 'Найпростіші клітини', 'Складні клітини',
-              'Багатоклітинне життя', 'Розум', 'Вихід до інших зір']
-SHORT = ['зоря й планета', 'самовідтворення', 'прості клітини', 'складні клітини', 'багатоклітинні', 'розум', 'вихід до зір']
+GREEN = (170, 240, 190)
+STEP_T = [33.16, 35.25, 37.78, 39.48, 41.01, 42.93, 43.75, 46.45]
 
 def _fade(t, a, b, d=0.4):
     x = max(0.0, min(1.0, (t - a) / d, (b - t) / d)); return x * x * (3 - 2 * x)
 
-def _text(img, xy, s, fnt, fill, anchor='mm', alpha=1.0, blur=8):
+def _text(img, xy, s, fnt, fill, anchor='mm', alpha=1.0):
     if alpha <= 0: return
     lay = Image.new('RGBA', img.size, (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
-    sh = Image.new('RGBA', img.size, (0, 0, 0, 0))
-    ImageDraw.Draw(sh).multiline_text((xy[0], xy[1] + 3), s, font=fnt, fill=(0, 0, 0, int(230 * alpha)), anchor=anchor, align='center', spacing=8)
-    sh = sh.filter(ImageFilter.GaussianBlur(blur)); img.alpha_composite(sh); img.alpha_composite(sh)
-    d.multiline_text(xy, s, font=fnt, fill=fill + (int(255 * alpha),), anchor=anchor, align='center', spacing=8)
-    img.alpha_composite(lay)
+    sh = Image.new('RGBA', img.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).multiline_text((xy[0], xy[1] + 3), s, font=fnt, fill=(0, 0, 0, int(230 * alpha)), anchor=anchor, align='center', spacing=8)
+    sh = sh.filter(ImageFilter.GaussianBlur(8)); img.alpha_composite(sh); img.alpha_composite(sh)
+    d.multiline_text(xy, s, font=fnt, fill=fill + (int(255 * alpha),), anchor=anchor, align='center', spacing=8); img.alpha_composite(lay)
 
 def _lab(t):
     return LAB.get(str(min(int(round(t * 30)), int(DURATION * 30) - 1)), {})
 
-def _slot_labels(img, L, f_sm, green_easy=False):
-    for s in L.get('slots', []):
-        i, x, y, r, a = s[:5]; i = int(i)
-        g = s[5] if len(s) > 5 else 0.0
-        col = tuple(int(GREY[j] * (1 - g) + GREEN[j] * g) for j in range(3))
-        if i <= 3: _text(img, (x + r + 18, y), SHORT[i], f_sm, col, anchor='lm', alpha=a, blur=5)
-        else: _text(img, (x - r - 18, y), SHORT[i], f_sm, col, anchor='rm', alpha=a, blur=5)
-
 def DRAW(img, t, H_):
-    f_lab = H_['font']('Commissioner.ttf', 40, 600)
-    f_sm = H_['font']('Commissioner.ttf', 31, 600)
-    f_name = H_['font']('Commissioner.ttf', 54, 700)
-    f_big = H_['font']('Unbounded.ttf', 84, 600)
-    f_mid = H_['font']('Unbounded.ttf', 58, 600)
+    W, H = img.size
+    f_sm = H_['font']('Commissioner.ttf', 34, 500)
+    f_xs = H_['font']('Commissioner.ttf', 28, 500)
     L = _lab(t); shot = L.get('shot')
-    if shot == 'M' and 'jez' in L:
+    block, f_tick, f_lab, SUN = H_['draw_block'], H_['f_tick'], H_['f_end3'], H_['SUN']
+    def top(a, b, big, small, col=SUN):
+        al = H_['ease'](_fade(t, a, b, 0.35))
+        if al > 0:
+            block(img, big, f_tick, 330, al, fill=col)
+            if small: block(img, small, f_lab, 430 if '\n' not in small else 450, al, fill=GREYL)
+    top(8.01, 10.40, '2008', 'Нік Бостром, філософ')
+    top(11.46, 15.70, '100 000', 'світлових років — поперечник Галактики')
+    top(16.17, 20.90, '1996', 'гіпотеза «Великого фільтра»\nРобін Генсон, економіст')
+    for i in range(7):                                     # the steps: 1…7
+        top(STEP_T[i], STEP_T[i + 1] - 0.05 if i < 6 else 46.45, str(i + 1), 'крок із 7')
+    top(50.54, 56.20, '3,5 млрд', 'років тому — перші клітини (оцінка)')
+    top(56.49, 63.20, '1,5–2 млрд', 'років — до першої складної клітини')
+    top(63.50, 68.00, '1 раз', 'усі складні клітини мають\nодного спільного предка')
+    top(76.87, 82.20, '0', 'підтверджених сигналів\nвід інших цивілізацій')
+    if shot in ('MA', 'M2') and 'jez' in L:
         x, y, a = L['jez']
-        a *= _fade(t, 2.6, 10.3, 0.4)
-        side, anc = (50, 'lm') if x < 640 else (-50, 'rm')
-        _text(img, (x + side, y - 8), 'кратер Єзеро', f_lab, GREEN, anchor=anc, alpha=a, blur=6)
-        _text(img, (x + side, y + 36), 'уявна знахідка', f_sm, GREY, anchor=anc, alpha=a, blur=6)
-    if shot == 'G' and 'sun' in L:
-        x, y = L['sun']; _text(img, (x + 34, y), 'ми', f_sm, BLUE, anchor='lm', alpha=_fade(t, 11.7, 15.9, 0.4), blur=6)
-    if shot == 'F':
-        _text(img, (540, 1720), 'мертва речовина', f_sm, GREY, alpha=_fade(t, 21.3, 28.4, 0.4), blur=6)
-        _text(img, (540, 585), 'зоряна цивілізація', f_sm, SUN_C, alpha=_fade(t, 21.3, 28.4, 0.4), blur=6)
-        al = _fade(t, 28.63, 31.5, 0.35)
-        _text(img, (540, 700), 'Великий фільтр', f_mid, RED, alpha=al)
-    if shot == 'S':
-        _text(img, (540, 420), 'Ось ці кроки', f_mid, (245, 245, 250), alpha=_fade(t, 31.5, 32.95, 0.3))
-        if 'name' in L:
-            i, a = L['name']; i = int(i)
-            _text(img, (540, 330), f'{i + 1}', f_mid, SUN_C, alpha=a)
-            _text(img, (540, 425), STEP_NAMES[i], f_name, (245, 245, 250), alpha=a)
-        _slot_labels(img, L, f_sm)
-        if 'bar' in L:
-            x, y, a = L['bar']; _text(img, (x + 120, y - 120), 'фільтр?', f_lab, RED, alpha=a, blur=6)
-    if shot == 'T':
-        ax, ta, head = L.get('axis', [200, 0, 4.5])
-        for ga, s in ((4.5, '4,5'), (4, '4'), (3, '3'), (2, '2'), (1, '1'), (0, '0')):
-            y = 560 + (1700 - 560) * ga / 4.5
-            _text(img, (ax - 30, y), s, f_sm, GREY, anchor='rm', alpha=ta * (0.9 if ga >= head - 0.01 else 0.4), blur=5)
-        _text(img, (ax + 40, 560), 'сьогодні', f_sm, GREY, anchor='lm', alpha=ta * 0.6 * (1 - _fade(t, 69.3, 99, 0.5)), blur=5)
-        _text(img, (ax, 1760), 'млрд років тому', f_sm, GREY, alpha=_fade(t, 50.9, 72.4, 0.4) * 0.9, blur=5)
-        if 'p1' in L:
-            x, y, a = L['p1']
-            _text(img, (x + 140, y - 22), 'прості клітини', f_lab, GREEN, anchor='lm', alpha=a, blur=6)
-            _text(img, (x + 140, y + 24), 'понад 3,5 млрд років тому', f_sm, GREY, anchor='lm', alpha=a, blur=6)
-        if 'wait' in L:
-            x, y, a, f = L['wait']
-            _text(img, (x + 22, y - 20), '1,5–2 млрд', f_sm, SUN_C, anchor='lm', alpha=a * min(1.0, f * 3), blur=5)
-            _text(img, (x + 22, y + 20), 'років', f_sm, SUN_C, anchor='lm', alpha=a * min(1.0, f * 3), blur=5)
-        if 'p2' in L:
-            x, y, a = L['p2']
-            _text(img, (x + 170, y - 22), 'складна клітина', f_lab, (210, 190, 255), anchor='lm', alpha=a, blur=6)
-            _text(img, (x + 170, y + 24), '~2 млрд років тому', f_sm, GREY, anchor='lm', alpha=a, blur=6)
-            _text(img, (x + 170, y + 80), 'один раз', f_sm, SUN_C, anchor='lm', alpha=a * _fade(t, 63.9, 72.4, 0.4), blur=6)
-        if 'filt' in L:
-            x, y, a = L['filt']; _text(img, (x, y + 58), 'фільтр?', f_lab, RED, alpha=a, blur=6)
-        if 'us' in L:
-            x, y, a = L['us']; _text(img, (x + 75, y), 'ми', f_lab, BLUE, anchor='lm', alpha=a, blur=6)
-    if shot == 'R':
-        if 'mars' in L:
-            x, y, r, a = L['mars']; _text(img, (x, y + r + 40), 'Марс', f_sm, (255, 170, 130), alpha=a, blur=6)
-        _slot_labels(img, L, f_sm)
-        if 'bar' in L:
-            x, y, a = L['bar']
-            _text(img, (960, 560), 'фільтр', f_lab, RED, alpha=a, blur=6)
-        sl = [s for s in L.get('slots', []) if int(s[0]) == 5]
-        if sl and t > 77.2:
-            _, x, y, r, a = sl[0][:5]
-            _text(img, (x - r - 18, y + 42), 'ми тут', f_sm, BLUE, anchor='rm', alpha=_fade(t, 77.4, 82.6, 0.4), blur=5)
+        a *= _fade(t, 2.6, 10.6) if shot == 'MA' else _fade(t, 72.6, 76.9)
+        left = x > W * 0.55
+        dx, anc = (-34, 'rm') if left else (34, 'lm')
+        _text(img, (x + dx, y - 18), 'кратер Єзеро', f_sm, GREEN, anchor=anc, alpha=a)
+        _text(img, (x + dx, y + 22), 'тут шукає сліди життя Perseverance', f_xs, SOFT, anchor=anc, alpha=a)
+    if shot == 'GX' and 'sun' in L:
+        x, y = L['sun']; _text(img, (x + 34, y), 'ми', f_sm, BLUE, anchor='lm', alpha=_fade(t, 11.7, 15.9))
