@@ -807,11 +807,11 @@ function giantMaterial(b, tex) {
   // The flow shifts the map sideways, so it must wrap around instead of stretching the edge column into a seam.
   tex[b.id].wrapS = THREE.RepeatWrapping;
   tex[b.id].needsUpdate = true;
-  return new THREE.ShaderMaterial({
+  const m = new THREE.ShaderMaterial({
     uniforms: Object.assign({ map: { value: tex[b.id] }, ringMap: { value: tex.saturnRing }, sunPos: earthU.sunPos }, shadowU),
     defines: { [b.id.toUpperCase()]: 1 },
     vertexShader: EARTH_VERT,
-    fragmentShader: (b.id === "neptune" || b.id === "uranus" ? NOISE_GLSL : "") + `
+    fragmentShader: (b.id === "neptune" || b.id === "uranus" || b.id === "jupiter" ? NOISE_GLSL : "") + `
       uniform sampler2D map; uniform sampler2D ringMap; uniform vec3 sunPos;
       uniform vec3 ringN; uniform vec3 satCenter; uniform float satR; uniform vec4 jupMoons[4]; uniform float jFlow; uniform float sFlow;
       uniform float nFlow; uniform float nTime;
@@ -884,26 +884,50 @@ function giantMaterial(b, tex) {
         }
       #endif
       #ifdef JUPITER
-        // Where one flow phase samples the map: bands slide at latitude-dependent jet speeds,
-        // and the Great Red Spot (texture centre u 0.365, v 0.3875) turns anticlockwise as a whole.
-        vec2 jupiterFlow(vec2 uv, float ph) {
-          float lat = (uv.y - 0.5) * 3.14159;
-          float jet = 0.55 * sin(lat * 7.0) + 0.3 * sin(lat * 13.0 + 1.3) + 0.15 * cos(lat * 3.0);
+        // Zonal winds after the measured profile (Voyager/Cassini/HST: Porco et al. 2003, Tollefson et al. 2017), relative
+        // to the fastest jet (~150–170 m/s at 23.7°N): eastward jets at 23.7°N and ±7°, westward ones near 17°N and 17.5°S,
+        // weaker alternating jets further out. Map v runs with latitude.
+        float jg(float x, float c, float w) { return exp(-pow((x - c) / w, 2.0)); }
+        float jupiterJet(float lat) {
+          return 1.0 * jg(lat, 23.7, 2.2) - 0.2 * jg(lat, 17.0, 2.4) + 0.62 * jg(lat, 7.0, 3.4) + 0.3 * jg(lat, 0.0, 3.0)
+               + 0.8 * jg(lat, -7.0, 3.0) - 0.4 * jg(lat, -17.5, 2.4) + 0.28 * jg(lat, -26.5, 2.6) + 0.22 * jg(lat, 31.0, 2.4)
+               - 0.12 * jg(lat, 35.5, 2.0) + 0.2 * jg(lat, -36.0, 2.4) - 0.1 * jg(lat, -31.5, 2.0)
+               + 0.12 * sin(radians(lat) * 26.0) * smoothstep(38.0, 46.0, abs(lat));
+        }
+        // Where one flow phase samples the map: bands slide at their jet speeds; where neighbouring jets shear,
+        // a swirl field (curl of noise — no sources or sinks, so nothing piles up) rolls the clouds into eddies;
+        // the Great Red Spot (texture centre u 0.365, v 0.3875) turns anticlockwise, its rim faster than its calm core.
+        vec2 jupiterFlow(vec2 uv, float ph, float seed) {
+          float lat = (uv.y - 0.5) * 180.0;
+          float jet = jupiterJet(lat);
+          vec2 f = vec2(uv.x - jet * ph * 0.013, uv.y);
+          #ifndef ECO
+            float shear = abs(jupiterJet(lat + 1.0) - jupiterJet(lat - 1.0));
+            if (shear > 0.03) {
+              float lon = uv.x * 6.28318;
+              vec3 q = vec3(cos(lon) * 9.0, uv.y * 52.0, sin(lon) * 9.0) + seed;
+              float e = 0.02;
+              float n0 = snoise(q), nx = snoise(q + vec3(-sin(lon), 0.0, cos(lon)) * e * 9.0), ny = snoise(q + vec3(0.0, e * 52.0, 0.0));
+              vec2 curl = vec2((ny - n0), -(nx - n0)) / e;
+              f += curl * vec2(0.00022, 0.00011) * min(shear, 0.6) * ph;
+            }
+          #endif
           vec2 c = vec2(0.365, 0.3875), d = uv - c;
           d.x = mod(d.x + 0.5, 1.0) - 0.5;
-          vec2 e = d / vec2(0.034, 0.036);
-          float r = length(e);
-          float inside = 1.0 - smoothstep(0.7, 1.3, r);
-          float a = -ph * 1.1 * (1.0 - smoothstep(0.0, 1.3, r));
-          vec2 re = vec2(cos(a) * e.x - sin(a) * e.y, sin(a) * e.x + cos(a) * e.y) * vec2(0.034, 0.036);
-          vec2 banded = vec2(uv.x - jet * ph * 0.012, uv.y);
-          return mix(banded, c + re, inside);
+          vec2 el = d / vec2(0.034, 0.036);
+          float r = length(el);
+          float inside = 1.0 - smoothstep(0.75, 1.35, r);
+          float a = -ph * 1.5 * smoothstep(0.0, 0.7, r) * (1.0 - smoothstep(0.95, 1.35, r));
+          vec2 re = vec2(cos(a) * el.x - sin(a) * el.y, sin(a) * el.x + cos(a) * el.y) * vec2(0.034, 0.036);
+          return mix(f, c + re, inside);
         }
         vec3 jupiterAlbedo(vec2 uv) {
           float p1 = fract(jFlow), p2 = fract(jFlow + 0.5);
           float w1 = 1.0 - abs(2.0 * p1 - 1.0);
-          vec3 a = texture2D(map, jupiterFlow(uv, p1)).rgb;
-          vec3 b = texture2D(map, jupiterFlow(uv, p2)).rgb;
+          // (each phase gets fresh eddies: the seed steps on every time its phase starts over)
+          float s1 = floor(jFlow) * 7.31, s2 = floor(jFlow + 0.5) * 7.31 + 3.7;
+          vec3 a = texture2D(map, jupiterFlow(uv, p1, s1)).rgb;
+          vec3 b = texture2D(map, jupiterFlow(uv, p2, s2)).rgb;
           return pow(a * w1 + b * (1.0 - w1), vec3(2.2));
         }
       #endif
@@ -935,6 +959,10 @@ function giantMaterial(b, tex) {
         #endif
         #ifdef JUPITER
           vec3 albedo = jupiterAlbedo(vUv);
+          // Limb darkening of a deep atmosphere (it is what makes the disc a ball), and a thin pale haze along the very edge.
+          float mu = clamp(dot(N, normalize(cameraPosition - vW)), 0.0, 1.0);
+          albedo *= 0.5 + 0.5 * pow(mu, 0.45);
+          albedo = mix(albedo, vec3(0.62, 0.66, 0.72) * 0.55, pow(1.0 - mu, 4.0) * 0.45);
         #elif defined(SATURN)
           vec3 albedo = saturnAlbedo(vUv);
         #elif defined(NEPTUNE)
@@ -948,6 +976,9 @@ function giantMaterial(b, tex) {
         #include <encodings_fragment>
       }`,
   });
+  if (eco) m.defines.ECO = 1;
+  ecoMaterials.push(m);
+  return m;
 }
 // Saturn's rings, now dark where the planet blocks the Sun.
 function saturnRingMaterial(tex) {
