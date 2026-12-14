@@ -254,23 +254,47 @@ function earthAtmosphere(radius) {
 
 // Mercury: no atmosphere, so no scattered light — the night is black, the terminator sharp, and low sunlight
 // throws long crater shadows. Relief comes from the map's brightness via screen-space bump mapping.
+// Real relief (MOLA for Mars, MESSENGER for Mercury; planetarium/tools/dem_normals.py), once its map has arrived:
+// it replaces the stand-in bump that came from the colour map (dark ground used to read as low ground).
+const mercuryRelief = { nmap: { value: null }, nOn: { value: 0 } };
+function setRelief(id, t) {
+  t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true;
+  if (id === "mercury") { mercuryRelief.nmap.value = t; mercuryRelief.nOn.value = 1; return; }
+  const m = byId[id] && byId[id].mesh && byId[id].mesh.material;
+  if (!m || !m.isMeshStandardMaterial) return;
+  m.bumpMap = null; m.bumpScale = 0;
+  m.normalMap = t; m.normalScale.set(1.6, 1.6);
+  m.needsUpdate = true;
+}
 function mercuryMaterial(tex) {
   return new THREE.ShaderMaterial({
-    uniforms: { map: { value: tex.mercury }, sunPos: earthU.sunPos, bump: { value: 0.02 } },
+    uniforms: Object.assign({ map: { value: tex.mercury }, sunPos: earthU.sunPos, bump: { value: 0.02 } }, mercuryRelief),
     extensions: { derivatives: true },
     vertexShader: EARTH_VERT,
     fragmentShader: `
-      uniform sampler2D map; uniform vec3 sunPos; uniform float bump;
+      uniform sampler2D map; uniform vec3 sunPos; uniform float bump; uniform sampler2D nmap; uniform float nOn;
       varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vObj;
       void main() {
         vec3 N = normalize(vN), L = normalize(sunPos - vW);
         vec3 albedo = pow(texture2D(map, vUv).rgb, vec3(2.2));
-        float h = dot(albedo, vec3(0.3, 0.59, 0.11));
         vec3 dpdx = dFdx(vW), dpdy = dFdy(vW);
-        float hx = dFdx(h), hy = dFdy(h);
-        vec3 r1 = cross(dpdy, N), r2 = cross(N, dpdx);
-        float det = dot(dpdx, r1);
-        vec3 Nb = normalize(abs(det) * N - sign(det) * (hx * r1 + hy * r2) * bump);
+        vec3 Nb;
+        if (nOn > 0.0) {
+          // Real relief (MESSENGER): east in red, north in green; the surface frame from screen-space derivatives.
+          vec3 t = texture2D(nmap, vUv).xyz * 2.0 - 1.0;
+          vec2 du1 = dFdx(vUv), du2 = dFdy(vUv);
+          vec3 p2 = cross(dpdy, N), p1 = cross(N, dpdx);
+          vec3 T = p2 * du1.x + p1 * du2.x, B = p2 * du1.y + p1 * du2.y;
+          float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
+          Nb = normalize(mat3(T * k, B * k, N) * vec3(t.xy * 1.3, t.z));
+        } else {
+          // Until it arrives: a stand-in bump from the colour map.
+          float h = dot(albedo, vec3(0.3, 0.59, 0.11));
+          float hx = dFdx(h), hy = dFdy(h);
+          vec3 r1 = cross(dpdy, N), r2 = cross(N, dpdx);
+          float det = dot(dpdx, r1);
+          Nb = normalize(abs(det) * N - sign(det) * (hx * r1 + hy * r2) * bump);
+        }
         float ndl = max(dot(Nb, L), 0.0) * smoothstep(-0.02, 0.02, dot(N, L));
         gl_FragColor = vec4(albedo * (0.004 + 1.3 * ndl), 1.0);
         #include <encodings_fragment>

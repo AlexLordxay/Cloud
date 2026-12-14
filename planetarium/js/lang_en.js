@@ -44,8 +44,8 @@ Object.assign(EN, {
   "Карти поверхонь:": "Surface maps:",
   "(CC BY 4.0) на основі даних NASA; Титан — інфрачервона карта Cassini VIMS/ISS (Seignovert et al. 2019, через pyvims, BSD-3); інші супутники, Церера й Плутон — мозаїки NASA/JPL/USGS (Galileo, Cassini, Voyager, Dawn, New Horizons), частина з приблизним кольором; детальна Земля зблизька — NASA Blue Marble (через freetiler, відкриті дані NASA); рельєф Місяця — карта нормалей":
     "(CC BY 4.0) based on NASA data; Titan — the Cassini VIMS/ISS infrared map (Seignovert et al. 2019, via pyvims, BSD-3); other moons, Ceres and Pluto — NASA/JPL/USGS mosaics (Galileo, Cassini, Voyager, Dawn, New Horizons), some in approximate colour; detailed Earth up close — NASA Blue Marble (via freetiler, NASA open data); the Moon's relief — the normal map from",
-  "за цифровою моделлю висот USGS (GPL-2.0+); нічна Земля, океани й хмари —":
-    "from the USGS digital elevation model (GPL-2.0+); Earth at night, oceans and clouds —",
+  "за цифровою моделлю висот USGS (GPL-2.0+); рельєф Марса й Меркурія — справжні висоти MOLA (Mars Global Surveyor) і MESSENGER, мозаїки USGS (суспільне надбання), перепади підсилено; нічна Земля, океани й хмари —":
+    "from the USGS digital elevation model (GPL-2.0+); the relief of Mars and Mercury — real heights from MOLA (Mars Global Surveyor) and MESSENGER, USGS mosaics (public domain), exaggerated; Earth at night, oceans and clouds —",
   ". Фобос і Деймос показано з умовною текстурою. Положення планет — за елементами орбіт JPL (найточніші для 1800–2050 рр.); супутники, крім Місяця й галілеєвих, розставлено умовно.":
     ". Phobos and Deimos have a stand-in texture. Planet positions come from JPL orbital elements (most accurate for 1800–2050); moons other than the Moon and the Galilean ones are placed approximately.",
   "Про проєкт, джерела й подяки →": "About the project, sources and thanks →",
