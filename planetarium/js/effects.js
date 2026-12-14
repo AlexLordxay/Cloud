@@ -1172,7 +1172,8 @@ function createSunFx(sun, tex) {
             float lod = clamp(log2(0.05 / max(fw, 1e-6)) * 0.5, 0.0, 2.0);
             float L = floor(lod), fr = lod - L, sc = pow(4.0, L);
             float g = granules(gp * sc + L * 17.3, t * 0.6);
-            if (fr > 0.02 && L < 2.0) g = mix(g, granules(gp * sc * 4.0 + (L + 1.0) * 17.3, t * 0.6), smoothstep(0.0, 1.0, fr));
+            // (the finer level is worked out only over the last part of each step, where it fades in: half the cost)
+            if (fr > 0.55 && L < 2.0) g = mix(g, granules(gp * sc * 4.0 + (L + 1.0) * 17.3, t * 0.6), smoothstep(0.55, 1.0, fr));
             gran = mix(0.62, g * (0.92 + 0.16 * snoise(gp * 0.4 + t * 0.1)), detail);
           }
           float granK = 0.3 + 0.2 * detail;                  // close up the lanes go properly dark
@@ -1245,8 +1246,12 @@ function createSunFx(sun, tex) {
         // 1. Glare: the Sun's own light spilling over its edge, as in a camera — over the rim of the disc too (the plane
         //    hangs just in front of the Sun), so the light comes *from* the Sun and there is no ring *behind* it.
         //    (Even across the limb: the sphere's facets leave a hair of sky there, which must not show as a dark dotted line.)
-        float glare = r < 1.0 ? 0.45 * pow(smoothstep(0.82, 1.0, r), 3.0)
-                              : exp(-x * 14.0) * 0.14 + exp(-x * 4.0) * 0.2 + exp(-x * 1.2) * 0.11;
+        vec3 warm = vec3(1.0, 0.7, 0.38);
+        if (r < 1.0) {                                     // over the disc only the glare: no noise to work out there
+          gl_FragColor = vec4(warm * 0.45 * pow(smoothstep(0.82, 1.0, r), 3.0), 1.0);
+          return;
+        }
+        float glare = exp(-x * 14.0) * 0.14 + exp(-x * 4.0) * 0.2 + exp(-x * 1.2) * 0.11;
         // 2. Helmet streamers: broad at the base, narrower and fainter outwards (the pattern sharpens with height).
         float n = fbm2(vec3(d * 1.9, time * 0.012)) * 0.5 + 0.5;
         float helm = pow(clamp(n * 1.45, 0.0, 1.0), 1.6 + x * 1.6) * (0.25 + 0.75 * eq * eq);
@@ -1265,8 +1270,7 @@ function createSunFx(sun, tex) {
         #endif
         // 3. A slow shimmer low over the limb.
         float shim = exp(-x * 7.0) * (snoise(vec3(d * 7.0, x * 3.0 - time * 0.22)) * 0.5 + 0.5) * 0.24;
-        if (r < 1.0) { cor = 0.0; plume = 0.0; rim = 0.0; shim = 0.0; }
-        vec3 warm = vec3(1.0, 0.7, 0.38), gold = vec3(1.0, 0.82, 0.58), pearl = vec3(0.92, 0.9, 0.86);
+        vec3 gold = vec3(1.0, 0.82, 0.58), pearl = vec3(0.92, 0.9, 0.86);
         vec3 col = warm * (glare + shim) + mix(gold, pearl, clamp(x * 0.45, 0.0, 1.0)) * (cor + plume) + vec3(1.0, 0.3, 0.12) * rim;
         col *= (1.0 - smoothstep(${(HALF * 0.6).toFixed(2)}, ${(HALF * 0.98).toFixed(2)}, r));
         gl_FragColor = vec4(col, 1.0);
