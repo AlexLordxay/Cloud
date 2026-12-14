@@ -1164,7 +1164,9 @@ function createSunFx(sun, tex) {
           }
         #endif
         float activity = dot(texture2D(map, vUv).rgb, vec3(0.3, 0.5, 0.2));
-        float heat = 0.18 + big * 0.42 + gran * 0.28 + activity * 0.3;
+        // Seen face-on we look deeper, into hotter gas: the middle of the disc runs hotter and paler than the edge.
+        float mu = clamp(dot(normalize(vN), normalize(cameraPosition - vW)), 0.0, 1.0);
+        float heat = 0.14 + big * 0.42 + gran * 0.28 + activity * 0.3 + 0.12 * mu;
 
         // Sunspots: dark umbra, ragged penumbra, bright faculae around them.
         for (int i = 0; i < ${SPOTS}; i++) {
@@ -1188,41 +1190,70 @@ function createSunFx(sun, tex) {
           col += vec3(1.0, 0.55, 0.2) * flares[i].w * (1.0 - smoothstep(0.0, 0.2, ang)) * 0.35;
         }
 
-        // Limb darkening and reddening towards the edge of the disc.
-        float mu = clamp(dot(normalize(vN), normalize(cameraPosition - vW)), 0.0, 1.0);
-        col *= 0.6 + 0.4 * pow(mu, 0.6);
-        col = mix(col * vec3(1.0, 0.72, 0.5), col, pow(mu, 0.3));
-        gl_FragColor = vec4(col * 1.08, 1.0);
+        // Limb darkening and reddening towards the edge of the disc (stronger than before: it is what makes the disc a ball).
+        col *= 0.55 + 0.45 * pow(mu, 0.5);
+        col = mix(col * vec3(1.0, 0.72, 0.5), col, pow(mu, 0.35));
+        gl_FragColor = vec4(col * 1.12, 1.0);
       }`,
   });
 
   if (eco) surface.defines.ECO = 1;
   ecoMaterials.push(surface);
 
-  // Corona: camera-facing disc of glow, streamers and flickering flames that hugs the visible limb.
+  // Corona: a camera-facing disc round the visible limb. In layers, as on eclipse photos and coronagraph images: the disc's own
+  // light scattered round it (no brighter than the limb itself — a brighter ring read as a light *behind* the Sun), helmet
+  // streamers gathered round the solar equator and tapering outwards, fine radial threads, thin plumes over the poles,
+  // a slow shimmer low over the limb and, close up, the thin red rim of the chromosphere with its spicules.
   const HALF = 4.5;
   const corona = new THREE.Mesh(new THREE.PlaneGeometry(R * HALF * 2, R * HALF * 2), new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 } },
+    uniforms: { time: { value: 0 }, axis: { value: new THREE.Vector3(0, 1, 0) } },
+    extensions: { derivatives: true },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: NOISE_GLSL + `
-      uniform float time; varying vec2 vUv;
+      uniform float time; uniform vec3 axis; varying vec2 vUv;
       void main() {
         vec2 c = vUv * 2.0 - 1.0;
         float r = length(c) * ${HALF.toFixed(1)};
-        if (r < 0.9) discard;
-        vec2 d = normalize(c);
-        float x = max(r - 1.0, 0.0);
-        // (dimmer right at the limb than it was: brighter than the disc, it read as a second, paler layer round the Sun)
-        float base = exp(-x * 2.4) * 0.24 + exp(-x * 10.0) * 0.3;
-        float streamers = pow(fbm(vec3(d * 2.4, time * 0.02)) * 0.5 + 0.5, 2.6) * exp(-x * 1.1) * 0.8;
-        float flames = pow(snoise(vec3(d * 9.0, x * 4.0 - time * 0.45)) * 0.5 + 0.5, 3.0) * exp(-x * 5.5) * 2.0;
-        // (it starts at the limb, overlapping it only a hair: begun 4 % inside the disc it showed, close up, as a second ring-shaped layer)
-        float I = (base + streamers + flames) * smoothstep(0.986, 1.002, r) * (1.0 - smoothstep(${(HALF * 0.7).toFixed(2)}, ${(HALF * 0.98).toFixed(2)}, r));
-        vec3 col = mix(vec3(1.0, 0.42, 0.08), vec3(1.0, 0.72, 0.38), clamp(1.0 - x * 0.7, 0.0, 1.0));
-        gl_FragColor = vec4(col, clamp(I, 0.0, 1.0));
+        if (r < 0.6) discard;
+        vec2 d = c / max(length(c), 1e-4);
+        float x = max(r - 1.0, 0.0);                       // height over the visible limb, in solar radii
+        // The poles as seen from here: 1 straight over a pole (Sun seen side-on), 0 at the equator, even all round seen pole-on.
+        float s = length(axis.xy);
+        float pc = s > 0.02 ? dot(d, axis.xy / s) : 0.0;
+        float polar = pc * pc * s, eq = 1.0 - polar;
+        // 1. Glare: the Sun's own light spilling over its edge, as in a camera — over the rim of the disc too (the plane
+        //    hangs just in front of the Sun), so the light comes *from* the Sun and there is no ring *behind* it.
+        //    (Even across the limb: the sphere's facets leave a hair of sky there, which must not show as a dark dotted line.)
+        float glare = r < 1.0 ? 0.45 * pow(smoothstep(0.82, 1.0, r), 3.0)
+                              : exp(-x * 14.0) * 0.14 + exp(-x * 4.0) * 0.2 + exp(-x * 1.2) * 0.11;
+        // 2. Helmet streamers: broad at the base, narrower and fainter outwards (the pattern sharpens with height).
+        float n = fbm2(vec3(d * 1.9, time * 0.012)) * 0.5 + 0.5;
+        float helm = pow(clamp(n * 1.45, 0.0, 1.0), 1.6 + x * 1.6) * (0.25 + 0.75 * eq * eq);
+        float cor = helm * 1.1 * pow(1.0 + x, -2.0) * (1.0 - exp(-x * 18.0));
+        float plume = 0.0, rim = 0.0;
+        #ifndef ECO
+          // Fine radial threads (noise of the direction only, so each thread runs straight out) and polar plumes.
+          cor *= 0.6 + 0.8 * (snoise(vec3(d * 26.0, time * 0.004)) * 0.5 + 0.5);
+          plume = pow(snoise(vec3(d * 46.0, 3.7 + time * 0.003)) * 0.5 + 0.5, 3.0) * polar * exp(-x * 1.8) * (1.0 - exp(-x * 22.0)) * 0.42;
+          // Chromosphere: a thin red rim of spicules, worked out only where it is wider than a pixel.
+          float px = fwidth(r), rimW = 0.014;
+          if (px < rimW) {
+            float h = rimW * (0.45 + 0.8 * (snoise(vec3(d * 150.0, time * 0.25)) * 0.5 + 0.5));
+            rim = (1.0 - smoothstep(h - px, h + px, x)) * (1.0 - smoothstep(rimW * 0.25, rimW, px)) * 0.5;
+          }
+        #endif
+        // 3. A slow shimmer low over the limb.
+        float shim = exp(-x * 7.0) * (snoise(vec3(d * 7.0, x * 3.0 - time * 0.22)) * 0.5 + 0.5) * 0.24;
+        if (r < 1.0) { cor = 0.0; plume = 0.0; rim = 0.0; shim = 0.0; }
+        vec3 warm = vec3(1.0, 0.7, 0.38), gold = vec3(1.0, 0.82, 0.58), pearl = vec3(0.92, 0.9, 0.86);
+        vec3 col = warm * (glare + shim) + mix(gold, pearl, clamp(x * 0.45, 0.0, 1.0)) * (cor + plume) + vec3(1.0, 0.3, 0.12) * rim;
+        col *= (1.0 - smoothstep(${(HALF * 0.6).toFixed(2)}, ${(HALF * 0.98).toFixed(2)}, r));
+        gl_FragColor = vec4(col, 1.0);
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   }));
+  if (eco) corona.material.defines.ECO = 1;
+  ecoMaterials.push(corona.material);
   sun.group.add(corona);
 
   // Prominences: arches of plasma that rise from the surface, hang, and sometimes erupt.
@@ -1230,11 +1261,15 @@ function createSunFx(sun, tex) {
     uniforms: { time: { value: 0 }, life: { value: 0 }, grow: { value: 0 }, seed: { value: Math.random() * 100 }, R: { value: R } },
     vertexShader: `
       uniform float grow; uniform float R;
-      varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vFace;
       void main() {
         vUv = uv;
         vec3 d = normalize(position);
         vec3 p = d * (R + (length(position) - R) * grow);
+        // How squarely this point faces us from the Sun's centre: arches shine in profile at the limb; against the bright
+        // disc a prominence is a dark filament, so there it fades out instead of drawing bright streaks across the face.
+        vec3 o = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, w = (modelMatrix * vec4(p, 1.0)).xyz;
+        vFace = dot(normalize(w - o), normalize(cameraPosition - o));
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         vN = normalize(normalMatrix * normal);
         vV = normalize(-mv.xyz);
@@ -1242,13 +1277,16 @@ function createSunFx(sun, tex) {
       }`,
     fragmentShader: NOISE_GLSL + `
       uniform float time; uniform float life; uniform float seed;
-      varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vFace;
       void main() {
-        float core = pow(abs(dot(normalize(vN), vV)), 2.6);
-        float fil = snoise(vec3(vUv.x * 6.0 - time * 0.35 + seed, sin(vUv.y * 6.2831) * 0.8, time * 0.2 + seed)) * 0.5 + 0.5;
+        // Soft-edged and made of threads running along the arch (as in H-alpha images), not a solid tube.
+        float core = pow(abs(dot(normalize(vN), vV)), 1.5);
+        float a = vUv.y * 6.2831;
+        float fil = snoise(vec3(vUv.x * 5.0 - time * 0.3 + seed, sin(a) * 1.6, cos(a) * 1.6 + time * 0.15)) * 0.5 + 0.5;
+        float thr = snoise(vec3(vUv.x * 1.5 + seed, sin(a) * 4.0, cos(a) * 4.0 - time * 0.1)) * 0.5 + 0.5;
         float env = smoothstep(0.0, 0.15, life) * (1.0 - smoothstep(0.7, 1.0, life));
-        float I = core * (0.2 + 0.9 * fil * fil) * env * 0.7;
-        vec3 col = mix(vec3(0.95, 0.22, 0.04), vec3(1.0, 0.55, 0.18), fil);
+        float I = core * (0.08 + 1.1 * fil * fil * thr) * env * 0.75 * (1.0 - smoothstep(0.2, 0.5, vFace));
+        vec3 col = mix(vec3(0.95, 0.2, 0.06), vec3(1.0, 0.6, 0.3), fil * thr);
         gl_FragColor = vec4(col, I);
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -1268,7 +1306,7 @@ function createSunFx(sun, tex) {
       pts.push(dir.multiplyScalar(R * (0.995 + height * Math.sin(PI * s) * (1 + 0.15 * Math.sin(3 * PI * s)))));
     }
     if (p.mesh.geometry) p.mesh.geometry.dispose();
-    p.mesh.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, R * rnd(0.025, 0.05), 10, false);
+    p.mesh.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, R * rnd(0.018, 0.036), 10, false);
     p.erupt = erupt;
     p.dur = erupt ? rnd(7, 11) : rnd(10, 20);
     p.age = 0;
@@ -1281,6 +1319,7 @@ function createSunFx(sun, tex) {
     proms.push(p);
   }
 
+  const coronaQ = new THREE.Quaternion(), coronaQ2 = new THREE.Quaternion(), coronaAxis = new THREE.Vector3(), coronaP = new THREE.Vector3();
   let time = Math.random() * 100, nextFlare = rnd(2, 5);
   const flareState = flares.map(() => ({ age: 99 }));
 
@@ -1290,12 +1329,20 @@ function createSunFx(sun, tex) {
     corona.material.uniforms.time.value = time;
 
     // Keep the corona facing the camera; scale it so its inner edge matches the visible limb from this distance.
-    corona.lookAt(camera.position);
     // (the Sun as drawn: the sandbox draws it at half size — with the full radius here a black gap opened round it)
     const Rs = R * sun.group.scale.x;
     const D = Math.max(camera.position.distanceTo(sun.world), Rs * 1.001);
-    const limb = D / Math.sqrt(D * D - Rs * Rs);
-    corona.scale.setScalar(limb);
+    // Hung just in front of the near side of the Sun (its glare spills over the disc); scaled so r = 1 is the visible limb.
+    const off = Math.min(Rs * 1.04, Rs + 0.25 * (D - Rs));
+    coronaP.copy(camera.position).sub(sun.world).setLength(off).add(sun.world);
+    corona.position.copy(sun.group.worldToLocal(coronaP));
+    corona.scale.setScalar((D - off) / Math.sqrt(D * D - Rs * Rs));
+    corona.lookAt(camera.position);
+    // The solar axis in the corona's own plane (streamers round the equator, plumes over the poles).
+    corona.updateMatrixWorld();
+    (sun.tiltGroup || sun.group).getWorldQuaternion(coronaQ);
+    coronaAxis.set(0, 1, 0).applyQuaternion(coronaQ).applyQuaternion(corona.getWorldQuaternion(coronaQ2).invert());
+    corona.material.uniforms.axis.value.copy(coronaAxis);
 
     // Flares: fast rise, slow fade; a big one often launches an eruptive prominence.
     nextFlare -= dt;
