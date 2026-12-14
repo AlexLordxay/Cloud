@@ -109,7 +109,7 @@ def DRAW(img, t, H_):
         a *= _fade(t, 2.6, 10.6) if shot == 'MA' else _fade(t, 72.6, 76.9)
         left = x > W * 0.55
         dx, anc = (-34, 'rm') if left else (34, 'lm')
-        _text(img, (x + dx, y - 18), 'кратер Єзеро', f_sm, GREEN, anchor=anc, alpha=a)
-        _text(img, (x + dx, y + 22), 'тут шукає сліди життя Perseverance', f_xs, SOFT, anchor=anc, alpha=a)
+        _text(img, (x + dx, y - 58), 'кратер Єзеро', f_sm, GREEN, anchor=anc, alpha=a)      # above the dot: the caption is below
+        _text(img, (x + dx, y - 18), 'тут шукає сліди життя Perseverance', f_xs, SOFT, anchor=anc, alpha=a)
     if shot == 'GX' and 'sun' in L:
         x, y = L['sun']; _text(img, (x + 34, y), 'ми', f_sm, BLUE, anchor='lm', alpha=_fade(t, 11.7, 15.9))
