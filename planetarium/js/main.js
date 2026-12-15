@@ -756,7 +756,7 @@ function wantRelief() {
   for (const k in RELIEF) {
     if (reliefAsked[k]) continue;
     const [id, file] = RELIEF[k];
-    if (discOf(id).px < 140) continue;
+    if (discOf(id).px < renderer.domElement.height * 0.05) continue;   // (met whenever the planet is in focus, any screen)
     reliefAsked[k] = true;
     loadTexture(file, k).then(t => { loadedTex[k] = t; setRelief(id, t); }).catch(() => { reliefAsked[k] = false; });
   }
