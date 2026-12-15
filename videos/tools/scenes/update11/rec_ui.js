@@ -55,10 +55,17 @@ const PAGE_INIT = () => {
 (async () => {
   const srv = await serve(); const base = `http://127.0.0.1:${srv.address().port}`;
   const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--disable-gpu-watchdog'] });
-  const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+  // FULL=1: the same site full-frame 9:16 (405 × 720 CSS px × 2.667 = 1080 × 1920) with its buttons hidden — for the 3D moments
+  const FULL = !!process.env.FULL;
+  const ctx = await br.newContext({ viewport: FULL ? { width: 405, height: 720 } : { width: 390, height: 844 }, deviceScaleFactor: FULL ? 1080 / 405 : 2, isMobile: true, hasTouch: true,
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
     locale: 'uk-UA', timezoneId: 'Europe/Kyiv' });
   await ctx.addInitScript(PAGE_INIT);
+  if (FULL) await ctx.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+    const st = document.createElement('style');
+    st.textContent = 'header,.dock,.info,.clock,#controls,.next-ev,.brand,.catalog,nav,.top,.bar,.tags,.tag,.hint,.credits,.welcome{visibility:hidden!important}';
+    document.head.appendChild(st);
+  }));
   await ctx.route('**/cdn.jsdelivr.net/npm/three@0.147.0/**', r => r.fulfill({ path: path.join(THREE, r.request().url().split('three@0.147.0/')[1]), contentType: 'application/javascript' }));
   await ctx.route('**/fonts.googleapis.com/**', r => r.continue());
   const p = await ctx.newPage();
@@ -205,6 +212,35 @@ const PAGE_INIT = () => {
       await hold(sec);
       end();
     }
+  }
+  // ======== full-frame versions (FULL=1): the flight into the belt (same timing as G), the planets, the overview
+  if (want('GF')) {
+    await open('/', 3000);
+    begin('GF');
+    await hold(1.2);
+    await p.evaluate(() => showBelt('asteroid-belt'));
+    await hold(7.1);
+    end();
+  }
+  if (want('IF')) {
+    for (const [id, sec, turn, near] of [['sun', 4.2, 0, 0.85], ['jupiter', 1.3, 0.35, 0.62], ['saturn', 1.25, 0.25, 0.7], ['mars', 1.7, 1.25, 0.5]]) {
+      await open('/?v=' + id + '#' + id, 4000);
+      await p.evaluate(([turn, near]) => {
+        const off = camera.position.clone().sub(controls.target);
+        off.applyAxisAngle(new THREE.Vector3(0, 1, 0), turn).multiplyScalar(near);
+        camera.position.copy(controls.target).add(off); controls.update();
+      }, [turn, near]);
+      await run(1500);
+      begin('IF_' + id);
+      await hold(sec);
+      end();
+    }
+  }
+  if (want('JF')) {
+    await open('/?v=endf', 3000);
+    begin('JF');
+    await hold(10);
+    end();
   }
   // ======== J: the overview to close (52.6–62.5 s)
   if (want('J')) {

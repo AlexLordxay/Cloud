@@ -16,25 +16,29 @@ SX, SY = (W - SW) // 2, 540
 K = SW / 390.0                                         # CSS px -> frame px
 BEZ, RIM = 16, 7                                      # black bezel, metal rim
 
-# ---- the timeline: (clip, video start, video end, clip offset s, camera keys [(clip t, scale, fx, fy CSS)])
-C0 = [(0, 1.0, 195, 422)]
+# ---- the timeline: (clip, video start, video end, clip offset s, camera keys [(clip t, scale, fx, fy CSS)], kind, fade-in s)
+# kind 'phone': the recording in the phone; 'full': the same site full-frame 9:16 (its buttons hidden) for the 3D moments.
+# A clip fades in from its start over its fade-in; it is drawn until its end (= when the next one has fully faded in).
 TL = [
-    ('A', 0.0, 4.40, 0.0, [(0, 1.0, 195, 500), (4.4, 1.07, 195, 470)]),
-    ('B', 4.40, 21.02, 0.0, [(0, 1.0, 195, 422), (9.4, 1.0, 195, 422), (10.3, 1.36, 140, 560), (11.9, 1.36, 140, 560),
-                             (12.7, 1.22, 175, 610), (15.5, 1.22, 175, 610), (16.3, 1.0, 195, 450)]),
-    ('E', 21.02, 24.60, 0.0, [(0, 1.0, 195, 430), (3.4, 1.12, 195, 420)]),
-    ('F', 24.60, 29.33, 0.0, [(0, 1.0, 195, 422), (1.2, 1.0, 195, 422), (2.4, 1.4, 150, 150), (5.0, 1.4, 150, 150)]),
-    ('F2', 29.33, 31.10, 0.0, [(0, 1.0, 195, 422)]),
-    ('G', 31.10, 39.40, 0.0, [(0, 1.15, 175, 430), (1.4, 1.15, 175, 430), (3.2, 1.0, 195, 422), (8.3, 1.1, 195, 360)]),
-    ('H', 39.40, 40.43, 0.0, [(0, 1.0, 195, 422), (0.7, 1.4, 300, 90), (1.2, 1.4, 300, 90)]),
-    ('H2', 40.43, 44.90, 0.0, [(0, 1.0, 195, 422), (4.3, 1.04, 195, 422)]),
-    ('I_sun', 44.90, 49.05, 0.0, [(0, 1.0, 195, 420), (4.2, 1.12, 195, 420)]),
-    ('I_jupiter', 49.05, 50.25, 0.0, [(0, 1.0, 195, 420), (1.2, 1.06, 195, 420)]),
-    ('I_saturn', 50.25, 51.40, 0.0, [(0, 1.0, 195, 420), (1.2, 1.06, 195, 420)]),
-    ('I_mars', 51.40, 53.00, 0.0, [(0, 1.0, 195, 420), (1.6, 1.08, 195, 420)]),
-    ('J', 53.00, DUR, 0.0, [(0, 1.0, 195, 500), (9.6, 1.05, 195, 500)]),
+    ('A', 0.0, 4.51, 0.0, [(0, 1.0, 195, 500), (4.4, 1.07, 195, 470)], 'phone', 0),
+    ('B', 4.40, 21.13, 0.0, [(0, 1.0, 195, 422), (9.4, 1.0, 195, 422), (10.3, 1.36, 140, 560), (11.9, 1.36, 140, 560),
+                             (12.7, 1.22, 175, 610), (15.5, 1.22, 175, 610), (16.3, 1.0, 195, 450)], 'phone', 0.22),
+    ('E', 21.02, 24.71, 0.0, [(0, 1.0, 195, 430), (3.4, 1.12, 195, 420)], 'phone', 0.22),
+    ('F', 24.60, 29.44, 0.0, [(0, 1.0, 195, 422), (1.2, 1.0, 195, 422), (2.4, 1.4, 150, 150), (5.0, 1.4, 150, 150)], 'phone', 0.22),
+    ('F2', 29.33, 31.21, 0.0, [(0, 1.0, 195, 422)], 'phone', 0.22),
+    ('G', 31.10, 33.40, 0.0, [(0, 1.15, 175, 430), (1.4, 1.15, 175, 430), (2.2, 1.0, 195, 422)], 'phone', 0.22),
+    ('GF', 32.70, 39.90, 1.60, [(1.6, 1.0), (8.3, 1.08)], 'full', 0.7),
+    ('H', 39.40, 40.54, 0.0, [(0, 1.0, 195, 422), (0.7, 1.4, 300, 90), (1.2, 1.4, 300, 90)], 'phone', 0.5),
+    ('H2', 40.43, 45.50, 0.0, [(0, 1.0, 195, 422), (4.3, 1.04, 195, 422)], 'phone', 0.22),
+    ('IF_sun', 44.90, 49.16, 0.0, [(0, 1.0), (4.2, 1.1)], 'full', 0.6),
+    ('IF_jupiter', 49.05, 50.36, 0.0, [(0, 1.0), (1.3, 1.06)], 'full', 0.22),
+    ('IF_saturn', 50.25, 51.51, 0.0, [(0, 1.0), (1.25, 1.06)], 'full', 0.22),
+    ('IF_mars', 51.40, 53.11, 0.0, [(0, 1.0), (1.7, 1.08)], 'full', 0.22),
+    ('JF', 53.00, DUR, 0.0, [(0, 1.0), (9.6, 1.05)], 'full', 0.22),
 ]
-XF = 0.22                                             # cross-fade between clips, s
+XF = 0.22
+# each clip is drawn until the next one has fully faded in
+TL = [c[:2] + ((TL[n + 1][1] + TL[n + 1][6] + 0.01) if n + 1 < len(TL) else DUR,) + c[3:] for n, c in enumerate(TL)]
 
 def ease(x): x = min(1.0, max(0.0, x)); return x * x * (3 - 2 * x)
 
@@ -42,10 +46,12 @@ _meta, _cache = {}, {}
 def meta(clip):
     if clip not in _meta: _meta[clip] = json.load(open(os.path.join(SCR, clip, 'taps.json')))
     return _meta[clip]
+# a real tap on a link starts loading the next page: from there the clip holds its last frame before it
+HOLD_FROM = {'B': 496, 'F': 140, 'H': 29}
 def shot(clip, t):
     """the clip's screen at clip time t (held on its last frame), with tap ripples, as a 600 × 1298 BGR float image"""
     m = meta(clip)
-    i = min(m['frames'] - 1, max(0, int(round(t * FPS))))
+    i = min(m['frames'] - 1, HOLD_FROM.get(clip, 10 ** 6), max(0, int(round(t * FPS))))
     key = (clip, i)
     if key not in _cache:
         if len(_cache) > 6: _cache.pop(next(iter(_cache)))
@@ -66,26 +72,23 @@ def shot(clip, t):
                 im += (np.exp(-((d - r) / 5.0) ** 2) * a)[..., None]
     return np.clip(im, 0, 1)
 
-def screen_at(t):
-    """the screen picture at video time t, and the camera (scale, focus in CSS px)"""
-    act = [c for c in TL if c[1] - XF / 2 <= t < c[2] + XF / 2]
-    out, cam = None, None
-    for clip, a, b, off, keys in act:
-        ct = t - a + off
-        w = 1.0
-        if t < a + XF / 2 and clip != TL[0][0]: w = ease((t - (a - XF / 2)) / XF)
-        im = shot(clip, ct)
-        out = im if out is None else out * (1 - w) + im * w
-        c = camera(keys, ct)
-        cam = c if cam is None else tuple(cam[k] * (1 - w) + c[k] * w for k in range(3))
-    return out, cam
-
 def camera(keys, t):
     if t <= keys[0][0]: return keys[0][1:]
     for (t0, *a), (t1, *b) in zip(keys, keys[1:]):
         if t < t1:
-            u = ease((t - t0) / (t1 - t0)); return tuple(a[k] + (b[k] - a[k]) * u for k in range(3))
+            u = ease((t - t0) / (t1 - t0)); return tuple(a[k] + (b[k] - a[k]) * u for k in range(len(a)))
     return keys[-1][1:]
+
+def full_shot(clip, t, zs):
+    """a full-frame clip at clip time t, leaning in by zs about the middle (BGR float)"""
+    m = meta(clip)
+    i = min(m['frames'] - 1, max(0, int(round(t * FPS))))
+    im = cv2.imread(os.path.join(SCR, clip, f'f_{i:04d}.jpg')).astype(np.float32) / 255
+    if im.shape[1] != W or im.shape[0] != H: im = cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA)
+    if zs > 1.001:
+        A = np.float32([[zs, 0, W / 2 * (1 - zs)], [0, zs, H * 0.5 * (1 - zs)]])
+        im = cv2.warpAffine(im, A, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    return im
 
 # ---- the phone body, drawn once: a rounded titanium frame, a black bezel, the Dynamic Island; and the screen mask
 def rrect(h, w, r):
@@ -146,28 +149,53 @@ def init():
     BODY, SMASK, SHADOW = phone_layers()
     BG = backdrop()
 
+def phone_frame(bg, scr, zs, fx, fy, grow):
+    """the phone over the backdrop with this screen; the camera inside the screen; grow > 1: the whole phone scales up
+    (towards / away from a full-frame shot)"""
+    if zs > 1.001:
+        px, py = fx * K, fy * K
+        m = min(1.0, (zs - 1) / 0.5) * 0.85
+        cx, cy = px + (SW / 2 - px) * m, py + (SH * 0.45 - py) * m
+        # (kept so the enlarged picture always covers the whole screen: no smeared edge rows)
+        tx = min(0.0, max(SW - zs * SW, cx - zs * px)); ty = min(0.0, max(SH - zs * SH, cy - zs * py))
+        A = np.float32([[zs, 0, tx], [0, zs, ty]])
+        scr = cv2.warpAffine(scr, A, (SW, SH), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    layer = np.zeros((H, W, 3), np.float32); layer[SY:SY + SH, SX:SX + SW] = np.clip(scr, 0, 1)
+    rgb = layer * SMASK[..., None] * (1 - BODY[..., 3:4]) + BODY[..., :3] * BODY[..., 3:4]
+    alpha = np.clip(SMASK + BODY[..., 3], 0, 1)
+    shadow = SHADOW
+    if grow > 1.001:
+        cx, cy = W / 2, SY + SH / 2
+        A = np.float32([[grow, 0, cx * (1 - grow)], [0, grow, cy * (1 - grow)]])
+        rgb = cv2.warpAffine(rgb, A, (W, H), flags=cv2.INTER_LINEAR)
+        alpha = cv2.warpAffine(alpha, A, (W, H), flags=cv2.INTER_LINEAR)
+        shadow = cv2.warpAffine(shadow, A, (W, H), flags=cv2.INTER_LINEAR)
+    out = bg * (1 - 0.65 * shadow[..., None])
+    return out * (1 - alpha[..., None]) + rgb
+
 def draw(i):
     t = i / FPS
     # backdrop: a slow drift and zoom over the whole video
     u = t / DUR
     s = 1.0 + 0.08 * u; ox = 60 + 80 * u; oy = 120 + 120 * u
     M = np.float32([[s, 0, -ox * s], [0, s, -oy * s]])
-    bg = cv2.warpAffine(BG, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
-    bg = bg * 0.42
-    scr, (zs, fx, fy) = screen_at(t)
-    # the camera works inside the screen, like a zoomed screen recording: the phone stays where it is, clear of the
-    # captions, and the picture in it leans in on what is being tapped (the focus drawn part of the way to the middle)
-    if zs > 1.001:
-        px, py = fx * K, fy * K
-        m = min(1.0, (zs - 1) / 0.5) * 0.85
-        cx, cy = px + (SW / 2 - px) * m, py + (SH * 0.45 - py) * m
-        A = np.float32([[zs, 0, cx - zs * px], [0, zs, cy - zs * py]])
-        scr = cv2.warpAffine(scr, A, (SW, SH), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-    layer = np.zeros((H, W, 3), np.float32); layer[SY:SY + SH, SX:SX + SW] = np.clip(scr, 0, 1)
-    rgb = layer * SMASK[..., None] * (1 - BODY[..., 3:4]) + BODY[..., :3] * BODY[..., 3:4]
-    alpha = np.clip(SMASK + BODY[..., 3], 0, 1)
-    out = bg * (1 - 0.65 * SHADOW[..., None])
-    out = out * (1 - alpha[..., None]) + rgb
+    bg = cv2.warpAffine(BG, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT) * 0.42
+    act = [(n, c) for n, c in enumerate(TL) if c[1] <= t < c[2]]
+    out = None
+    for k, (n, (clip, a, b, off, keys, kind, xf)) in enumerate(act):
+        ct = t - a + off
+        w = 1.0 if (out is None or xf <= 0) else ease((t - a) / xf)
+        if kind == 'full':
+            img = full_shot(clip, ct, camera(keys, ct)[0])
+        else:
+            zs, fx, fy = camera(keys, ct)
+            # into a full-frame shot: the phone grows as that shot fades in; out of one: it settles back from big
+            nxt = act[k + 1][1] if k + 1 < len(act) else None
+            grow = 1.0
+            if nxt and nxt[5] == 'full': grow += 0.45 * ease((t - nxt[1]) / nxt[6])
+            if n > 0 and TL[n - 1][5] == 'full': grow += 0.35 * (1 - ease((t - a) / xf))
+            img = phone_frame(bg, shot(clip, ct), zs, fx, fy, grow)
+        out = img if out is None else out * (1 - w) + img * w
     out = np.clip(out, 0, 1)
     cv2.imwrite(os.path.join(FR, f'f_{i:05d}.jpg'), (out * 255 + 0.5).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 93])
     return i
