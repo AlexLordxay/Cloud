@@ -895,7 +895,7 @@ function giantMaterial(b, tex) {
         // Zonal winds after Cassini measurements (approx.; Sánchez-Lavega et al. 2000, García-Melendo et al. 2011), relative to
         // the broad equatorial super-rotation (~400–450 m/s, stretching to about ±35°): narrower eastward jets further out,
         // weak westward flow between them, and the jet at 78°N that runs along the sides of the polar hexagon.
-        float sg(float x, float c, float w) { return exp(-pow((x - c) / w, 2.0)); }
+        float sg(float x, float c, float w) { float u = (x - c) / w; return exp(-u * u); }   // (no pow() of a negative base)
         float saturnJet(float lat) {
           return sg(lat, 0.0, 21.0) * (1.0 - 0.15 * sg(lat, 0.0, 4.0))
                + 0.28 * sg(lat, 47.0, 3.0) + 0.22 * sg(lat, -42.0, 3.0) + 0.22 * sg(lat, 62.0, 2.5) + 0.2 * sg(lat, -60.0, 2.5)
@@ -946,7 +946,7 @@ function giantMaterial(b, tex) {
         // Zonal winds after the measured profile (Voyager/Cassini/HST: Porco et al. 2003, Tollefson et al. 2017), relative
         // to the fastest jet (~150–170 m/s at 23.7°N): eastward jets at 23.7°N and ±7°, westward ones near 17°N and 17.5°S,
         // weaker alternating jets further out. Map v runs with latitude.
-        float jg(float x, float c, float w) { return exp(-pow((x - c) / w, 2.0)); }
+        float jg(float x, float c, float w) { float u = (x - c) / w; return exp(-u * u); }   // (no pow() of a negative base)
         float jupiterJet(float lat) {
           return 1.0 * jg(lat, 23.7, 2.2) - 0.2 * jg(lat, 17.0, 2.4) + 0.62 * jg(lat, 7.0, 3.4) + 0.3 * jg(lat, 0.0, 3.0)
                + 0.8 * jg(lat, -7.0, 3.0) - 0.4 * jg(lat, -17.5, 2.4) + 0.28 * jg(lat, -26.5, 2.6) + 0.22 * jg(lat, 31.0, 2.4)
@@ -1371,7 +1371,9 @@ function createSunFx(sun, tex) {
         #ifndef ECO
           // Fine radial threads (noise of the direction only, so each thread runs straight out) and polar plumes.
           cor *= 0.6 + 0.8 * (snoise(vec3(d * 26.0, time * 0.004)) * 0.5 + 0.5);
-          plume = pow(snoise(vec3(d * 46.0, 3.7 + time * 0.003)) * 0.5 + 0.5, 3.0) * polar * exp(-x * 1.8) * (1.0 - exp(-x * 22.0)) * 0.42;
+          // (max(): the noise dips a hair below -1 now and then, and pow() of a negative base is NaN on Apple GPUs —
+          //  it showed on iPhones as dark specks all round the Sun)
+          plume = pow(max(snoise(vec3(d * 46.0, 3.7 + time * 0.003)) * 0.5 + 0.5, 0.0), 3.0) * polar * exp(-x * 1.8) * (1.0 - exp(-x * 22.0)) * 0.42;
           // Chromosphere: a thin red rim of spicules, worked out only where it is wider than a pixel.
           float px = fwidth(r), rimW = 0.014;
           if (px < rimW) {

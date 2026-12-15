@@ -52,16 +52,24 @@ function toTexture(cv) {
   t.anisotropy = maxAniso;
   return t;
 }
+// A soft round glow. Worked out here texel by texel, not with a canvas gradient: Safari dithers canvas gradients, and on a
+// glow stretched over the whole screen (the Sun's is 11 radii wide) each dithered texel showed as a speck of its own.
+// Same profile as the old gradient: alpha 1 → 0.55 → 0.12 → 0 at 0, 0.2, 0.5, 1 of the radius; the colour is the same everywhere.
 function glowSprite(color, size, opacity) {
-  const cv = document.createElement("canvas");
-  cv.width = cv.height = 256;
-  const g = cv.getContext("2d"), grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-  grd.addColorStop(0, `rgba(${color},1)`);
-  grd.addColorStop(0.2, `rgba(${color},0.55)`);
-  grd.addColorStop(0.5, `rgba(${color},0.12)`);
-  grd.addColorStop(1, `rgba(${color},0)`);
-  g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: toTexture(cv), transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const N = 256, rgb = color.split(",").map(Number), data = new Uint8Array(N * N * 4);
+  const stops = [[0, 1], [0.2, 0.55], [0.5, 0.12], [1, 0]];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const r = Math.hypot(x + 0.5 - N / 2, y + 0.5 - N / 2) / (N / 2);
+    let a = 0;
+    for (let k = 1; k < stops.length; k++) if (r <= stops[k][0]) { const [r0, a0] = stops[k - 1], [r1, a1] = stops[k]; a = a0 + (a1 - a0) * (r - r0) / (r1 - r0); break; }
+    const i = (y * N + x) * 4;
+    data[i] = rgb[0]; data[i + 1] = rgb[1]; data[i + 2] = rgb[2]; data[i + 3] = Math.round(a * 255);
+  }
+  const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+  tex.encoding = THREE.sRGBEncoding; tex.anisotropy = maxAniso;
+  tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
   s.scale.set(size, size, 1);
   return s;
 }
