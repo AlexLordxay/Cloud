@@ -4,7 +4,7 @@ DURATION = 62.6
 FADE_IN = 0                      # the first frame is already the picture (the feed shows it)
 CAP_Y = 452
 CAPTIONS = [
-    (0.42, 2.86, CAP_Y, 'Небозвід отримав велике оновлення'),
+    (0.10, 2.86, CAP_Y, 'Небозвід отримав велике оновлення'),   # (first phrase re-recorded with the stress Небозві́д; it starts at 0.08)
     (3.24, 4.30, CAP_Y, 'Ось що нового'),
     (4.59, 6.27, CAP_Y, 'Перше — календар неба'),
     (6.59, 12.49, CAP_Y, 'Понад 40 подій до кінця березня:\nзорепади, затемнення, Місяць і планети'),

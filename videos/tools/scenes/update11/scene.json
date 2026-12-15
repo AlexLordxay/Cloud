@@ -7,6 +7,12 @@
   "narration": {
     "file": "voice_all.mp3",
     "level": 1.0,
-    "parts": [[0.0, 60.3, 0.4]]
+    "parts": [
+      [
+        0.0,
+        60.67,
+        0.02
+      ]
+    ]
   }
 }
