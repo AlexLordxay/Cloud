@@ -37,7 +37,7 @@ def m13(img, cx, cy, R, k=1.0, seed=13):
     NW.glow(img, cx, cy, R * 0.55, (1.0, 0.9, 0.72), 0.35 * k)
 
 SUN_AR = nrm(ll(-8.0, -30.0))
-M13_XY = (610.0, 330.0)
+M13_XY = (650.0, 700.0)              # below the big numbers up top
 def beam(img, x0, y0, x1, y1, t, t0, k=1.0):
     """the radio message: a narrow beam from the dish towards M13, three minutes of pulses running along it (illustration)"""
     if k <= 0: return
