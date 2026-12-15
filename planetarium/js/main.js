@@ -182,7 +182,7 @@ function swapTexture(oldT, newT, keepOld) {
   scene.traverse(o => {
     const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
     for (const m of mats) {
-      for (const k of ["map", "bumpMap", "alphaMap"]) if (m[k] === oldT) { m[k] = newT; m.needsUpdate = true; }
+      for (const k of ["map", "bumpMap", "normalMap", "alphaMap"]) if (m[k] === oldT) { m[k] = newT; m.needsUpdate = true; }
       if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u && u.value === oldT) u.value = newT;
     }
   });
@@ -731,8 +731,8 @@ function loadTextures() {
 // (a 2048 px map has ~1000 texels over the visible hemisphere), for at most two bodies; back to 2048 px when it shrinks
 // below ~260 px or two others are bigger. A 4K map takes ~40 MB of video memory, and phones have little.
 // One download at a time; never in economy mode, never mid-flight.
-const HIRES = { mercury: "mercury", venus: "venus", earth: "earth", moon: "moon", moonNormal: "moon", mars: "mars", jupiter: "jupiter", saturn: "saturn" };
-const HIRES_FILE = { moonNormal: "moon_normal.jpg" };
+const HIRES = { mercury: "mercury", venus: "venus", earth: "earth", moon: "moon", moonNormal: "moon", mars: "mars", marsNormal: "mars", mercuryNormal: "mercury", jupiter: "jupiter", saturn: "saturn" };
+const HIRES_FILE = { moonNormal: "moon_normal.jpg", marsNormal: "mars_normal.jpg", mercuryNormal: "mercury_normal.jpg" };
 const loRes = {}, hiRes = {};
 let hiBusy = false, hiCheck = 0;
 const hiV = new THREE.Vector3();
@@ -744,9 +744,23 @@ function discOf(id) {
   const m = 1 + 2 * px / renderer.domElement.height;
   return { px, inView: hiV.z < 1 && Math.abs(hiV.x) < m * 1.5 && Math.abs(hiV.y) < m };
 }
+// Real relief of Mars (MOLA) and Mercury (MESSENGER): the 2048 px normal map loads only once the planet is close
+// enough to show it (any quality setting — it is light); from there the 4096 px one follows the rules above.
+const RELIEF = { marsNormal: ["mars", "mars_normal_2k.jpg"], mercuryNormal: ["mercury", "mercury_normal_2k.jpg"] };
+const reliefAsked = {};
+function wantRelief() {
+  for (const k in RELIEF) {
+    if (reliefAsked[k]) continue;
+    const [id, file] = RELIEF[k];
+    if (discOf(id).px < renderer.domElement.height * 0.05) continue;   // (met whenever the planet is in focus, any screen)
+    reliefAsked[k] = true;
+    loadTexture(file, k).then(t => { loadedTex[k] = t; setRelief(id, t); }).catch(() => { reliefAsked[k] = false; });
+  }
+}
 function updateHiRes(dt) {
   if (!loadedTex || (hiCheck -= dt) > 0) return;
   hiCheck = 0.3;
+  wantRelief();
   const keys = Object.keys(HIRES).filter(k => loadedTex[k] && loadedTex[k].image && loadedTex[k].image.width > 1);
   const disc = {};
   for (const k of keys) disc[HIRES[k]] = disc[HIRES[k]] || discOf(HIRES[k]);

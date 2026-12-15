@@ -254,23 +254,47 @@ function earthAtmosphere(radius) {
 
 // Mercury: no atmosphere, so no scattered light — the night is black, the terminator sharp, and low sunlight
 // throws long crater shadows. Relief comes from the map's brightness via screen-space bump mapping.
+// Real relief (MOLA for Mars, MESSENGER for Mercury; planetarium/tools/dem_normals.py), once its map has arrived:
+// it replaces the stand-in bump that came from the colour map (dark ground used to read as low ground).
+const mercuryRelief = { nmap: { value: null }, nOn: { value: 0 } };
+function setRelief(id, t) {
+  t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true;
+  if (id === "mercury") { mercuryRelief.nmap.value = t; mercuryRelief.nOn.value = 1; return; }
+  const m = byId[id] && byId[id].mesh && byId[id].mesh.material;
+  if (!m || !m.isMeshStandardMaterial) return;
+  m.bumpMap = null; m.bumpScale = 0;
+  m.normalMap = t; m.normalScale.set(1.6, 1.6);
+  m.needsUpdate = true;
+}
 function mercuryMaterial(tex) {
   return new THREE.ShaderMaterial({
-    uniforms: { map: { value: tex.mercury }, sunPos: earthU.sunPos, bump: { value: 0.02 } },
+    uniforms: Object.assign({ map: { value: tex.mercury }, sunPos: earthU.sunPos, bump: { value: 0.02 } }, mercuryRelief),
     extensions: { derivatives: true },
     vertexShader: EARTH_VERT,
     fragmentShader: `
-      uniform sampler2D map; uniform vec3 sunPos; uniform float bump;
+      uniform sampler2D map; uniform vec3 sunPos; uniform float bump; uniform sampler2D nmap; uniform float nOn;
       varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vObj;
       void main() {
         vec3 N = normalize(vN), L = normalize(sunPos - vW);
         vec3 albedo = pow(texture2D(map, vUv).rgb, vec3(2.2));
-        float h = dot(albedo, vec3(0.3, 0.59, 0.11));
         vec3 dpdx = dFdx(vW), dpdy = dFdy(vW);
-        float hx = dFdx(h), hy = dFdy(h);
-        vec3 r1 = cross(dpdy, N), r2 = cross(N, dpdx);
-        float det = dot(dpdx, r1);
-        vec3 Nb = normalize(abs(det) * N - sign(det) * (hx * r1 + hy * r2) * bump);
+        vec3 Nb;
+        if (nOn > 0.0) {
+          // Real relief (MESSENGER): east in red, north in green; the surface frame from screen-space derivatives.
+          vec3 t = texture2D(nmap, vUv).xyz * 2.0 - 1.0;
+          vec2 du1 = dFdx(vUv), du2 = dFdy(vUv);
+          vec3 p2 = cross(dpdy, N), p1 = cross(N, dpdx);
+          vec3 T = p2 * du1.x + p1 * du2.x, B = p2 * du1.y + p1 * du2.y;
+          float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
+          Nb = normalize(mat3(T * k, B * k, N) * vec3(t.xy * 1.3, t.z));
+        } else {
+          // Until it arrives: a stand-in bump from the colour map.
+          float h = dot(albedo, vec3(0.3, 0.59, 0.11));
+          float hx = dFdx(h), hy = dFdy(h);
+          vec3 r1 = cross(dpdy, N), r2 = cross(N, dpdx);
+          float det = dot(dpdx, r1);
+          Nb = normalize(abs(det) * N - sign(det) * (hx * r1 + hy * r2) * bump);
+        }
         float ndl = max(dot(Nb, L), 0.0) * smoothstep(-0.02, 0.02, dot(N, L));
         gl_FragColor = vec4(albedo * (0.004 + 1.3 * ndl), 1.0);
         #include <encodings_fragment>
@@ -807,11 +831,12 @@ function giantMaterial(b, tex) {
   // The flow shifts the map sideways, so it must wrap around instead of stretching the edge column into a seam.
   tex[b.id].wrapS = THREE.RepeatWrapping;
   tex[b.id].needsUpdate = true;
-  return new THREE.ShaderMaterial({
+  const m = new THREE.ShaderMaterial({
     uniforms: Object.assign({ map: { value: tex[b.id] }, ringMap: { value: tex.saturnRing }, sunPos: earthU.sunPos }, shadowU),
     defines: { [b.id.toUpperCase()]: 1 },
+    extensions: { derivatives: true },
     vertexShader: EARTH_VERT,
-    fragmentShader: (b.id === "neptune" || b.id === "uranus" ? NOISE_GLSL : "") + `
+    fragmentShader: NOISE_GLSL + `
       uniform sampler2D map; uniform sampler2D ringMap; uniform vec3 sunPos;
       uniform vec3 ringN; uniform vec3 satCenter; uniform float satR; uniform vec4 jupMoons[4]; uniform float jFlow; uniform float sFlow;
       uniform float nFlow; uniform float nTime;
@@ -867,43 +892,101 @@ function giantMaterial(b, tex) {
         }
       #endif
       #ifdef SATURN
-        // Gentle band drift (strongest at the equatorial jet) plus a turn of the vortex inside the polar hexagon (above ~79°N);
-        // both run in two cross-faded phases, so nothing smears into rings over time.
-        vec2 saturnFlow(vec2 uv, float ph) {
+        // Zonal winds after Cassini measurements (approx.; Sánchez-Lavega et al. 2000, García-Melendo et al. 2011), relative to
+        // the broad equatorial super-rotation (~400–450 m/s, stretching to about ±35°): narrower eastward jets further out,
+        // weak westward flow between them, and the jet at 78°N that runs along the sides of the polar hexagon.
+        float sg(float x, float c, float w) { return exp(-pow((x - c) / w, 2.0)); }
+        float saturnJet(float lat) {
+          return sg(lat, 0.0, 21.0) * (1.0 - 0.15 * sg(lat, 0.0, 4.0))
+               + 0.28 * sg(lat, 47.0, 3.0) + 0.22 * sg(lat, -42.0, 3.0) + 0.22 * sg(lat, 62.0, 2.5) + 0.2 * sg(lat, -60.0, 2.5)
+               + 0.24 * sg(lat, 78.0, 2.0) + 0.18 * sg(lat, -71.0, 2.5)
+               - 0.06 * sg(lat, 40.0, 2.5) - 0.06 * sg(lat, -36.0, 2.5) - 0.05 * sg(lat, 55.0, 2.5) - 0.05 * sg(lat, -52.0, 2.5);
+        }
+        // One flow phase: bands slide at their jet speeds, gentle eddies roll where neighbouring jets shear (Saturn's are
+        // softer than Jupiter's under its thicker haze), and the vortex inside the polar hexagon (above ~79°N) turns.
+        vec2 saturnFlow(vec2 uv, float ph, float seed) {
           float lat = (uv.y - 0.5) * 180.0;
-          float jet = 0.9 * exp(-pow(lat / 18.0, 2.0)) + 0.2 * sin(radians(lat) * 9.0) * (1.0 - smoothstep(60.0, 76.0, abs(lat)));
           float polar = smoothstep(78.8, 80.0, lat);
-          return vec2(uv.x - jet * ph * 0.008 * (1.0 - polar) - polar * ph * 0.025, uv.y);
+          vec2 f = vec2(uv.x - saturnJet(lat) * ph * 0.009 * (1.0 - polar) - polar * ph * 0.025, uv.y);
+          #ifndef ECO
+            float shear = abs(saturnJet(lat + 1.0) - saturnJet(lat - 1.0));
+            if (shear > 0.02) {
+              float lon = uv.x * 6.28318, e = 0.02;
+              vec3 q = vec3(cos(lon) * 8.0, uv.y * 46.0, sin(lon) * 8.0) + seed;
+              float n0 = snoise(q), nx = snoise(q + vec3(-sin(lon), 0.0, cos(lon)) * e * 8.0), ny = snoise(q + vec3(0.0, e * 46.0, 0.0));
+              f += vec2(ny - n0, -(nx - n0)) / e * vec2(0.00012, 0.00005) * min(shear, 0.5) * ph * (1.0 - polar);
+            }
+          #endif
+          return f;
         }
         vec3 saturnAlbedo(vec2 uv) {
           float p1 = fract(sFlow), p2 = fract(sFlow + 0.5);
           float w1 = 1.0 - abs(2.0 * p1 - 1.0);
-          vec3 a = texture2D(map, saturnFlow(uv, p1)).rgb;
-          vec3 b = texture2D(map, saturnFlow(uv, p2)).rgb;
-          return pow(a * w1 + b * (1.0 - w1), vec3(2.2));
+          float s1 = floor(sFlow) * 5.17, s2 = floor(sFlow + 0.5) * 5.17 + 2.9;
+          vec2 f1 = saturnFlow(uv, p1, s1), f2 = saturnFlow(uv, p2, s2);
+          vec3 col = pow(texture2D(map, f1).rgb * w1 + texture2D(map, f2).rgb * (1.0 - w1), vec3(2.2));
+          // The many thin bands of Cassini's pictures, finer than the map shows.
+          float lat = (uv.y - 0.5) * 180.0;
+          col *= 1.0 + 0.06 * snoise(vec3(lat * 0.9, 3.1, 7.7)) + 0.035 * snoise(vec3(lat * 3.2, 1.2, 0.5));
+          #ifndef ECO
+            // Close up: fine cloud streaks drawn out along the bands (they ride the same flow), so the clouds don't go to mush.
+            float fwl = fwidth(lat);
+            float detail = 1.0 - smoothstep(0.03, 0.12, fwl);
+            if (detail > 0.0) {
+              float l1 = f1.x * 6.28318, l2 = f2.x * 6.28318;
+              float st1 = snoise(vec3(cos(l1) * 30.0, lat * 2.6, sin(l1) * 30.0)) + 0.5 * snoise(vec3(cos(l1) * 70.0, lat * 6.0, sin(l1) * 70.0));
+              float st2 = snoise(vec3(cos(l2) * 30.0, lat * 2.6, sin(l2) * 30.0)) + 0.5 * snoise(vec3(cos(l2) * 70.0, lat * 6.0, sin(l2) * 70.0));
+              col *= 1.0 + 0.11 * detail * (st1 * w1 + st2 * (1.0 - w1));
+            }
+          #endif
+          return col;
         }
       #endif
       #ifdef JUPITER
-        // Where one flow phase samples the map: bands slide at latitude-dependent jet speeds,
-        // and the Great Red Spot (texture centre u 0.365, v 0.3875) turns anticlockwise as a whole.
-        vec2 jupiterFlow(vec2 uv, float ph) {
-          float lat = (uv.y - 0.5) * 3.14159;
-          float jet = 0.55 * sin(lat * 7.0) + 0.3 * sin(lat * 13.0 + 1.3) + 0.15 * cos(lat * 3.0);
+        // Zonal winds after the measured profile (Voyager/Cassini/HST: Porco et al. 2003, Tollefson et al. 2017), relative
+        // to the fastest jet (~150–170 m/s at 23.7°N): eastward jets at 23.7°N and ±7°, westward ones near 17°N and 17.5°S,
+        // weaker alternating jets further out. Map v runs with latitude.
+        float jg(float x, float c, float w) { return exp(-pow((x - c) / w, 2.0)); }
+        float jupiterJet(float lat) {
+          return 1.0 * jg(lat, 23.7, 2.2) - 0.2 * jg(lat, 17.0, 2.4) + 0.62 * jg(lat, 7.0, 3.4) + 0.3 * jg(lat, 0.0, 3.0)
+               + 0.8 * jg(lat, -7.0, 3.0) - 0.4 * jg(lat, -17.5, 2.4) + 0.28 * jg(lat, -26.5, 2.6) + 0.22 * jg(lat, 31.0, 2.4)
+               - 0.12 * jg(lat, 35.5, 2.0) + 0.2 * jg(lat, -36.0, 2.4) - 0.1 * jg(lat, -31.5, 2.0)
+               + 0.12 * sin(radians(lat) * 26.0) * smoothstep(38.0, 46.0, abs(lat));
+        }
+        // Where one flow phase samples the map: bands slide at their jet speeds; where neighbouring jets shear,
+        // a swirl field (curl of noise — no sources or sinks, so nothing piles up) rolls the clouds into eddies;
+        // the Great Red Spot (texture centre u 0.365, v 0.3875) turns anticlockwise, its rim faster than its calm core.
+        vec2 jupiterFlow(vec2 uv, float ph, float seed) {
+          float lat = (uv.y - 0.5) * 180.0;
+          float jet = jupiterJet(lat);
+          vec2 f = vec2(uv.x - jet * ph * 0.013, uv.y);
+          #ifndef ECO
+            float shear = abs(jupiterJet(lat + 1.0) - jupiterJet(lat - 1.0));
+            if (shear > 0.03) {
+              float lon = uv.x * 6.28318;
+              vec3 q = vec3(cos(lon) * 9.0, uv.y * 52.0, sin(lon) * 9.0) + seed;
+              float e = 0.02;
+              float n0 = snoise(q), nx = snoise(q + vec3(-sin(lon), 0.0, cos(lon)) * e * 9.0), ny = snoise(q + vec3(0.0, e * 52.0, 0.0));
+              vec2 curl = vec2((ny - n0), -(nx - n0)) / e;
+              f += curl * vec2(0.00022, 0.00011) * min(shear, 0.6) * ph;
+            }
+          #endif
           vec2 c = vec2(0.365, 0.3875), d = uv - c;
           d.x = mod(d.x + 0.5, 1.0) - 0.5;
-          vec2 e = d / vec2(0.034, 0.036);
-          float r = length(e);
-          float inside = 1.0 - smoothstep(0.7, 1.3, r);
-          float a = -ph * 1.1 * (1.0 - smoothstep(0.0, 1.3, r));
-          vec2 re = vec2(cos(a) * e.x - sin(a) * e.y, sin(a) * e.x + cos(a) * e.y) * vec2(0.034, 0.036);
-          vec2 banded = vec2(uv.x - jet * ph * 0.012, uv.y);
-          return mix(banded, c + re, inside);
+          vec2 el = d / vec2(0.034, 0.036);
+          float r = length(el);
+          float inside = 1.0 - smoothstep(0.75, 1.35, r);
+          float a = -ph * 1.5 * smoothstep(0.0, 0.7, r) * (1.0 - smoothstep(0.95, 1.35, r));
+          vec2 re = vec2(cos(a) * el.x - sin(a) * el.y, sin(a) * el.x + cos(a) * el.y) * vec2(0.034, 0.036);
+          return mix(f, c + re, inside);
         }
         vec3 jupiterAlbedo(vec2 uv) {
           float p1 = fract(jFlow), p2 = fract(jFlow + 0.5);
           float w1 = 1.0 - abs(2.0 * p1 - 1.0);
-          vec3 a = texture2D(map, jupiterFlow(uv, p1)).rgb;
-          vec3 b = texture2D(map, jupiterFlow(uv, p2)).rgb;
+          // (each phase gets fresh eddies: the seed steps on every time its phase starts over)
+          float s1 = floor(jFlow) * 7.31, s2 = floor(jFlow + 0.5) * 7.31 + 3.7;
+          vec3 a = texture2D(map, jupiterFlow(uv, p1, s1)).rgb;
+          vec3 b = texture2D(map, jupiterFlow(uv, p2, s2)).rgb;
           return pow(a * w1 + b * (1.0 - w1), vec3(2.2));
         }
       #endif
@@ -935,8 +1018,16 @@ function giantMaterial(b, tex) {
         #endif
         #ifdef JUPITER
           vec3 albedo = jupiterAlbedo(vUv);
+          // Limb darkening of a deep atmosphere (it is what makes the disc a ball), and a thin pale haze along the very edge.
+          float mu = clamp(dot(N, normalize(cameraPosition - vW)), 0.0, 1.0);
+          albedo *= 0.5 + 0.5 * pow(mu, 0.45);
+          albedo = mix(albedo, vec3(0.62, 0.66, 0.72) * 0.55, pow(1.0 - mu, 4.0) * 0.45);
         #elif defined(SATURN)
           vec3 albedo = saturnAlbedo(vUv);
+          // Limb darkening under a thick haze, and the pale golden haze itself along the very edge.
+          float mu = clamp(dot(N, normalize(cameraPosition - vW)), 0.0, 1.0);
+          albedo *= 0.55 + 0.45 * pow(mu, 0.5);
+          albedo = mix(albedo, vec3(0.8, 0.7, 0.5) * 0.5, pow(1.0 - mu, 3.5) * 0.4);
         #elif defined(NEPTUNE)
           vec3 albedo = neptuneAlbedo(vUv);
         #elif defined(URANUS)
@@ -948,17 +1039,34 @@ function giantMaterial(b, tex) {
         #include <encodings_fragment>
       }`,
   });
+  if (eco) m.defines.ECO = 1;
+  ecoMaterials.push(m);
+  return m;
 }
 // Saturn's rings, now dark where the planet blocks the Sun.
 function saturnRingMaterial(tex) {
-  return new THREE.ShaderMaterial({
+  const m = new THREE.ShaderMaterial({
     uniforms: Object.assign({ map: { value: tex.saturnRing }, sunPos: earthU.sunPos }, shadowU),
     vertexShader: "varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
-    fragmentShader: `
+    extensions: { derivatives: true },
+    fragmentShader: NOISE_GLSL + `
       uniform sampler2D map; uniform vec3 sunPos; uniform vec3 satCenter; uniform float satR; uniform vec3 ringN;
       varying vec2 vUv; varying vec3 vW;
       void main() {
         vec4 t = texture2D(map, vUv);
+        #ifndef ECO
+          // Close up, the rings break into ever finer ringlets (as in Cassini's close passes): fine radial structure
+          // fades in as it becomes bigger than a pixel. The big divisions stay those of the map.
+          vec3 cw = vW - satCenter;
+          float rr = length(cw - ringN * dot(cw, ringN)) / satR;
+          float fw = fwidth(rr);
+          float d1 = 1.0 - smoothstep(0.0006, 0.003, fw), d2 = 1.0 - smoothstep(0.00015, 0.0008, fw);
+          if (d1 > 0.0) {
+            float g = 0.22 * d1 * snoise(vec3(rr * 700.0, 0.5, 1.5)) + 0.16 * d2 * snoise(vec3(rr * 3100.0, 2.5, 0.5));
+            t.a = clamp(t.a * (1.0 + g * 1.4), 0.0, 1.0);
+            t.rgb *= 1.0 + g * 0.6;
+          }
+        #endif
         vec3 L = normalize(sunPos - vW), V = normalize(cameraPosition - vW), c = satCenter - vW;
         float al = dot(c, L);
         float sh = al > 0.0 ? 1.0 - smoothstep(satR * 0.97, satR * 1.03, length(c - al * L)) : 0.0;
@@ -973,6 +1081,9 @@ function saturnRingMaterial(tex) {
       }`,
     side: THREE.DoubleSide, transparent: true, depthWrite: false,
   });
+  if (eco) m.defines.ECO = 1;
+  ecoMaterials.push(m);
+  return m;
 }
 
 const tmpQ = new THREE.Quaternion();
@@ -1113,21 +1224,30 @@ function createSunFx(sun, tex) {
         p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
         return fract(sin(p) * 43758.5453123);
       }
-      // Cellular noise: F1 and F2 distances to the nearest moving feature points.
-      vec2 worley(vec3 x, float t) {
+      // Cellular noise: F1 and F2 distances to the nearest moving feature points, and a random value of the nearest one.
+      vec3 worley(vec3 x, float t) {
         vec3 n = floor(x), f = fract(x);
-        float F1 = 8.0, F2 = 8.0;
+        float F1 = 8.0, F2 = 8.0, id = 0.0;
         for (int k = -1; k <= 1; k++)
         for (int j = -1; j <= 1; j++)
         for (int i = -1; i <= 1; i++) {
           vec3 g = vec3(float(i), float(j), float(k));
-          vec3 o = hash3(n + g);
-          o = 0.5 + 0.38 * sin(t + 6.2831 * o);
-          vec3 r = g + o - f;
+          vec3 h = hash3(n + g);
+          vec3 r = g + 0.5 + 0.38 * sin(t + 6.2831 * h) - f;
           float d = dot(r, r);
-          if (d < F1) { F2 = F1; F1 = d; } else if (d < F2) { F2 = d; }
+          if (d < F1) { F2 = F1; F1 = d; id = h.x; } else if (d < F2) { F2 = d; }
         }
-        return sqrt(vec2(F1, F2));
+        return vec3(sqrt(F1), sqrt(F2), id);
+      }
+      // Granules as in close-up images of the photosphere (DKIST, SST): bright, rounded cells, each its own brightness,
+      // in a net of darker lanes of uneven width; some big ones "explode" with a darker middle before they split.
+      float granules(vec3 x, float t) {
+        x += snoise(x * 0.8 + t * 0.05) * 0.32;           // wavy, rounded edges instead of straight polygon sides
+        vec3 W = worley(x, t);
+        float lanes = smoothstep(0.02, 0.24 + 0.16 * W.z, W.y - W.x);
+        float cell = 1.0 - W.x * W.x * 0.6;
+        float expl = W.z > 0.82 ? (1.0 - smoothstep(0.0, 0.3, W.x)) * 0.3 : 0.0;
+        return lanes * cell * (0.78 + 0.34 * W.z) - expl;
       }
       vec3 ramp(float h) {
         h = clamp(h, 0.0, 1.0);
@@ -1150,21 +1270,29 @@ function createSunFx(sun, tex) {
         // Granulation: bright cells split by dark lanes, boiling quickly.
         #ifdef ECO
           float gran = 0.6 + 0.12 * snoise(p * 55.0 + vec3(0.0, t * 0.2, t * 0.15));
+          float granK = 0.3;
         #else
-          vec3 gp = p * 70.0 + snoise(p * 22.0 + t * 0.05) * 0.35;
+          vec3 gp = p * 70.0 + snoise(p * 22.0 + t * 0.05) * 0.45;
           // Cells are only worked out where they are big enough to see (close up); further away they blur to an even tone.
           float fw = fwidth(gp.x) + fwidth(gp.y);
           float detail = 1.0 - smoothstep(0.35, 1.0, fw);
           float gran = 0.62;
           if (detail > 0.0) {
-            vec2 F = worley(gp, t * 0.6);
-            float lanes = smoothstep(0.0, 0.14, F.y - F.x);
-            float cell = 1.0 - F.x * 0.55;
-            gran = mix(0.62, lanes * cell * (0.9 + 0.2 * snoise(gp * 0.4 + t * 0.1)), detail);
+            // Closer still, the cells don't just swell: a 4× finer level fades in (up to 16× finer than the first),
+            // so the surface keeps its grain all the way down. Two levels at most are worked out per pixel.
+            float lod = clamp(log2(0.05 / max(fw, 1e-6)) * 0.5, 0.0, 2.0);
+            float L = floor(lod), fr = lod - L, sc = pow(4.0, L);
+            float g = granules(gp * sc + L * 17.3, t * 0.6);
+            // (the finer level is worked out only over the last part of each step, where it fades in: half the cost)
+            if (fr > 0.55 && L < 2.0) g = mix(g, granules(gp * sc * 4.0 + (L + 1.0) * 17.3, t * 0.6), smoothstep(0.55, 1.0, fr));
+            gran = mix(0.62, g * (0.92 + 0.16 * snoise(gp * 0.4 + t * 0.1)), detail);
           }
+          float granK = 0.3 + 0.2 * detail;                  // close up the lanes go properly dark
         #endif
         float activity = dot(texture2D(map, vUv).rgb, vec3(0.3, 0.5, 0.2));
-        float heat = 0.18 + big * 0.42 + gran * 0.28 + activity * 0.3;
+        // Seen face-on we look deeper, into hotter gas: the middle of the disc runs hotter and paler than the edge.
+        float mu = clamp(dot(normalize(vN), normalize(cameraPosition - vW)), 0.0, 1.0);
+        float heat = 0.15 + big * 0.42 + (gran - 0.62) * granK + 0.186 + activity * 0.3 + 0.07 * mu;
 
         // Sunspots: dark umbra, ragged penumbra, bright faculae around them.
         for (int i = 0; i < ${SPOTS}; i++) {
@@ -1174,7 +1302,14 @@ function createSunFx(sun, tex) {
           float pen = 1.0 - smoothstep(w * 0.55, w, ang);
           float umb = 1.0 - smoothstep(w * 0.2, w * 0.45, ang);
           float fac = (1.0 - smoothstep(w, w * 2.8, ang)) * (1.0 - pen);
-          heat = heat * (1.0 - 0.42 * pen) * (1.0 - 0.55 * umb) + fac * 0.08;
+          // The penumbra is made of bright and dark filaments running out from the umbra.
+          vec3 sp = spots[i].xyz, b1 = normalize(cross(sp, abs(sp.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+          vec3 q = p - sp * dot(p, sp);
+          float th = atan(dot(q, cross(sp, b1)), dot(q, b1));
+          float fil = snoise(vec3(cos(th) * 22.0, sin(th) * 22.0, ang / w * 1.2 + float(i) * 3.1));
+          pen *= 0.82 + 0.3 * fil * (1.0 - umb);
+          // Faculae: bright patches round the spots, easiest to see towards the limb.
+          heat = heat * (1.0 - 0.42 * pen) * (1.0 - 0.55 * umb) + fac * (0.06 + 0.14 * (1.0 - mu));
         }
         vec3 col = ramp(heat);
 
@@ -1188,39 +1323,73 @@ function createSunFx(sun, tex) {
           col += vec3(1.0, 0.55, 0.2) * flares[i].w * (1.0 - smoothstep(0.0, 0.2, ang)) * 0.35;
         }
 
-        // Limb darkening and reddening towards the edge of the disc.
-        float mu = clamp(dot(normalize(vN), normalize(cameraPosition - vW)), 0.0, 1.0);
-        col *= 0.6 + 0.4 * pow(mu, 0.6);
-        col = mix(col * vec3(1.0, 0.72, 0.5), col, pow(mu, 0.3));
-        gl_FragColor = vec4(col * 1.08, 1.0);
+        // Limb darkening and reddening towards the edge of the disc (stronger than before: it is what makes the disc a ball).
+        col *= 0.55 + 0.45 * pow(mu, 0.5);
+        col = mix(col * vec3(1.0, 0.72, 0.5), col, pow(mu, 0.35));
+        gl_FragColor = vec4(col * 1.12, 1.0);
       }`,
   });
 
   if (eco) surface.defines.ECO = 1;
   ecoMaterials.push(surface);
 
-  // Corona: camera-facing disc of glow, streamers and flickering flames that hugs the visible limb.
+  // Corona: a camera-facing disc round the visible limb. In layers, as on eclipse photos and coronagraph images: the disc's own
+  // light scattered round it (no brighter than the limb itself — a brighter ring read as a light *behind* the Sun), helmet
+  // streamers gathered round the solar equator and tapering outwards, fine radial threads, thin plumes over the poles,
+  // a slow shimmer low over the limb and, close up, the thin red rim of the chromosphere with its spicules.
   const HALF = 4.5;
   const corona = new THREE.Mesh(new THREE.PlaneGeometry(R * HALF * 2, R * HALF * 2), new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 } },
+    uniforms: { time: { value: 0 }, axis: { value: new THREE.Vector3(0, 1, 0) } },
+    extensions: { derivatives: true },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: NOISE_GLSL + `
-      uniform float time; varying vec2 vUv;
+      uniform float time; uniform vec3 axis; varying vec2 vUv;
       void main() {
         vec2 c = vUv * 2.0 - 1.0;
         float r = length(c) * ${HALF.toFixed(1)};
-        if (r < 0.9) discard;
-        vec2 d = normalize(c);
-        float x = max(r - 1.0, 0.0);
-        float base = exp(-x * 2.4) * 0.28 + exp(-x * 10.0) * 0.7;
-        float streamers = pow(fbm(vec3(d * 2.4, time * 0.02)) * 0.5 + 0.5, 2.6) * exp(-x * 1.1) * 0.8;
-        float flames = pow(snoise(vec3(d * 9.0, x * 4.0 - time * 0.45)) * 0.5 + 0.5, 3.0) * exp(-x * 5.5) * 2.0;
-        float I = (base + streamers + flames) * smoothstep(0.96, 1.0, r) * (1.0 - smoothstep(${(HALF * 0.7).toFixed(2)}, ${(HALF * 0.98).toFixed(2)}, r));
-        vec3 col = mix(vec3(1.0, 0.42, 0.08), vec3(1.0, 0.86, 0.6), clamp(1.0 - x * 0.7, 0.0, 1.0));
-        gl_FragColor = vec4(col, clamp(I, 0.0, 1.0));
+        if (r < 0.6) discard;
+        vec2 d = c / max(length(c), 1e-4);
+        float x = max(r - 1.0, 0.0);                       // height over the visible limb, in solar radii
+        // The poles as seen from here: 1 straight over a pole (Sun seen side-on), 0 at the equator, even all round seen pole-on.
+        float s = length(axis.xy);
+        float pc = s > 0.02 ? dot(d, axis.xy / s) : 0.0;
+        float polar = pc * pc * s, eq = 1.0 - polar;
+        // 1. Glare: the Sun's own light spilling over its edge, as in a camera — over the rim of the disc too (the plane
+        //    hangs just in front of the Sun), so the light comes *from* the Sun and there is no ring *behind* it.
+        //    (Even across the limb: the sphere's facets leave a hair of sky there, which must not show as a dark dotted line.)
+        vec3 warm = vec3(1.0, 0.7, 0.38);
+        if (r < 1.0) {                                     // over the disc only the glare: no noise to work out there
+          gl_FragColor = vec4(warm * 0.45 * pow(smoothstep(0.82, 1.0, r), 3.0), 1.0);
+          return;
+        }
+        float glare = exp(-x * 14.0) * 0.14 + exp(-x * 4.0) * 0.2 + exp(-x * 1.2) * 0.11;
+        // 2. Helmet streamers: broad at the base, narrower and fainter outwards (the pattern sharpens with height).
+        float n = fbm2(vec3(d * 1.9, time * 0.012)) * 0.5 + 0.5;
+        float helm = pow(clamp(n * 1.45, 0.0, 1.0), 1.6 + x * 1.6) * (0.25 + 0.75 * eq * eq);
+        float cor = helm * 1.1 * pow(1.0 + x, -2.0) * (1.0 - exp(-x * 18.0));
+        float plume = 0.0, rim = 0.0;
+        #ifndef ECO
+          // Fine radial threads (noise of the direction only, so each thread runs straight out) and polar plumes.
+          cor *= 0.6 + 0.8 * (snoise(vec3(d * 26.0, time * 0.004)) * 0.5 + 0.5);
+          plume = pow(snoise(vec3(d * 46.0, 3.7 + time * 0.003)) * 0.5 + 0.5, 3.0) * polar * exp(-x * 1.8) * (1.0 - exp(-x * 22.0)) * 0.42;
+          // Chromosphere: a thin red rim of spicules, worked out only where it is wider than a pixel.
+          float px = fwidth(r), rimW = 0.014;
+          if (px < rimW) {
+            float h = rimW * (0.45 + 0.8 * (snoise(vec3(d * 150.0, time * 0.25)) * 0.5 + 0.5));
+            rim = (1.0 - smoothstep(h - px, h + px, x)) * (1.0 - smoothstep(rimW * 0.25, rimW, px)) * 0.5;
+          }
+        #endif
+        // 3. A slow shimmer low over the limb.
+        float shim = exp(-x * 7.0) * (snoise(vec3(d * 7.0, x * 3.0 - time * 0.22)) * 0.5 + 0.5) * 0.24;
+        vec3 gold = vec3(1.0, 0.82, 0.58), pearl = vec3(0.92, 0.9, 0.86);
+        vec3 col = warm * (glare + shim) + mix(gold, pearl, clamp(x * 0.45, 0.0, 1.0)) * (cor + plume) + vec3(1.0, 0.3, 0.12) * rim;
+        col *= (1.0 - smoothstep(${(HALF * 0.6).toFixed(2)}, ${(HALF * 0.98).toFixed(2)}, r));
+        gl_FragColor = vec4(col, 1.0);
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   }));
+  if (eco) corona.material.defines.ECO = 1;
+  ecoMaterials.push(corona.material);
   sun.group.add(corona);
 
   // Prominences: arches of plasma that rise from the surface, hang, and sometimes erupt.
@@ -1228,11 +1397,15 @@ function createSunFx(sun, tex) {
     uniforms: { time: { value: 0 }, life: { value: 0 }, grow: { value: 0 }, seed: { value: Math.random() * 100 }, R: { value: R } },
     vertexShader: `
       uniform float grow; uniform float R;
-      varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vFace;
       void main() {
         vUv = uv;
         vec3 d = normalize(position);
         vec3 p = d * (R + (length(position) - R) * grow);
+        // How squarely this point faces us from the Sun's centre: arches shine in profile at the limb; against the bright
+        // disc a prominence is a dark filament, so there it fades out instead of drawing bright streaks across the face.
+        vec3 o = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, w = (modelMatrix * vec4(p, 1.0)).xyz;
+        vFace = dot(normalize(w - o), normalize(cameraPosition - o));
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         vN = normalize(normalMatrix * normal);
         vV = normalize(-mv.xyz);
@@ -1240,13 +1413,16 @@ function createSunFx(sun, tex) {
       }`,
     fragmentShader: NOISE_GLSL + `
       uniform float time; uniform float life; uniform float seed;
-      varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vFace;
       void main() {
-        float core = pow(abs(dot(normalize(vN), vV)), 2.6);
-        float fil = snoise(vec3(vUv.x * 6.0 - time * 0.35 + seed, sin(vUv.y * 6.2831) * 0.8, time * 0.2 + seed)) * 0.5 + 0.5;
+        // Soft-edged and made of threads running along the arch (as in H-alpha images), not a solid tube.
+        float core = pow(abs(dot(normalize(vN), vV)), 1.5);
+        float a = vUv.y * 6.2831;
+        float fil = snoise(vec3(vUv.x * 5.0 - time * 0.3 + seed, sin(a) * 1.6, cos(a) * 1.6 + time * 0.15)) * 0.5 + 0.5;
+        float thr = snoise(vec3(vUv.x * 1.5 + seed, sin(a) * 4.0, cos(a) * 4.0 - time * 0.1)) * 0.5 + 0.5;
         float env = smoothstep(0.0, 0.15, life) * (1.0 - smoothstep(0.7, 1.0, life));
-        float I = core * (0.2 + 0.9 * fil * fil) * env * 0.7;
-        vec3 col = mix(vec3(0.95, 0.22, 0.04), vec3(1.0, 0.55, 0.18), fil);
+        float I = core * (0.08 + 1.1 * fil * fil * thr) * env * 0.75 * (1.0 - smoothstep(0.2, 0.5, vFace));
+        vec3 col = mix(vec3(0.95, 0.2, 0.06), vec3(1.0, 0.6, 0.3), fil * thr);
         gl_FragColor = vec4(col, I);
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -1266,7 +1442,7 @@ function createSunFx(sun, tex) {
       pts.push(dir.multiplyScalar(R * (0.995 + height * Math.sin(PI * s) * (1 + 0.15 * Math.sin(3 * PI * s)))));
     }
     if (p.mesh.geometry) p.mesh.geometry.dispose();
-    p.mesh.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, R * rnd(0.025, 0.05), 10, false);
+    p.mesh.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, R * rnd(0.018, 0.036), 10, false);
     p.erupt = erupt;
     p.dur = erupt ? rnd(7, 11) : rnd(10, 20);
     p.age = 0;
@@ -1279,6 +1455,31 @@ function createSunFx(sun, tex) {
     proms.push(p);
   }
 
+  // Keep the corona facing the camera; scale it so its inner edge matches the visible limb from this distance.
+  // Placed right before it is drawn, from the camera of that very frame: it hangs in front of the Sun, so a camera one frame
+  // old (the controls move it after the effects update) slid it off the disc on a quick swipe — a "loose top layer".
+  const coronaQ = new THREE.Quaternion(), coronaQ2 = new THREE.Quaternion(), coronaAxis = new THREE.Vector3();
+  const coronaP = new THREE.Vector3(), coronaC = new THREE.Vector3(), coronaS = new THREE.Vector3();
+  corona.frustumCulled = false;
+  corona.onBeforeRender = (renderer, scene, cam) => {
+    coronaC.setFromMatrixPosition(cam.matrixWorld);
+    sun.group.getWorldPosition(coronaS);
+    // (the Sun as drawn: the sandbox draws it at half size — with the full radius here a black gap opened round it)
+    const Rs = R * sun.group.scale.x;
+    const D = Math.max(coronaC.distanceTo(coronaS), Rs * 1.001);
+    // Hung just in front of the near side of the Sun (its glare spills over the disc); scaled so r = 1 is the visible limb.
+    const off = Math.min(Rs * 1.04, Rs + 0.25 * (D - Rs));
+    coronaP.copy(coronaC).sub(coronaS).setLength(off).add(coronaS);
+    corona.position.copy(sun.group.worldToLocal(coronaP));
+    corona.scale.setScalar((D - off) / Math.sqrt(D * D - Rs * Rs));
+    corona.lookAt(coronaC);
+    corona.updateMatrixWorld();
+    // The solar axis in the corona's own plane (streamers round the equator, plumes over the poles).
+    (sun.tiltGroup || sun.group).getWorldQuaternion(coronaQ);
+    coronaAxis.set(0, 1, 0).applyQuaternion(coronaQ).applyQuaternion(corona.getWorldQuaternion(coronaQ2).invert());
+    corona.material.uniforms.axis.value.copy(coronaAxis);
+  };
+
   let time = Math.random() * 100, nextFlare = rnd(2, 5);
   const flareState = flares.map(() => ({ age: 99 }));
 
@@ -1286,12 +1487,6 @@ function createSunFx(sun, tex) {
     time += dt;
     surface.uniforms.time.value = time;
     corona.material.uniforms.time.value = time;
-
-    // Keep the corona facing the camera; scale it so its inner edge matches the visible limb from this distance.
-    corona.lookAt(camera.position);
-    const D = Math.max(camera.position.distanceTo(sun.world), R * 1.001);
-    const limb = D / Math.sqrt(D * D - R * R);
-    corona.scale.setScalar(limb);
 
     // Flares: fast rise, slow fade; a big one often launches an eruptive prominence.
     nextFlare -= dt;

@@ -229,4 +229,4 @@ const TEXTURES = {
   uranus: "uranus.jpg", neptune: "neptune.jpg",
 };
 const LATE_TEXTURES = ["io", "europa", "ganymede", "callisto", "enceladus", "rhea", "miranda", "titania", "oberon", "triton", "ceres", "pluto", "charon", "haumea", "makemake", "eris"];
-const DATA_MAPS = new Set(["earthSpec", "earthClouds", "titanLakes", "moonNormal"]);
+const DATA_MAPS = new Set(["earthSpec", "earthClouds", "titanLakes", "moonNormal", "marsNormal", "mercuryNormal"]);
