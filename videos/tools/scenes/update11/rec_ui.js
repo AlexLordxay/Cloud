@@ -235,7 +235,7 @@ const PAGE_INIT = () => {
   }
   if (want('IF')) {
     const only = process.env.BODIES ? process.env.BODIES.split(',') : null;
-    for (const [id, sec, turn, near] of [['sun', 4.2, 0, 0.85], ['jupiter', 1.3, 0.35, 0.62], ['saturn', 1.25, 0.25, 0.7], ['mars', 1.9, 1.25, 0.5], ['mercury', 1.9, 0.6, 0.45]]) {
+    for (const [id, sec, turn, near] of [['sun', 4.2, 0, 0.85], ['jupiter', 1.3, 0.35, 0.62], ['saturn', 2.4, 0.25, 0.7], ['mars', 1.9, 1.25, 0.5], ['mercury', 3.4, 0.6, 0.45]]) {
       if (only && !only.includes(id)) continue;
       await open('/?v=' + id + '#' + id, 4000);
       // full-frame: no orbit lines across the planet
