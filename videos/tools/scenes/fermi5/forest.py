@@ -32,7 +32,7 @@ def _trees(seed=7):
         side = rng.choice([-1, 1]) * (3.0 + rng.gamma(2.0, 2.6) + along * 0.03)
         add(along, side, rng.uniform(10.0, 21.0))
     # two trees framing the way, near but not in our face; a few standing in the gap far off
-    for along, side, h in ((13.0, -4.6, 17.0), (15.0, 4.8, 15.5), (30.0, 6.0, 18.0), (58.0, -5.5, 16.0), (90.0, 6.5, 19.0)):
+    for along, side, h in ((13.0, -5.8, 17.0), (15.0, 6.2, 15.5), (30.0, 6.0, 18.0), (58.0, -5.5, 16.0), (90.0, 6.5, 19.0)):
         add(along, side, h)
     return np.array(T, np.float64)
 TREES = _trees()

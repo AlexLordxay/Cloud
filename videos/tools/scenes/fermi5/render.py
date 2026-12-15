@@ -106,10 +106,10 @@ def forest_dolly(dz, fire_k, t, dy=0.0):
             fx = W / 2 + (fp[0] - full['img'].shape[1] / 2) * s_mid; fy = H / 2 + (fp[1] - full['img'].shape[0] / 2) * s_mid + dy
             occl = float(al[int(min(H - 1, max(0, fy))), int(min(W - 1, max(0, fx)))])
             fl = fire_k * (0.85 + 0.15 * math.sin(t * 13.0) * math.sin(t * 7.3 + 1.0)) * (1 - occl)
-            FG.glare(img, fx, fy, 160.0 * fl, (1.0, 0.55, 0.22), H, spikes=False, scale=0.7)
+            FG.glare(img, fx, fy, 220.0 * fl, (1.0, 0.55, 0.22), H, spikes=False, scale=0.75)
             yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
             g = np.exp(-(((xx - fx) / 130.0) ** 2 + ((yy - fy - 14.0) / 36.0) ** 2))
-            img += (g * 0.030 * fl)[..., None] * np.array([1.0, 0.55, 0.25], np.float32)
+            img += (g * 0.045 * fl)[..., None] * np.array([1.0, 0.55, 0.25], np.float32)
     return img
 
 _FX = {}
