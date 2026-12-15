@@ -1,0 +1,12 @@
+{
+  "title": "Небозвід — оновлення 1.1",
+  "duration": 62.6,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "narration": {
+    "file": "voice_all.mp3",
+    "level": 1.0,
+    "parts": [[0.0, 60.3, 0.4]]
+  }
+}
