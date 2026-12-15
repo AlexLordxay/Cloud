@@ -213,6 +213,17 @@ const PAGE_INIT = () => {
       end();
     }
   }
+  // ======== K: how to support the project — the menu, «✦ Підтримати», the sums (phone; ~54.0–63.4 s)
+  if (want('K')) {
+    await open('/?v=support', 3000);
+    begin('K');                                             // (clip 0 = video 54.0)
+    await hold(5.7);                                        // «Небозвід безкоштовний і без реклами. Якщо хочете…»
+    await tap('#menuBtn'); await hold(1.2);                 // «підтримайте проєкт» — the menu
+    await tap('#supportBtn'); await hold(1.1);              // «кнопка „Підтримати“» — the window with the sums
+    await tap('#supportSums a:nth-child(2)', false); await hold(0.9);   // any sum… (shown, not tapped: they open Monobank)
+    await tap('#supportSums a.own', false); await hold(0.7);            // …or your own
+    end();
+  }
   // ======== full-frame versions (FULL=1): the flight into the belt (same timing as G), the planets, the overview
   if (want('GF')) {
     await open('/', 3000);
