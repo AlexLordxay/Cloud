@@ -1,0 +1,21 @@
+{
+  "title": "Парадокс Фермі — ч. 4: Гіпотеза зоопарку",
+  "duration": 87.0,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "audio": {
+    "music": "cinematic"
+  },
+  "narration": {
+    "file": "voice_raw.mp3",
+    "level": 1.0,
+    "parts": [
+      [
+        0.0,
+        81.64,
+        0.3
+      ]
+    ]
+  }
+}
