@@ -1,6 +1,6 @@
 # «Оновлення 1.1» — captions over the phone: the section name up top (sun colour), the spoken phrase under it.
 # Times = voice (voice_raw.mp3, phrase starts/ends by silencedetect) + 0.4 s.
-DURATION = 62.6
+DURATION = 65.0
 FADE_IN = 0                      # the first frame is already the picture (the feed shows it)
 CAP_Y = 452
 CAPTIONS = [
@@ -20,7 +20,7 @@ CAPTIONS = [
     (45.05, 47.45, CAP_Y, 'І наостанок — ожили планети'),
     (47.56, 49.03, CAP_Y, 'Нове Сонце з короною'),
     (49.12, 51.36, CAP_Y, 'Хмари Юпітера й Сатурна течуть\nза справжніми вітрами'),
-    (51.46, 52.60, CAP_Y, 'Марс і Меркурій —\nсправжній рельєф'),
+    (51.46, 55.10, CAP_Y, 'Марс і Меркурій —\nсправжній рельєф'),
 ]
 NAMES = [
     (0.0, 4.40, 'Оновлення 1.1'),
@@ -28,11 +28,11 @@ NAMES = [
     (24.65, 31.05, '2 · Найближча подія'),
     (31.15, 39.35, '3 · Нові пояси'),
     (39.45, 44.85, '4 · Англійською'),
-    (44.95, 52.60, 'І ще: ожили планети'),
+    (44.95, 55.10, 'І ще: ожили планети'),
 ]
 CREDITS = []
 CUTS = []
 SUBSCRIBE_AT = None
-END_CARD = 52.75
+END_CARD = 55.25
 END_TITLE = 'Оновлення 1.1'
 NEXT_TEASE = 'Що додати далі? Пишіть!'

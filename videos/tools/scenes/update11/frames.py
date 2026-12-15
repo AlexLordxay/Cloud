@@ -8,7 +8,7 @@ from multiprocessing import Pool
 HERE = os.path.dirname(os.path.abspath(__file__)); TOOLS = os.path.dirname(os.path.dirname(HERE))
 WK = os.path.join(TOOLS, 'work', 'update11'); SCR = os.path.join(WK, 'screen'); FR = os.path.join(WK, 'frames')
 W, H, FPS = 1080, 1920, 30
-DUR = 62.6
+DUR = 65.0
 
 # ---- layout: the screen 600 × 1298 (390 × 844 CSS px × 1.5385), its top at y 540
 SW, SH = 600, 1298
@@ -33,8 +33,9 @@ TL = [
     ('IF_sun', 44.90, 49.16, 0.0, [(0, 1.0), (4.2, 1.1)], 'full', 0.6),
     ('IF_jupiter', 49.05, 50.36, 0.0, [(0, 1.0), (1.3, 1.06)], 'full', 0.22),
     ('IF_saturn', 50.25, 51.51, 0.0, [(0, 1.0), (1.25, 1.06)], 'full', 0.22),
-    ('IF_mars', 51.40, 53.11, 0.0, [(0, 1.0), (1.7, 1.08)], 'full', 0.22),
-    ('JF', 53.00, DUR, 0.0, [(0, 1.0), (9.6, 1.05)], 'full', 0.22),
+    ('IF_mars', 51.40, 53.41, 0.0, [(0, 1.0), (1.9, 1.08)], 'full', 0.22),
+    ('IF_mercury', 53.30, 55.31, 0.0, [(0, 1.0), (1.9, 1.08)], 'full', 0.22),
+    ('JF', 55.20, DUR, 0.0, [(0, 1.0), (9.8, 1.05)], 'full', 0.3),
 ]
 XF = 0.22
 # each clip is drawn until the next one has fully faded in
