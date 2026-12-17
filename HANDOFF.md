@@ -235,7 +235,7 @@ params `{model, prompt, stability 0.45, similarity_boost 0.9, dialogue:[{voice_t
 2. **«Суперповня 24 грудня»** `videos/supermoon.mp4` (1:16) — Місяць зі справжніх карт NASA CGI Moon Kit (LRO; `work/supermoon/nasa`,
    в .gitignore; качати з svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/ — lroc_color_poles_8k.tif, ldem_16_uint.tif).
    Рушій `scenes/supermoon/` (moon.py — куля з рельєфом, render.py, scenery.py — процедурні дерева/ялинки/сніг, captions.py).
-   Автор: «Топ». Публікація 21–22.12. Описи й обкладинку ще не робили (без церкви/села на обкладинці!).
+   Автор: «Топ». Публікація 21–22.12. 17.12: описи `scenes/supermoon/posts.md`, обкладинка `videos/supermoon_cover.jpg` (`scenes/supermoon/cover.py`; карти NASA тепер з assets.science.nasa.gov — хост додано).
 3. **«Парадокс Фермі», ч. 1** `videos/fermi.mp4` (1:25) — автор: «круто»; «вау» перезаписано (дубль A). Описи/обкладинку автор
    — 12.12 зроблено: описи `scenes/fermi/posts.md`, обкладинка `videos/fermi_cover.jpg` (`scenes/fermi/cover.py`, кадр 5,07 с). Публікацію не призначено.
 4. **«Твій місяць народження»** ч.1 і ч.2 — обкладинки `videos/birth_month1_cover.jpg`, `birth_month2_cover.jpg` (скрипт
