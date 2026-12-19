@@ -1,0 +1,437 @@
+# «Колядка» in Blender/Cycles — «Лиш синє море, зелений явір, на тім яворі три голубоньки».
+# A great old sycamore (явір, Acer pseudoplatanus) grown by space colonisation (its limbs seek the light of an envelope
+# of attractor points, as real crowns fill their space), radii by the pipe model, bark with plates and moss; ~200k
+# five-lobed leaves instanced by geometry nodes, lit through; a rock in an Ocean-modifier sea; a volume of mist lit from
+# behind the tree (the light before the Sun), so beams fall through the crown. Blender: z up, the camera looks along +y.
+#   python3 scenes/koliadka/bl/sea.py wide|doves [samples] [percent]   -> work/koliadka/bl/sea_<shot>.png
+import math, os, sys, time
+import numpy as np
+from scipy.spatial import cKDTree
+import bpy
+
+HERE = os.path.dirname(os.path.abspath(__file__)); TOOLS = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
+OUT = os.path.join(TOOLS, 'work', 'koliadka', 'bl'); os.makedirs(OUT, exist_ok=True)
+sys.path.insert(0, HERE)
+SHOT = sys.argv[1] if len(sys.argv) > 1 else 'wide'
+SPP = int(sys.argv[2]) if len(sys.argv) > 2 else 128
+PCT = int(sys.argv[3]) if len(sys.argv) > 3 else 100
+R = np.random.default_rng(3)
+T0 = time.time()
+def log(*a): print(f'[{time.time() - T0:6.1f}s]', *a, flush=True)
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+SC = bpy.context.scene
+
+def node(nt, kind, **kw):
+    n = nt.nodes.new(kind)
+    for k, v in kw.items():
+        if k in n.inputs and not isinstance(v, bpy.types.NodeSocket): n.inputs[k].default_value = v
+        else: setattr(n, k, v)
+    return n
+def link(nt, a, b): nt.links.new(a, b)
+def material(name):
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree
+    for n in list(nt.nodes): nt.nodes.remove(n)
+    out = node(nt, 'ShaderNodeOutputMaterial'); return m, nt, out
+def add_obj(name, data):
+    o = bpy.data.objects.new(name, data); SC.collection.objects.link(o); return o
+
+# ======================================================================== the tree: space colonisation
+def grow_tree():
+    # the crown's envelope: a broad dome, smooth with a gentle unevenness; its underside an upturned bowl, lowest at the
+    # rim where the lower limbs reach out and droop — no flat cuts anywhere
+    n = 17000
+    u = R.normal(size=(n, 3)); u /= np.linalg.norm(u, axis=1, keepdims=True)
+    rr = R.random(n) ** .35
+    C, RAD = np.array([0.3, 0.2, 11.4]), np.array([12.2, 11.6, 7.2])
+    A = C + u * RAD * rr[:, None]
+    # a soft, low-frequency unevenness of the surface (a few broad bulges)
+    th = np.arctan2(A[:, 1] - C[1], A[:, 0] - C[0]); ph = (A[:, 2] - C[2]) / RAD[2]
+    bul = .06 * np.sin(2 * th + .7) + .05 * np.sin(3 * th - 1.1 + 1.5 * ph) + .04 * np.cos(th + 2 * ph)
+    A = C + (A - C) * (1 + bul)[:, None]
+    rho = np.hypot(A[:, 0] - C[0], A[:, 1] - C[1]) / 12.0
+    floor = 7.6 - 3.4 * np.clip(rho, 0, 1.2) ** 2 + .5 * np.sin(th * 3 + 1)            # the underside: high in the middle, low at the rim
+    A = A[A[:, 2] > floor]
+    # the trunk, leaning a little
+    nodes = [np.array([0., 0., 1.6])]; parent = [-1]
+    for i in range(1, 13):
+        nodes.append(nodes[-1] + np.array([.035, .02, .4])); parent.append(i - 1)
+    # the scaffold: the trunk forks into five great limbs, curving out and up (what the crown then grows from)
+    top = len(nodes) - 1
+    for k in range(5):
+        ang = k / 5 * 2 * math.pi + R.uniform(-.3, .3) + .5
+        out = np.array([math.cos(ang), math.sin(ang), 0.]); p = nodes[top].copy(); last = top
+        L = R.uniform(4.0, 5.5)
+        for j in range(int(L / .35)):
+            f = j / (L / .35)
+            d = out * (.85 - .3 * f) + np.array([0, 0, .55 + .45 * f]); d += R.normal(0, .12, 3); d /= np.linalg.norm(d)
+            p = p + d * .35; nodes.append(p.copy()); parent.append(last); last = len(nodes) - 1
+    # the doves' limb: low and long, it reaches out past the crown's rim towards the left and a little towards us
+    LIMB0 = len(nodes); p = nodes[10].copy(); last = 10
+    d0 = np.array([-.86, -.44, .2]); d0 /= np.linalg.norm(d0)
+    for j in range(40):
+        f = j / 40
+        d = d0 + np.array([0, 0, -.1 * f + .25 * max(0, f - .8)]) + R.normal(0, .03, 3); d /= np.linalg.norm(d)
+        p = p + d * .36; nodes.append(p.copy()); parent.append(last); last = len(nodes) - 1
+    global LIMB, BARE
+    LIMB = list(range(LIMB0, len(nodes)))
+    BARE = set(LIMB[16:])
+    D, DI, DK = .3, 2.6, .55
+    alive = np.ones(len(A), bool)
+    for it in range(220):
+        P = np.array(nodes); tree = cKDTree(P)
+        idx = np.where(alive)[0]
+        if len(idx) == 0: break
+        d, j = tree.query(A[idx], distance_upper_bound=DI)
+        ok = np.isfinite(d)
+        if not ok.any(): break
+        acc = {}
+        for a, nn in zip(idx[ok], j[ok]):
+            v = A[a] - P[nn]; v /= np.linalg.norm(v)
+            acc.setdefault(nn, []).append(v)
+        grown = 0
+        for nn, vs in acc.items():
+            if nn in BARE: continue
+            v = np.sum(vs, 0); v /= np.linalg.norm(v) + 1e-9
+            v = v + np.array([0, 0, .06]) + R.normal(0, .16, 3); v /= np.linalg.norm(v)
+            q = P[nn] + v * D
+            nodes.append(q); parent.append(nn); grown += 1
+        P = np.array(nodes); kill = cKDTree(P).query_ball_point(A[idx], DK)
+        for a, k in zip(idx, kill):
+            if k: alive[a] = False
+        if grown == 0: break
+    P = np.array(nodes); par = np.array(parent)
+    # the pipe model: radius² of a node = sum over its children
+    kids = [[] for _ in range(len(P))]
+    for i, p in enumerate(par):
+        if p >= 0: kids[p].append(i)
+    rad = np.zeros(len(P)); TIP = .019
+    for i in range(len(P) - 1, -1, -1):
+        rad[i] = TIP if not kids[i] else sum(rad[k] ** 2.3 for k in kids[i]) ** (1 / 2.3)
+    rad[:13] = np.maximum(rad[:13], np.linspace(1.05, .78, 13))
+    for j, k in enumerate(LIMB): rad[k] = max(rad[k], .24 + (.075 - .24) * (j / (len(LIMB) - 1)) ** .8)   # the doves' limb stays a limb
+    log('tree nodes', len(P), 'tips', sum(1 for k in kids if not k), 'trunk r', round(rad[0], 2))
+    return P, par, kids, rad
+
+def tree_objects(P, par, kids, rad, block=None):
+    # chains: from each start follow the thickest child; the others start new chains (sharing the fork point)
+    cu = bpy.data.curves.new('treecurve', 'CURVE'); cu.dimensions = '3D'
+    cu.bevel_mode = 'ROUND'; cu.bevel_depth = 1.0; cu.bevel_resolution = 3; cu.resolution_u = 3; cu.use_fill_caps = True
+    starts = [0]; chains = 0
+    while starts:
+        s = starts.pop(); chain = [s] if par[s] < 0 else [par[s], s]
+        cur = s
+        while kids[cur]:
+            ks = sorted(kids[cur], key=lambda k: -rad[k])
+            starts.extend(ks[1:]); cur = ks[0]; chain.append(cur)
+        if len(chain) < 2: continue
+        if block is not None and chain[0] not in LIMB and any(block(P[k]) for k in chain): continue
+        sp = cu.splines.new('NURBS'); sp.points.add(len(chain) - 1)
+        for i, nd in enumerate(chain):
+            p = P[nd]; sp.points[i].co = (p[0], p[1], p[2], 1)
+            r = rad[nd] if i > 0 or par[s] < 0 else rad[chain[1]] * 1.05
+            sp.points[i].radius = r
+        sp.order_u = 3 if len(chain) > 2 else 2; sp.use_endpoint_u = True
+        chains += 1
+    log('chains', chains)
+    o = add_obj('Tree', cu)
+    # the root flare: a flared foot where the trunk meets the rock
+    bpy.ops.mesh.primitive_cone_add(vertices=48, radius1=1.7, radius2=1.0, depth=1.8, location=(0, 0, 1.3))
+    foot = bpy.context.active_object; foot.name = 'TreeFoot'
+    return o, foot
+
+def bark_material():
+    m, nt, out = material('Bark')
+    tc = node(nt, 'ShaderNodeTexCoord')
+    sc = node(nt, 'ShaderNodeMapping'); sc.inputs['Scale'].default_value = (7.0, 7.0, 2.6); link(nt, tc.outputs['Object'], sc.inputs['Vector'])
+    vor = node(nt, 'ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE'); vor.inputs['Scale'].default_value = 3.2; link(nt, sc.outputs['Vector'], vor.inputs['Vector'])
+    noi = node(nt, 'ShaderNodeTexNoise'); noi.inputs['Scale'].default_value = 14; noi.inputs['Detail'].default_value = 10; link(nt, tc.outputs['Object'], noi.inputs['Vector'])
+    plates = node(nt, 'ShaderNodeMapRange'); plates.inputs['From Min'].default_value = 0; plates.inputs['From Max'].default_value = .035
+    link(nt, vor.outputs['Distance'], plates.inputs['Value'])
+    ramp = node(nt, 'ShaderNodeValToRGB'); link(nt, noi.outputs['Fac'], ramp.inputs['Fac'])
+    ramp.color_ramp.elements[0].color = (.045, .040, .035, 1); ramp.color_ramp.elements[1].color = (.20, .19, .17, 1)
+    mix = node(nt, 'ShaderNodeMix', data_type='RGBA'); mix.inputs['Factor'].default_value = 1
+    pf = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); link(nt, plates.outputs['Result'], pf.inputs[0]); pf.inputs[1].default_value = .12; pf.inputs[2].default_value = .88
+    link(nt, pf.outputs[0], mix.inputs['Factor']); mix.inputs[6].default_value = (.07, .065, .058, 1); link(nt, ramp.outputs['Color'], mix.inputs[7])
+    # moss on the upper sides
+    geo = node(nt, 'ShaderNodeNewGeometry'); sep = node(nt, 'ShaderNodeSeparateXYZ'); link(nt, geo.outputs['Normal'], sep.inputs['Vector'])
+    mossf = node(nt, 'ShaderNodeMapRange'); mossf.inputs['From Min'].default_value = .35; mossf.inputs['From Max'].default_value = .9; link(nt, sep.outputs['Z'], mossf.inputs['Value'])
+    mn = node(nt, 'ShaderNodeTexNoise'); mn.inputs['Scale'].default_value = 6; link(nt, tc.outputs['Object'], mn.inputs['Vector'])
+    mm = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); link(nt, mossf.outputs['Result'], mm.inputs[0]); link(nt, mn.outputs['Fac'], mm.inputs[1])
+    mix2 = node(nt, 'ShaderNodeMix', data_type='RGBA'); link(nt, mm.outputs['Value'], mix2.inputs['Factor']); link(nt, mix.outputs[2], mix2.inputs[6]); mix2.inputs[7].default_value = (.03, .07, .02, 1)
+    bump = node(nt, 'ShaderNodeBump'); bump.inputs['Strength'].default_value = .45; bump.inputs['Distance'].default_value = .012
+    add = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); link(nt, plates.outputs['Result'], add.inputs[0]); add.inputs[1].default_value = .08; link(nt, noi.outputs['Fac'], add.inputs[2])
+    link(nt, add.outputs['Value'], bump.inputs['Height'])
+    bs = node(nt, 'ShaderNodeBsdfPrincipled'); bs.inputs['Roughness'].default_value = .85
+    link(nt, mix2.outputs[2], bs.inputs['Base Color']); link(nt, bump.outputs['Normal'], bs.inputs['Normal']); link(nt, bs.outputs['BSDF'], out.inputs['Surface'])
+    return m
+
+# ======================================================================== leaves
+def leaf_proto():
+    # a sycamore leaf: five broad lobes with shallow sinuses and fine teeth, cupped a little, folded along the midrib
+    import bmesh
+    lobes = [(-1.3, .62), (-.66, .92), (0, 1), (.66, .92), (1.3, .62)]
+    pts = []
+    for i in range(160):
+        a = -1.62 + 3.24 * i / 159
+        r = .5
+        for la, lr in lobes: r = max(r, lr * (1 - .5 * min(1, abs(a - la) / .42) ** 1.6))
+        r *= 1 + .025 * math.sin(i * 2.3)
+        pts.append((math.sin(a) * r * .075, math.cos(a) * r * .09 + .01))
+    bm = bmesh.new()
+    c = bm.verts.new((0, .012, 0)); vs = [bm.verts.new((x, y, 0)) for x, y in pts]
+    for i in range(len(vs) - 1): bm.faces.new((c, vs[i], vs[i + 1]))
+    bm.faces.new((c, vs[-1], vs[0]))
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True)
+    for v in bm.verts:
+        x, y, _ = v.co; v.co.z = .25 * (x * x + y * y) / .09 * .09 + .12 * abs(x) - .02 * y
+    # the stalk
+    pet = bmesh.ops.create_cone(bm, cap_ends=False, segments=5, radius1=.0018, radius2=.0014, depth=.06)
+    for v in pet['verts']: v.co.y -= .03 - .012; v.co.z, v.co.y = v.co.y * 0, v.co.z + (-.018)
+    me = bpy.data.meshes.new('leaf'); bm.to_mesh(me); bm.free()
+    for p in me.polygons: p.use_smooth = True
+    o = add_obj('LeafProto', me); o.hide_render = True; o.hide_viewport = True
+    m, nt, out = material('Leaf')
+    info = node(nt, 'ShaderNodeObjectInfo')
+    ramp = node(nt, 'ShaderNodeValToRGB'); link(nt, info.outputs['Random'], ramp.inputs['Fac'])
+    ramp.color_ramp.elements[0].color = (.035, .11, .014, 1); ramp.color_ramp.elements[1].color = (.15, .27, .035, 1)
+    tc = node(nt, 'ShaderNodeTexCoord'); vein = node(nt, 'ShaderNodeTexWave', wave_type='RINGS'); vein.inputs['Scale'].default_value = 60
+    link(nt, tc.outputs['Object'], vein.inputs['Vector'])
+    dif = node(nt, 'ShaderNodeBsdfDiffuse'); link(nt, ramp.outputs['Color'], dif.inputs['Color'])
+    tr = node(nt, 'ShaderNodeBsdfTranslucent')
+    trc = node(nt, 'ShaderNodeMix', data_type='RGBA'); trc.inputs['Factor'].default_value = 1; link(nt, ramp.outputs['Color'], trc.inputs[6]); trc.inputs[7].default_value = (.45, .85, .12, 1)
+    trc.blend_type = 'MULTIPLY'; trc.inputs['Factor'].default_value = .6
+    link(nt, trc.outputs[2], tr.inputs['Color'])
+    gl = node(nt, 'ShaderNodeBsdfGlossy'); gl.inputs['Roughness'].default_value = .5
+    m1 = node(nt, 'ShaderNodeMixShader'); m1.inputs['Fac'].default_value = .62; link(nt, dif.outputs[0], m1.inputs[1]); link(nt, tr.outputs[0], m1.inputs[2])
+    m2 = node(nt, 'ShaderNodeMixShader'); m2.inputs['Fac'].default_value = .035; link(nt, m1.outputs[0], m2.inputs[1]); link(nt, gl.outputs[0], m2.inputs[2])
+    link(nt, m2.outputs[0], out.inputs['Surface'])
+    me.materials.append(m)
+    return o
+
+def leaves(P, par, kids, rad, proto, skip=None):
+    # leaves in sprays at the ends of the twigs: each spray a flattened bunch facing outwards and up, its leaves
+    # overlapping like shingles; inner twigs carry smaller sprays — the crown becomes a dense, lumpy mass
+    pos, rot, scl = [], [], []
+    CEN = np.array([0, 0, 10.5])
+    for i in range(len(P)):
+        if rad[i] > .07 or P[i][2] < 4.2: continue
+        tip = not kids[i]
+        nS = 2 if tip else (1 if rad[i] < .04 else (1 if R.random() < .5 else 0))
+        for _ in range(nS):
+            out = P[i] - CEN; out /= np.linalg.norm(out)
+            c = P[i] + out * R.uniform(.05, .35) + R.normal(0, .12, 3)
+            # the spray's frame: its face looks outwards-and-up
+            f = out * .7 + np.array([0, 0, .55]) + R.normal(0, .25, 3); f /= np.linalg.norm(f)
+            a1 = np.cross(f, [0, 0, 1.]); a1 = a1 / (np.linalg.norm(a1) + 1e-9) if np.linalg.norm(a1) > 1e-3 else np.array([1., 0, 0])
+            a2 = np.cross(f, a1)
+            n = R.integers(26, 44) if tip else R.integers(14, 26)
+            size = R.uniform(.38, .62) * (1 if tip else .8)
+            for _ in range(n):
+                u, v = R.normal(0, size * .5), R.normal(0, size * .5)
+                q = c + a1 * u + a2 * v + f * (R.normal(0, .06) - .12 * (u * u + v * v) / size)
+                if skip is not None and skip(q): continue
+                pos.append(q)
+                # each leaf faces roughly along f, tilted at random; yaw from the spray's frame
+                yaw = math.atan2(f[1], f[0]) + R.normal(0, .7)
+                pitch = math.acos(max(-1, min(1, f[2]))) * .8 + R.normal(0, .35)
+                rot.append((pitch, R.normal(0, .35), yaw - math.pi / 2))
+                scl.append(R.uniform(1.0, 1.75))
+    pos = np.array(pos); log('leaves', len(pos))
+    me = bpy.data.meshes.new('leafpts'); me.vertices.add(len(pos)); me.vertices.foreach_set('co', pos.ravel())
+    a = me.attributes.new('rot', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', np.array(rot).ravel())
+    b = me.attributes.new('scl', 'FLOAT', 'POINT'); b.data.foreach_set('value', np.array(scl))
+    o = add_obj('Leaves', me)
+    gm = o.modifiers.new('inst', 'NODES'); ng = bpy.data.node_groups.new('leafinst', 'GeometryNodeTree'); gm.node_group = ng
+    ng.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry')
+    ng.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
+    gi = ng.nodes.new('NodeGroupInput'); go = ng.nodes.new('NodeGroupOutput')
+    ob = ng.nodes.new('GeometryNodeObjectInfo'); ob.inputs['Object'].default_value = proto
+    na = ng.nodes.new('GeometryNodeInputNamedAttribute'); na.data_type = 'FLOAT_VECTOR'; na.inputs['Name'].default_value = 'rot'
+    ns = ng.nodes.new('GeometryNodeInputNamedAttribute'); ns.data_type = 'FLOAT'; ns.inputs['Name'].default_value = 'scl'
+    e2r = ng.nodes.new('FunctionNodeEulerToRotation')
+    io = ng.nodes.new('GeometryNodeInstanceOnPoints')
+    ng.links.new(gi.outputs[0], io.inputs['Points']); ng.links.new(ob.outputs['Geometry'], io.inputs['Instance'])
+    ng.links.new(na.outputs['Attribute'], e2r.inputs[0]); ng.links.new(e2r.outputs[0], io.inputs['Rotation'])
+    ng.links.new(ns.outputs['Attribute'], io.inputs['Scale']); ng.links.new(io.outputs['Instances'], go.inputs[0])
+    return o
+
+# ======================================================================== rock, sea, mist, light
+def rock():
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=7, radius=1, location=(0, 0, -.6))
+    o = bpy.context.active_object; o.name = 'Rock'; o.scale = (8.2, 7.2, 2.9)
+    for tex, kind, st, sz in (('vor', 'VORONOI', .16, .5), ('clo', 'CLOUDS', .10, .3), ('fin', 'CLOUDS', .025, .06)):
+        t = bpy.data.textures.new(tex, kind); t.noise_scale = sz
+        if kind == 'CLOUDS': t.noise_depth = 4
+        d = o.modifiers.new(tex, 'DISPLACE'); d.texture = t; d.strength = st; d.texture_coords = 'LOCAL'
+    bpy.ops.object.shade_smooth()
+    m, nt, out = material('Rock')
+    tc = node(nt, 'ShaderNodeTexCoord'); noi = node(nt, 'ShaderNodeTexNoise'); noi.inputs['Scale'].default_value = 3; noi.inputs['Detail'].default_value = 12
+    link(nt, tc.outputs['Object'], noi.inputs['Vector'])
+    ramp = node(nt, 'ShaderNodeValToRGB'); link(nt, noi.outputs['Fac'], ramp.inputs['Fac'])
+    ramp.color_ramp.elements[0].color = (.018, .018, .02, 1); ramp.color_ramp.elements[1].color = (.07, .066, .062, 1)
+    geo = node(nt, 'ShaderNodeNewGeometry'); sep = node(nt, 'ShaderNodeSeparateXYZ'); link(nt, geo.outputs['Normal'], sep.inputs['Vector'])
+    sepp = node(nt, 'ShaderNodeSeparateXYZ'); link(nt, geo.outputs['Position'], sepp.inputs['Vector'])
+    moss = node(nt, 'ShaderNodeMapRange'); moss.inputs['From Min'].default_value = .5; moss.inputs['From Max'].default_value = .95; link(nt, sep.outputs['Z'], moss.inputs['Value'])
+    mix = node(nt, 'ShaderNodeMix', data_type='RGBA'); link(nt, moss.outputs['Result'], mix.inputs['Factor']); link(nt, ramp.outputs['Color'], mix.inputs[6]); mix.inputs[7].default_value = (.025, .055, .015, 1)
+    wet = node(nt, 'ShaderNodeMapRange'); wet.inputs['From Min'].default_value = .9; wet.inputs['From Max'].default_value = .0; wet.inputs['To Min'].default_value = .75; wet.inputs['To Max'].default_value = .12
+    link(nt, sepp.outputs['Z'], wet.inputs['Value'])
+    bump = node(nt, 'ShaderNodeBump'); bump.inputs['Strength'].default_value = .6; link(nt, noi.outputs['Fac'], bump.inputs['Height'])
+    bs = node(nt, 'ShaderNodeBsdfPrincipled'); link(nt, mix.outputs[2], bs.inputs['Base Color']); link(nt, wet.outputs['Result'], bs.inputs['Roughness'])
+    link(nt, bump.outputs['Normal'], bs.inputs['Normal']); link(nt, bs.outputs['BSDF'], out.inputs['Surface'])
+    o.data.materials.append(m)
+    return o
+
+def water_material():
+    m, nt, out = material('Water')
+    bs = node(nt, 'ShaderNodeBsdfPrincipled'); bs.inputs['Base Color'].default_value = (.002, .008, .02, 1)
+    bs.inputs['Roughness'].default_value = .015; bs.inputs['IOR'].default_value = 1.33
+    tc = node(nt, 'ShaderNodeTexCoord'); noi = node(nt, 'ShaderNodeTexNoise'); noi.inputs['Scale'].default_value = 11; noi.inputs['Detail'].default_value = 14; noi.inputs['Roughness'].default_value = .66
+    link(nt, tc.outputs['Object'], noi.inputs['Vector'])
+    bump = node(nt, 'ShaderNodeBump'); bump.inputs['Strength'].default_value = .3; bump.inputs['Distance'].default_value = .02; link(nt, noi.outputs['Fac'], bump.inputs['Height'])
+    link(nt, bump.outputs['Normal'], bs.inputs['Normal']); link(nt, bs.outputs['BSDF'], out.inputs['Surface'])
+    return m
+
+def sea():
+    wm = water_material()
+    bpy.ops.mesh.primitive_plane_add(size=2, location=(0, 0, 0))
+    o = bpy.context.active_object; o.name = 'Ocean'
+    oc = o.modifiers.new('ocean', 'OCEAN')
+    oc.geometry_mode = 'GENERATE'; oc.resolution = 16; oc.spatial_size = 60; oc.repeat_x = 8; oc.repeat_y = 8
+    oc.wave_scale = .22; oc.choppiness = .7; oc.wind_velocity = 5.0; oc.wave_alignment = .3; oc.time = 3.0; oc.random_seed = 7
+    o.location = (-240, -240, 0)
+    bpy.ops.object.shade_smooth(); o.data.materials.append(wm)
+    bpy.ops.mesh.primitive_plane_add(size=40000, location=(0, 0, -.05))     # the open sea to the horizon
+    far = bpy.context.active_object; far.name = 'FarSea'; far.data.materials.append(wm)
+    return o
+
+def world_and_light(cam_loc, look):
+    w = bpy.data.worlds.new('night'); SC.world = w; w.use_nodes = True; nt = w.node_tree
+    for n in list(nt.nodes): nt.nodes.remove(n)
+    out = node(nt, 'ShaderNodeOutputWorld')
+    tc = node(nt, 'ShaderNodeTexCoord')
+    L = np.array([.16, 1, .56]); L /= np.linalg.norm(L)                       # towards the glow: behind the tree, a little up
+    Lw = np.array([.05, 1, .27]); Lw /= np.linalg.norm(Lw)                     # the sky's glow: right behind the crown
+    dp = node(nt, 'ShaderNodeVectorMath', operation='DOT_PRODUCT'); link(nt, tc.outputs['Generated'], dp.inputs[0]); dp.inputs[1].default_value = tuple(Lw)
+    # Generated for the world = the view direction
+    p1 = node(nt, 'ShaderNodeMath', operation='POWER'); link(nt, dp.outputs['Value'], p1.inputs[0]); p1.inputs[1].default_value = 70
+    p2 = node(nt, 'ShaderNodeMath', operation='POWER'); link(nt, dp.outputs['Value'], p2.inputs[0]); p2.inputs[1].default_value = 9
+    sep = node(nt, 'ShaderNodeSeparateXYZ'); link(nt, tc.outputs['Generated'], sep.inputs['Vector'])
+    hz = node(nt, 'ShaderNodeMapRange'); hz.inputs['From Min'].default_value = 0; hz.inputs['From Max'].default_value = .45; hz.inputs['To Min'].default_value = 1; hz.inputs['To Max'].default_value = .03
+    link(nt, sep.outputs['Z'], hz.inputs['Value'])
+    c1 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); link(nt, p1.outputs[0], c1.inputs[0]); c1.inputs[1].default_value = 1.6
+    c2 = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); link(nt, p2.outputs[0], c2.inputs[0]); c2.inputs[1].default_value = .012; link(nt, c1.outputs[0], c2.inputs[2])
+    c3 = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); link(nt, hz.outputs['Result'], c3.inputs[0]); c3.inputs[1].default_value = .0045; link(nt, c2.outputs[0], c3.inputs[2])
+    col = node(nt, 'ShaderNodeMix', data_type='RGBA'); col.blend_type = 'MULTIPLY'; col.inputs['Factor'].default_value = 1
+    col.inputs[6].default_value = (1, 1, 1, 1); col.inputs[7].default_value = (.32, .48, 1.0, 1)
+    bg = node(nt, 'ShaderNodeBackground'); link(nt, col.outputs[2], bg.inputs['Color']); link(nt, c3.outputs[0], bg.inputs['Strength'])
+    link(nt, bg.outputs[0], out.inputs['Surface'])
+    # the glow: a large soft light far behind the tree, and a faint cool light from above
+    al = bpy.data.lights.new('glow', 'AREA'); al.shape = 'DISK'; al.size = 12; al.energy = 3.2e5; al.color = (1.0, .96, .88)
+    alo = add_obj('Glow', al); alo.location = tuple(L * 140 + np.array([0, 0, 2])); alo.rotation_euler = direction_to_euler(-L)
+    sl = bpy.data.lights.new('above', 'SUN'); sl.energy = .95; sl.angle = .5; sl.color = (.7, .8, 1.0)
+    slo = add_obj('Above', sl); slo.rotation_euler = direction_to_euler(np.array([.35, .75, -.56]))
+
+def direction_to_euler(d):
+    from mathutils import Vector
+    return Vector(tuple(d)).to_track_quat('-Z', 'Y').to_euler()
+
+def mist():
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 25, 6))
+    o = bpy.context.active_object; o.name = 'Mist'; o.scale = (180, 200, 14)
+    m, nt, out = material('Mist')
+    tc = node(nt, 'ShaderNodeTexCoord'); noi = node(nt, 'ShaderNodeTexNoise'); noi.inputs['Scale'].default_value = 3.5; noi.inputs['Detail'].default_value = 4
+    link(nt, tc.outputs['Object'], noi.inputs['Vector'])
+    sep = node(nt, 'ShaderNodeSeparateXYZ'); link(nt, tc.outputs['Object'], sep.inputs['Vector'])
+    hf = node(nt, 'ShaderNodeMapRange'); hf.inputs['From Min'].default_value = -.5; hf.inputs['From Max'].default_value = .05; hf.inputs['To Min'].default_value = 1.0; hf.inputs['To Max'].default_value = .15
+    link(nt, sep.outputs['Z'], hf.inputs['Value'])
+    nm = node(nt, 'ShaderNodeMapRange'); nm.inputs['From Min'].default_value = .35; nm.inputs['From Max'].default_value = .75; nm.inputs['To Min'].default_value = .35; nm.inputs['To Max'].default_value = 1.4
+    link(nt, noi.outputs['Fac'], nm.inputs['Value'])
+    d = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); link(nt, hf.outputs['Result'], d.inputs[0]); link(nt, nm.outputs['Result'], d.inputs[1])
+    d2 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); link(nt, d.outputs[0], d2.inputs[0]); d2.inputs[1].default_value = .0004
+    pv = node(nt, 'ShaderNodeVolumePrincipled'); pv.inputs['Color'].default_value = (.42, .58, 1, 1); pv.inputs['Anisotropy'].default_value = .62
+    link(nt, d2.outputs[0], pv.inputs['Density']); link(nt, pv.outputs[0], out.inputs['Volume'])
+    o.data.materials.append(m)
+    return o
+
+# ======================================================================== the shot
+def camera(loc, target, fov_v, fstop=None, focus=None):
+    cd = bpy.data.cameras.new('cam'); cd.sensor_fit = 'VERTICAL'; cd.angle_y = math.radians(fov_v); cd.clip_start = .05; cd.clip_end = 30000
+    co = add_obj('Camera', cd); co.location = loc
+    co.rotation_euler = direction_to_euler(np.array(target) - np.array(loc)); SC.camera = co
+    if fstop:
+        cd.dof.use_dof = True; cd.dof.aperture_fstop = fstop; cd.dof.focus_distance = focus
+    return co
+
+def settings():
+    SC.render.engine = 'CYCLES'; cy = SC.cycles
+    cy.device = 'CPU'; cy.samples = SPP; cy.use_adaptive_sampling = True; cy.adaptive_threshold = .03
+    cy.use_denoising = True; cy.denoiser = 'OPENIMAGEDENOISE'
+    cy.max_bounces = 6; cy.diffuse_bounces = 2; cy.glossy_bounces = 2; cy.transmission_bounces = 4; cy.volume_bounces = 0; cy.transparent_max_bounces = 8
+    cy.volume_step_rate = 4; cy.volume_max_steps = 256
+    SC.render.resolution_x, SC.render.resolution_y = 1080, 1920; SC.render.resolution_percentage = PCT
+    SC.view_settings.view_transform = 'AgX'; SC.view_settings.look = 'AgX - Base Contrast' if 'AgX - Base Contrast' in [i.identifier for i in SC.view_settings.bl_rna.properties['look'].enum_items] else 'None'
+    SC.view_settings.exposure = 0.0
+    SC.render.image_settings.file_format = 'PNG'
+
+def dove_limb(P, kids, rad):
+    # a limb for the doves: fairly thick, nearly level, on the side towards the camera, 5–8.5 m up
+    best = None
+    for i in range(len(P)):
+        if not (.07 < rad[i] < .15 and 5.0 < P[i][2] < 8.5 and P[i][1] < -2.5 and kids[i]): continue
+        path = [i]
+        while len(path) < 9 and kids[path[-1]]:
+            path.append(max(kids[path[-1]], key=lambda k: rad[k]))
+        if len(path) < 9: continue
+        d = P[path[-1]] - P[path[0]]; L = np.linalg.norm(d)
+        if abs(d[2]) / L > .3: continue
+        score = -abs(d[2]) / L + (P[i][2] - 5) * .05 - abs(rad[i] - .1) * 3
+        if best is None or score > best[0]: best = (score, path)
+    return best[1]
+
+P, par, kids, rad = grow_tree()
+skip = None
+if SHOT == 'doves':
+    import dove as DV
+    path = [LIMB[0]]
+    while kids[path[-1]]: path.append(max(kids[path[-1]], key=lambda k: rad[k]))
+    path = path[25:34]
+    pts = [P[k] + np.array([0, 0, rad[k] * .92]) for k in path]
+    # three spots ~0.42 m apart along the limb's top
+    seg = np.cumsum([0] + [np.linalg.norm(pts[k + 1] - pts[k]) for k in range(len(pts) - 1)])
+    spots = [np.array([np.interp(s, seg, [q[j] for q in pts]) for j in range(3)]) for s in (seg[-1] * .3, seg[-1] * .3 + .34, seg[-1] * .3 + .68)]
+    bdir = pts[-1] - pts[0]; bdir[2] = 0; bdir /= np.linalg.norm(bdir)
+    perp = np.cross(bdir, [0, 0, 1.]); perp = perp if perp[1] > 0 else -perp      # the camera on the glow's side, looking out
+    mid = spots[1]
+    cam_loc = mid + perp * 2.5 + bdir * .1 + np.array([0, 0, -.45])
+    look = mid + np.array([0, 0, .16])
+    def skip(q, a=cam_loc, b=look):
+        e = b - a; h = np.clip(np.dot(q - a, e) / np.dot(e, e), 0, 1.2)
+        if np.linalg.norm(q - (a + e * h)) < .55 + .5 * h: return True
+        return any(np.linalg.norm(q - s) < .4 for s in spots)
+    log('dove limb', path[0], 'spots', [tuple(np.round(s, 2)) for s in spots])
+block = None
+if SHOT == 'doves':
+    def block(q, a=cam_loc, b=look):
+        e = b - a; h = np.dot(q - a, e) / np.dot(e, e)
+        return 0 < h < 1.6 and np.linalg.norm(q - (a + e * h)) < .45 + .35 * h and not any(np.linalg.norm(q - s) < .25 for s in spots)
+tree, foot = tree_objects(P, par, kids, rad, block)
+bm = bark_material(); tree.data.materials.append(bm); foot.data.materials.append(bm)
+proto = leaf_proto(); leaves(P, par, kids, rad, proto, skip)
+rock(); sea()
+if os.environ.get('NOMIST') != '1': mist()
+if SHOT == 'wide':
+    cam = camera((-5.5, -55.0, 2.5), (0.0, 0.0, 9.0), 50)
+else:
+    for k, (s, yaw) in enumerate(zip(spots, (1.0, -.25, 2.5))):
+        DV.place(DV.build(f'Dove{k}'), s, bdir, yaw, 1.0)
+    cam = camera(tuple(cam_loc), tuple(look), 26, fstop=1.8, focus=float(np.linalg.norm(look - cam_loc)))
+    kl = bpy.data.lights.new('key', 'AREA'); kl.shape = 'DISK'; kl.size = 2.5; kl.energy = 55; kl.color = (.78, .86, 1.0)
+    klo = add_obj('Key', kl); kpos = cam_loc + np.array([-1.2, -.6, 1.8]) + perp * .5; klo.location = tuple(kpos)
+    klo.rotation_euler = direction_to_euler(mid - kpos)
+world_and_light(None, None)
+settings()
+SC.render.filepath = os.path.join(OUT, f'sea_{SHOT}.png')
+log('rendering', SHOT, SPP, 'spp', PCT, '%')
+bpy.ops.render.render(write_still=True)
+log('done', SC.render.filepath)
