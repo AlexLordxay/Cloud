@@ -1,6 +1,6 @@
-# «Колядка» — the sound under the carol, made here (no samples): a quiet winter wind (filtered noise with slow gusts
+# «Колядка» — the sound under the carol: a quiet winter wind (filtered noise with slow gusts
 # and a faint whistle), boots crunching in deep powder in step with the walk of the first shot, and later the hush of
-# the sea. Then mixed with the song: song_raw.mp3 at full level, the rest low under it.
+# the sea (all synthesized; the steps can come from a recording, see STEPS). Then mixed with the song: song_raw.mp3 at full level, the rest low under it.
 #   python3 scenes/koliadka/sound.py [duration]   -> work/koliadka/sfx.wav, work/koliadka/mix.wav
 import os, sys, subprocess
 import numpy as np
@@ -12,6 +12,9 @@ SR = 48000
 DUR = float(sys.argv[1]) if len(sys.argv) > 1 else 84.0
 FF = imageio_ffmpeg.get_ffmpeg_exe()
 rng = np.random.default_rng(7)
+# a recording of boots in snow (env STEPS=path, STEPS_FROM=seconds into it, STEPS_GAIN); without it, the synthetic crunch
+STEPS_FILE = os.environ.get('STEPS'); STEPS_FROM = float(os.environ.get('STEPS_FROM', 0)); STEPS_GAIN = float(os.environ.get('STEPS_GAIN', .5))
+MIX = os.environ.get('MIX', 'mix.wav')
 n = int(DUR * SR); t = np.arange(n) / SR
 
 def bp(x, lo, hi, order=2): return sosfilt(butter(order, [lo, hi], 'bandpass', fs=SR, output='sos'), x)
@@ -50,17 +53,43 @@ def sea():
 
 W = wind(); S = sea()
 steps = np.zeros((n, 2))
-for k in range(1, 11):
-    t0 = .82 * k - .05
-    if t0 > 8.4: break
-    c = crunch(); i0 = int(t0 * SR); m = min(len(c), n - i0)
-    side = .65 if k % 2 else 1.0
-    g = 1 - .5 * smoothstep(6.5, 8.4, t0)
-    steps[i0:i0 + m, 0] += c[:m] * g * side; steps[i0:i0 + m, 1] += c[:m] * g * (1.65 - side)
+STEP_T = [.82 * k - .05 for k in range(1, 11) if .82 * k - .05 <= 8.4]
+if STEPS_FILE:
+    # real boots in snow: cut whole footfalls out of the recording (from just before each onset to just before the
+    # next one) and lay them on the walk's beat, with soft overlapping edges so the room tone stays continuous
+    from scipy.ndimage import uniform_filter1d
+    from scipy.signal import find_peaks
+    r = subprocess.run([FF, '-v', 'error', '-i', STEPS_FILE, '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True)
+    rec = np.frombuffer(r.stdout, np.float32).reshape(-1, 2).astype(np.float64)
+    e = 10 * np.log10(uniform_filter1d(rec.mean(1) ** 2, int(.08 * SR))[::240] + 1e-12)
+    pk, _ = find_peaks(e, height=np.percentile(e, 15) + 10, distance=int(.42 / .005), prominence=9)
+    ons = []
+    for p in pk:
+        q = p
+        while q > 0 and e[q] > e[p] - 14 and p - q < 60: q -= 1
+        ons.append(q * 240)
+    ons = [o for o in ons if o / SR >= STEPS_FROM][:len(STEP_T) + 1]
+    pre, fin, fout = int(.07 * SR), int(.03 * SR), int(.18 * SR)
+    for k, t0 in enumerate(STEP_T):
+        a = ons[k] - pre; b = min(ons[k + 1] - pre + fout, len(rec)) if k + 1 < len(ons) else min(a + int(.95 * SR), len(rec))
+        seg = rec[a:b].copy(); L = len(seg)
+        w = np.ones(L); w[:fin] = np.sin(np.linspace(0, np.pi / 2, fin)) ** 2; w[L - fout:] = np.cos(np.linspace(0, np.pi / 2, fout)) ** 2
+        i0 = int(t0 * SR) - pre; m = min(L, n - i0)
+        g = 1 - .45 * smoothstep(6.5, 8.4, t0)
+        steps[i0:i0 + m] += seg[:m] * w[:m, None] * g
+    steps = np.stack([lp(steps[:, c], 9000, 2) for c in range(2)], 1)          # a touch less hiss
+    steps *= STEPS_GAIN / (np.max(np.abs(steps)) + 1e-9)
+else:
+    for k, t0 in enumerate(STEP_T, 1):
+        c = crunch(); i0 = int(t0 * SR); m = min(len(c), n - i0)
+        side = .65 if k % 2 else 1.0
+        g = 1 - .5 * smoothstep(6.5, 8.4, t0)
+        steps[i0:i0 + m, 0] += c[:m] * g * side; steps[i0:i0 + m, 1] += c[:m] * g * (1.65 - side)
+    steps *= .5
 # levels over the video: wind on the mountain (0–18 s and again at the end), the sea under the sea shots
 gw = (1 - smoothstep(15, 18.5, t)) + smoothstep(70, 74, t)
 gs = smoothstep(17, 20, t) * (1 - smoothstep(42.5, 44, t)) * .9 + smoothstep(43, 44.5, t) * (1 - smoothstep(51, 53, t)) * .35
-sfx = W * (gw * .16)[:, None] + steps * .5 + S * (gs * .12)[:, None]
+sfx = W * (gw * .16)[:, None] + steps + S * (gs * .12)[:, None]
 sfx = np.clip(sfx, -1, 1)
 import wave
 def wav(path, x):
@@ -71,5 +100,5 @@ wav(os.path.join(WK, 'sfx.wav'), sfx)
 song = os.path.join(HERE, 'song_raw.mp3')
 subprocess.run([FF, '-y', '-loglevel', 'error', '-i', song, '-i', os.path.join(WK, 'sfx.wav'), '-filter_complex',
                 f'[0:a]aresample=48000,apad=whole_dur={DUR}[s];[1:a]volume=1.0[f];[s][f]amix=inputs=2:normalize=0,loudnorm=I=-15:TP=-1.5:LRA=11[o]',
-                '-map', '[o]', '-ar', '48000', '-t', str(DUR), os.path.join(WK, 'mix.wav')], check=True)
-print('ok', os.path.join(WK, 'mix.wav'))
+                '-map', '[o]', '-ar', '48000', '-t', str(DUR), os.path.join(WK, MIX)], check=True)
+print('ok', os.path.join(WK, MIX))
