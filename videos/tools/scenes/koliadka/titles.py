@@ -22,11 +22,18 @@ LYRICS = [  # (start, end, text) — the nine lines of the carol, as they are su
 ]
 CREDITS = [(0.0, 18.0, 'Чорногора — художня візуалізація · небо: ESO/S. Brunier (CC BY 4.0), зорі: Yale BSC'),
            (18.0, 51.8, 'Художня візуалізація «Небозводу»'),
-           (51.8, 84.0, 'Художня візуалізація · Земля: NASA · Місяць: NASA LRO')]
+           (51.8, 68.3, 'Художня візуалізація · Земля: NASA Blue Marble, Black Marble'),
+           (68.3, 77.0, 'Місяць: карти NASA/GSFC/ASU (LRO)'),
+           (77.0, 89.0, 'Колядка — народна · спів: ШІ (ElevenLabs Music) · звуки: Epidemic Sound')]
+# the ending: the carol's idea and the science side by side, then the card
+END = [(77.4, 83.2, 760, ['Наші предки співали,', 'що світ постав із піску.']),
+       (79.4, 83.2, 1010, ['Астрономи кажуть: Земля справді', 'зібралася з космічного пилу.'])]
+CARD = (83.6, 88.8)
 
 def font(name, size):
     return ImageFont.truetype(os.path.join(FONTS, name), size)
 F_LYR = font('CormorantItalic.ttf', 76); F_LOGO = font('CormorantItalic.ttf', 54); F_CR = font('Commissioner.ttf', 24)
+F_END = font('CormorantItalic.ttf', 64); F_BIG = font('CormorantItalic.ttf', 132); F_XM = font('CormorantItalic.ttf', 86)
 _cache = {}
 
 def text_layer(text, f, fill, glow=10):
@@ -41,13 +48,15 @@ def text_layer(text, f, fill, glow=10):
         _cache[key] = lay
     return _cache[key]
 
+def sm_(k): return k * k * (3 - 2 * k)
+
 def fade(t, a, b, d=.55):
     return max(0.0, min(1.0, (t - a) / d, (b - t) / d))
 
 def overlay(img, t):
     im = Image.fromarray(img).convert('RGBA')
     lg = text_layer('Небозвід', F_LOGO, (238, 214, 160, 235), glow=8)
-    im.alpha_composite(lg, ((W - lg.width) // 2, 52))
+    if not (CARD[0] - .5 < t): im.alpha_composite(lg, ((W - lg.width) // 2, 52))
     for a, b, s in LYRICS:
         k = fade(t, a, b, .7)
         if k <= 0: continue
@@ -55,6 +64,18 @@ def overlay(img, t):
         if k < 1:
             arr = np.array(lay); arr[..., 3] = (arr[..., 3] * k).astype(np.uint8); lay = Image.fromarray(arr)
         im.alpha_composite(lay, ((W - lay.width) // 2, int(1540 - lay.height / 2 + 8 * (1 - k))))
+    def put(lay, k, y):
+        if k < 1:
+            arr = np.array(lay); arr[..., 3] = (arr[..., 3] * k).astype(np.uint8); lay = Image.fromarray(arr)
+        im.alpha_composite(lay, ((W - lay.width) // 2, int(y - lay.height / 2)))
+    for a, b, y0, lines in END:
+        k = fade(t, a, b, 1.0)
+        if k <= 0: continue
+        for j, line in enumerate(lines): put(text_layer(line, F_END, (250, 246, 236, 255)), k, y0 + j * 82 + 10 * (1 - k))
+    k = fade(t, CARD[0], CARD[1], 1.0)
+    if k > 0:
+        put(text_layer('Небозвід', F_BIG, (240, 214, 156, 255), glow=14), k, 860)
+        put(text_layer('Христос народився!', F_XM, (255, 250, 240, 255), glow=12), sm_(k), 1030)
     for a, b, s in CREDITS:
         k = fade(t, a, b, .4)
         if k <= 0: continue
@@ -63,7 +84,7 @@ def overlay(img, t):
     return np.asarray(im.convert('RGB'))
 
 if __name__ == '__main__':
-    t0 = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0; t1 = float(sys.argv[2]) if len(sys.argv) > 2 else 84.0
+    t0 = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0; t1 = float(sys.argv[2]) if len(sys.argv) > 2 else 89.0
     name = sys.argv[3] if len(sys.argv) > 3 else 'koliadka_preview'
     ff = imageio_ffmpeg.get_ffmpeg_exe(); out = os.path.join(VID, f'{name}.mp4'); tmp = out + '.v.mp4'
     p = subprocess.Popen([ff, '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-',

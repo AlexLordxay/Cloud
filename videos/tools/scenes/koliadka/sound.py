@@ -9,7 +9,7 @@ import imageio_ffmpeg
 HERE = os.path.dirname(os.path.abspath(__file__)); TOOLS = os.path.dirname(os.path.dirname(HERE))
 WK = os.path.join(TOOLS, 'work', 'koliadka'); os.makedirs(WK, exist_ok=True)
 SR = 48000
-DUR = float(sys.argv[1]) if len(sys.argv) > 1 else 84.0
+DUR = float(sys.argv[1]) if len(sys.argv) > 1 else 89.0
 FF = imageio_ffmpeg.get_ffmpeg_exe()
 rng = np.random.default_rng(7)
 # a recording of boots in snow (env STEPS=path, STEPS_FROM=seconds into it, STEPS_GAIN); without it, the synthetic crunch
@@ -119,7 +119,24 @@ else:
 gw = (1 - smoothstep(15, 18.5, t)) + smoothstep(70, 74, t)
 gs = smoothstep(17, 20, t) * (1 - smoothstep(42.5, 44, t))
 gu = smoothstep(43, 44.5, t) * (1 - smoothstep(51, 53, t)) * .6
-sfx = W * gw[:, None] + steps + S * gs[:, None] + under * gu[:, None]
+# the doves going in (34.6 s + their dive times in bl/flypath.py), under the sea, the golden sand
+EXTRA = np.zeros((n, 2))
+if _f('splash_stone.mp3'):
+    sp = load(_f('splash_stone.mp3'))
+    for t0, rate, g, pan in ((40.3, 1.0, 1.0, .35), (40.8, .92, .8, .5), (41.4, 1.07, .9, .3)):
+        src = np.arange(0, len(sp) - 1, rate); y = np.stack([np.interp(src, np.arange(len(sp)), sp[:, c]) for c in range(2)], 1)
+        i0 = int((t0 - .06) * SR); m = min(len(y), n - i0)
+        EXTRA[i0:i0 + m, 0] += y[:m, 0] * g * (1 - pan) * 2; EXTRA[i0:i0 + m, 1] += y[:m, 1] * g * pan * 2
+    EXTRA *= 10 ** (-12 / 20) / (np.max(np.abs(EXTRA)) + 1e-9)
+if _f('underwater.mp3'):
+    uw = load(_f('underwater.mp3'))
+    U = place(uw, [(42.9, 53.2, 2.0)], -29.0) * (smoothstep(42.9, 43.3, t) * (1 - smoothstep(51.4, 53.0, t)))[:, None]
+    EXTRA += U; gu *= 0
+if _f('shimmer.mp3'):
+    sh = load(_f('shimmer.mp3'))
+    EXTRA += place(sh, [(48.4, 58.4, 0.0)], -31.0) * (1 - smoothstep(53.5, 57.5, t))[:, None]
+sfx = W * gw[:, None] + steps + S * gs[:, None] + under * gu[:, None] + EXTRA
+sfx *= (1 - smoothstep(87.4, 89.0, t))[:, None]
 sfx = np.clip(sfx, -1, 1)
 import wave
 def wav(path, x):

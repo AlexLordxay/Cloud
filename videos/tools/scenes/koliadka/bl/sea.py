@@ -301,6 +301,9 @@ def water_material():
 
 def sea():
     wm = water_material()
+    if os.environ.get('NOOCEAN') == '1':                    # (the doves' close-ups: the sea is only in the plate)
+        bpy.ops.mesh.primitive_plane_add(size=40000, location=(0, 0, -.05)); far = bpy.context.active_object; far.name = 'FarSea'
+        far.data.materials.append(wm); return far
     bpy.ops.mesh.primitive_plane_add(size=2, location=(0, 0, 0))
     o = bpy.context.active_object; o.name = 'Ocean'
     oc = o.modifiers.new('ocean', 'OCEAN')
