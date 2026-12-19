@@ -79,9 +79,18 @@ def prints(x, d):
     dep = np.maximum(dep, fur)
     return dep * (1 - sm(50, 92, d)) * (d > -3)
 
+def treeline(x, d): return 360 + 230 * fbm(x / 700 + 5.3, d / 700 - 2.1, 3)
+def forest_mask(x, d, z, nz):
+    """where the spruce forest stands on the far slopes (0..1): far enough away, below the tree line (which frays
+    into single trees), not on the steep rocky slopes, and with clearings"""
+    m = sm(1700, 2600, d) * (1 - sm(-60, 25, z - treeline(x, d))) * sm(.5, .66, nz)
+    clear = sm(.6, .74, fbm(x / 260 + 1.7, d / 260 + 8.3, 4)) * (.75 + .25 * vnoise(x / 40, d / 40))
+    return m * (1 - clear)
+
 EYE_D = 4.0
 EYE = np.array([float(trailX(EYE_D)) - .5, EYE_D, 0.]); EYE[2] = float(base(np.array(EYE[0]), np.array(EYE_D))) + 1.62
 
+GRID = {}
 def terrain():
     NR, NA, R0, R1, A = 1700, 1300, .25, 60000, math.radians(58)
     r = R0 * (R1 / R0) ** (np.arange(NR) / (NR - 1)); a = np.linspace(-A, A, NA)
@@ -96,7 +105,12 @@ def terrain():
     me.polygons.add(len(F)); me.polygons.foreach_set('loop_start', np.arange(0, F.size, 4, dtype=np.int32)); me.polygons.foreach_set('loop_total', np.full(len(F), 4, np.int32))
     me.polygons.foreach_set('use_smooth', np.ones(len(F), bool))
     me.update(calc_edges=True); me.validate(clean_customdata=False)
+    # the slope from the polar grid (radial and across), for the forest mask
+    dzr = np.gradient(z, axis=0) / np.gradient(rr, axis=0); dza = np.gradient(z, axis=1) / (np.gradient(aa, axis=1) * rr)
+    nz = 1 / np.sqrt(1 + dzr ** 2 + dza ** 2)
+    fa = me.attributes.new('forest', 'FLOAT', 'POINT'); fa.data.foreach_set('value', forest_mask(x, d, z, nz).astype(np.float32).ravel())
     o = bpy.data.objects.new('Land', me); SC.collection.objects.link(o)
+    GRID.update(r=r, a=a, x=x, d=d, z=z)
     log('land', len(V), 'verts')
     return o
 
@@ -127,17 +141,9 @@ def snow_material():
     sepP = N(nt, 'ShaderNodeSeparateXYZ'); L(geo.outputs['Position'], sepP.inputs['Vector'])
     sepN = N(nt, 'ShaderNodeSeparateXYZ'); L(geo.outputs['Normal'], sepN.inputs['Vector'])
     far = N(nt, 'ShaderNodeMapRange', **{'From Min': 600.0, 'From Max': 2200.0}); L(sepP.outputs['Y'], far.inputs['Value'])
-    fn = N(nt, 'ShaderNodeTexNoise', Scale=.003, Detail=4.0); L(geo.outputs['Position'], fn.inputs['Vector'])
-    tl = N(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(fn.outputs['Fac'], tl.inputs[0]); tl.inputs[1].default_value = 420; tl.inputs[2].default_value = 300
-    below = N(nt, 'ShaderNodeMath', operation='LESS_THAN'); L(sepP.outputs['Z'], below.inputs[0]); L(tl.outputs[0], below.inputs[1])
-    pat = N(nt, 'ShaderNodeTexNoise', Scale=.03, Detail=6.0, Roughness=.6); L(geo.outputs['Position'], pat.inputs['Vector'])
-    patm = N(nt, 'ShaderNodeMapRange', **{'From Min': .3, 'From Max': .5}); L(pat.outputs['Fac'], patm.inputs['Value'])
-    flat = N(nt, 'ShaderNodeMapRange', **{'From Min': .45, 'From Max': .7}); L(sepN.outputs['Z'], flat.inputs['Value'])
-    fo = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(below.outputs[0], fo.inputs[0]); L(patm.outputs['Result'], fo.inputs[1])
-    fo2 = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(fo.outputs[0], fo2.inputs[0]); L(far.outputs['Result'], fo2.inputs[1])
-    fo3 = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(fo2.outputs[0], fo3.inputs[0]); L(flat.outputs['Result'], fo3.inputs[1])
-    speck = N(nt, 'ShaderNodeTexNoise', Scale=.6, Detail=2.0); L(geo.outputs['Position'], speck.inputs['Vector'])
-    fcol = N(nt, 'ShaderNodeMix', data_type='RGBA'); L(speck.outputs['Fac'], fcol.inputs['Factor']); fcol.inputs[6].default_value = (.015, .022, .018, 1); fcol.inputs[7].default_value = (.2, .23, .27, 1)
+    fat = N(nt, 'ShaderNodeAttribute', attribute_name='forest')
+    fo3 = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(fat.outputs['Fac'], fo3.inputs[0]); fo3.inputs[1].default_value = .8
+    fcol = N(nt, 'ShaderNodeMix', data_type='RGBA'); fcol.inputs['Factor'].default_value = 0; fcol.inputs[6].default_value = (.36, .4, .47, 1)   # trodden, shaded snow under the trees
     rk = N(nt, 'ShaderNodeMapRange', **{'From Min': .72, 'From Max': .55}); L(sepN.outputs['Z'], rk.inputs['Value'])
     rk2 = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(rk.outputs['Result'], rk2.inputs[0]); L(far.outputs['Result'], rk2.inputs[1])
     c1 = N(nt, 'ShaderNodeMix', data_type='RGBA'); L(rk2.outputs[0], c1.inputs['Factor']); c1.inputs[6].default_value = (.82, .86, .93, 1); c1.inputs[7].default_value = (.06, .062, .07, 1)
@@ -252,6 +258,81 @@ def plant(spruces, mat):
         put(me_far, x, d, 9 + r.random() * 15)
     log('trees', n)
 
+def far_forest():
+    """the spruce forest on the far slopes, tree by tree: a few hundred thousand instances of three spire shapes,
+    only where the forest mask says and only those whose tops can be seen from the standpoint"""
+    protos = []
+    for v in range(3):
+        rv = np.random.default_rng(40 + v); me = bpy.data.meshes.new(f'forestspruce{v}'); bm = bmesh.new()
+        tiers = 10 + v; slim = (.2, .17, .24)[v]
+        for i in range(tiers):
+            k = i / (tiers - 1); rad = (1 - k) ** 1.1 * slim + .012
+            c = bmesh.ops.create_cone(bm, cap_ends=False, segments=9, radius1=rad, radius2=0, depth=.15 * (1 - .45 * k) + .04)
+            ph = rv.random() * 6.28
+            for vv in c['verts']:
+                ang = math.atan2(vv.co.y, vv.co.x); f = 1 + .3 * math.sin(ang * 5 + ph) * (vv.co.z < 0)
+                vv.co.x *= f; vv.co.y *= f; vv.co.z += .06 + k * .86
+        bm.to_mesh(me); bm.free()
+        o = bpy.data.objects.new(f'ForestProto{v}', me); SC.collection.objects.link(o); o.hide_render = True; o.hide_viewport = True
+        protos.append(o)
+    fm, nt, out = newmat('ForestSpruce'); L = nt.links.new; bs = N(nt, 'ShaderNodeBsdfPrincipled', Roughness=.7)
+    geo = N(nt, 'ShaderNodeNewGeometry'); sepN = N(nt, 'ShaderNodeSeparateXYZ'); L(geo.outputs['Normal'], sepN.inputs['Vector'])
+    up = N(nt, 'ShaderNodeMapRange', **{'From Min': .05, 'From Max': .45}); L(sepN.outputs['Z'], up.inputs['Value'])
+    nz = N(nt, 'ShaderNodeTexNoise', Scale=1.6, Detail=2.0); L(geo.outputs['Position'], nz.inputs['Vector'])
+    oi = N(nt, 'ShaderNodeObjectInfo')                                   # each tree holds a different load of snow
+    lo = N(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(oi.outputs['Random'], lo.inputs[0]); lo.inputs[1].default_value = -.3; lo.inputs[2].default_value = .45
+    nm = N(nt, 'ShaderNodeMapRange'); L(nz.outputs['Fac'], nm.inputs['Value']); L(lo.outputs[0], nm.inputs['From Min'])
+    hi = N(nt, 'ShaderNodeMath', operation='ADD'); L(lo.outputs[0], hi.inputs[0]); hi.inputs[1].default_value = .22; L(hi.outputs[0], nm.inputs['From Max'])
+    sn = N(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(up.outputs['Result'], sn.inputs[0]); L(nm.outputs['Result'], sn.inputs[1])
+    col = N(nt, 'ShaderNodeMix', data_type='RGBA'); L(sn.outputs[0], col.inputs['Factor']); col.inputs[6].default_value = (.018, .028, .024, 1); col.inputs[7].default_value = (.72, .77, .86, 1)
+    L(col.outputs[2], bs.inputs['Base Color']); L(bs.outputs['BSDF'], out.inputs['Surface'])
+    # candidates: uniform over the ground in a wedge ahead
+    rr = np.random.default_rng(23); R0, R1, A = 1600., 9500., math.radians(43); dens = 1 / 22.
+    n = int(A * (R1 ** 2 - R0 ** 2) * dens)
+    r = np.sqrt(rr.uniform(R0 ** 2, R1 ** 2, n)); a = rr.uniform(-A, A, n)
+    x = EYE[0] + r * np.sin(a); d = EYE[1] + r * np.cos(a); z = base(x, d)
+    h = rr.uniform(15, 27, n)
+    # horizon test against the terrain grid (polar around nearly the same point): the highest elevation angle of the
+    # ground nearer along the same bearing; a tree is kept if its top clears it
+    G = GRID; gx, gd, gz = G['x'], G['d'], G['z']
+    ge = np.arctan2(gz - EYE[2], np.hypot(gx - EYE[0], gd - EYE[1]))
+    hor = np.maximum.accumulate(ge, axis=0)
+    ia = np.clip(np.searchsorted(G['a'], a), 0, len(G['a']) - 1); ir = np.clip(np.searchsorted(G['r'], r) - 3, 0, len(G['r']) - 1)
+    top = np.arctan2(z + h - EYE[2], r)
+    keep = top > hor[ir, ia] - math.radians(.03)
+    x, d, z, h, r = x[keep], d[keep], z[keep], h[keep], r[keep]
+    e = 3.0; nzv = 1 / np.sqrt(1 + ((base(x + e, d) - z) / e) ** 2 + ((base(x, d + e) - z) / e) ** 2)
+    m = forest_mask(x, d, z, nzv); keep = rr.random(len(x)) < m
+    x, d, z, h = x[keep], d[keep], z[keep], h[keep]
+    h *= .45 + .55 * (1 - sm(-140, 10, z - treeline(x, d)))            # smaller, stunted trees towards the tree line
+    log('forest', len(x), 'trees of', n, 'candidates')
+    root = bpy.data.objects.new('Forest', None); SC.collection.objects.link(root)
+    k = rr.integers(0, 3, len(x))
+    for v in range(3):
+        s = k == v; w = h[s] * rr.uniform(.85, 1.2, s.sum())
+        pts = np.stack([x[s], d[s], z[s] - .6], 1); rots = np.stack([rr.normal(0, .03, s.sum()), rr.normal(0, .03, s.sum()), rr.uniform(0, 6.28, s.sum())], 1)
+        _instancer(f'forest{v}', pts, rots, np.stack([w, w, h[s]], 1), protos[v], root, fm)
+
+def _instancer(name, pts, rots, scls, proto, parent, mat):
+    me = bpy.data.meshes.new(name); me.vertices.add(len(pts)); me.vertices.foreach_set('co', np.asarray(pts, np.float32).ravel())
+    a = me.attributes.new('rot', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', np.asarray(rots, np.float32).ravel())
+    b = me.attributes.new('scl', 'FLOAT_VECTOR', 'POINT'); b.data.foreach_set('vector', np.asarray(scls, np.float32).ravel())
+    o = bpy.data.objects.new(name, me); SC.collection.objects.link(o); o.parent = parent
+    gm = o.modifiers.new('inst', 'NODES'); ng = bpy.data.node_groups.new(name + 'GN', 'GeometryNodeTree'); gm.node_group = ng
+    ng.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry')
+    ng.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
+    gi = ng.nodes.new('NodeGroupInput'); go = ng.nodes.new('NodeGroupOutput')
+    ob = ng.nodes.new('GeometryNodeObjectInfo'); ob.inputs['Object'].default_value = proto
+    na = ng.nodes.new('GeometryNodeInputNamedAttribute'); na.data_type = 'FLOAT_VECTOR'; na.inputs['Name'].default_value = 'rot'
+    ns = ng.nodes.new('GeometryNodeInputNamedAttribute'); ns.data_type = 'FLOAT_VECTOR'; ns.inputs['Name'].default_value = 'scl'
+    e2r = ng.nodes.new('FunctionNodeEulerToRotation'); io = ng.nodes.new('GeometryNodeInstanceOnPoints')
+    smat = ng.nodes.new('GeometryNodeSetMaterial'); smat.inputs['Material'].default_value = mat
+    ng.links.new(gi.outputs[0], io.inputs['Points']); ng.links.new(ob.outputs['Geometry'], io.inputs['Instance'])
+    ng.links.new(na.outputs['Attribute'], e2r.inputs[0]); ng.links.new(e2r.outputs[0], io.inputs['Rotation'])
+    ng.links.new(ns.outputs['Attribute'], io.inputs['Scale']); ng.links.new(io.outputs['Instances'], smat.inputs['Geometry'])
+    ng.links.new(smat.outputs['Geometry'], go.inputs[0])
+    return o
+
 def koliba():
     hx, hd = -48, 275; hz = float(base(np.array(hx), np.array(hd)))
     wood, nt, out = newmat('Wood'); bs = N(nt, 'ShaderNodeBsdfPrincipled', Roughness=.8); bs.inputs['Base Color'].default_value = (.05, .035, .025, 1)
@@ -308,9 +389,14 @@ land = terrain(); land.data.materials.append(snow_material())
 img = needle_image(); smat = spruce_material(img)
 spr = [spruce_mesh(s) for s in (1, 2, 3)]
 for me in spr: me.materials.append(smat)
-plant(spr, smat); koliba(); world(); camera(); settings()
-SC.render.filepath = os.path.join(OUT, 'snow_pano.exr')
-json.dump({'eye': EYE.tolist(), 'lon': LON, 'lat': LAT, 'ppd': PPD, 'az': 286}, open(os.path.join(OUT, 'snow_pano.json'), 'w'))
+plant(spr, smat); far_forest(); koliba(); world(); camera(); settings()
+if os.environ.get('BORDER'):
+    b = [float(v) for v in os.environ['BORDER'].split(',')]
+    SC.render.use_border = True; SC.render.use_crop_to_border = True
+    SC.render.border_min_x, SC.render.border_max_x, SC.render.border_min_y, SC.render.border_max_y = b
+NAME = os.environ.get('OUTNAME', 'snow_pano')
+SC.render.filepath = os.path.join(OUT, NAME + '.exr')
+json.dump({'eye': EYE.tolist(), 'lon': LON, 'lat': LAT, 'ppd': PPD, 'az': 286}, open(os.path.join(OUT, NAME + '.json'), 'w'))
 log('rendering', SC.render.resolution_x, 'x', SC.render.resolution_y, SPP, 'spp')
 bpy.ops.render.render(write_still=True)
 log('done')
