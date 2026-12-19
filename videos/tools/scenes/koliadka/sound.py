@@ -13,7 +13,9 @@ DUR = float(sys.argv[1]) if len(sys.argv) > 1 else 84.0
 FF = imageio_ffmpeg.get_ffmpeg_exe()
 rng = np.random.default_rng(7)
 # a recording of boots in snow (env STEPS=path, STEPS_FROM=seconds into it, STEPS_GAIN); without it, the synthetic crunch
-STEPS_FILE = os.environ.get('STEPS'); STEPS_FROM = float(os.environ.get('STEPS_FROM', 0)); STEPS_GAIN = float(os.environ.get('STEPS_GAIN', .5))
+# the licensed recordings (Epidemic Sound via Higgsfield, downloaded 19.12.2026; kept out of git): work/koliadka/sfx/
+SFX = os.path.join(WK, 'sfx'); _f = lambda name: os.path.join(SFX, name) if os.path.exists(os.path.join(SFX, name)) else None
+STEPS_FILE = os.environ.get('STEPS', _f('steps_iceland.mp3')); STEPS_FROM = float(os.environ.get('STEPS_FROM', 2.4)); STEPS_GAIN = float(os.environ.get('STEPS_GAIN', .6))
 MIX = os.environ.get('MIX', 'mix.wav')
 n = int(DUR * SR); t = np.arange(n) / SR
 
@@ -67,13 +69,14 @@ def place(rec, pieces, peak_db):
     return out * 10 ** (peak_db / 20) / (rms + 1e-12)
 # wind: a recording of a quiet wind over an open field that swells and dies away on its own (env WIND); it swells as
 # the world goes dark (11–16 s) and once more at the end. The sea: small waves lapping on rocks (env SEA).
-if os.environ.get('WIND'):
-    rw = load(os.environ['WIND']); rw = np.stack([lp(hp(rw[:, c], 70, 2), 6000, 2) for c in range(2)], 1)
+WIND_FILE = os.environ.get('WIND', _f('wind_field.mp3')); SEA_FILE = os.environ.get('SEA', _f('sea_rocks.mp3'))
+if WIND_FILE:
+    rw = load(WIND_FILE); rw = np.stack([lp(hp(rw[:, c], 70, 2), 6000, 2) for c in range(2)], 1)
     W = place(rw, [(0, 19, 5.0), (69, DUR, 35.0)], float(os.environ.get('WIND_DB', -30)))
 else:
     W = wind() * .16
-if os.environ.get('SEA'):
-    rs = load(os.environ['SEA']); rs = np.stack([hp(rs[:, c], 60, 2) for c in range(2)], 1)
+if SEA_FILE:
+    rs = load(SEA_FILE); rs = np.stack([hp(rs[:, c], 60, 2) for c in range(2)], 1)
     S = place(rs, [(16, 54, 20.0)], float(os.environ.get('SEA_DB', -31)))
     under = np.stack([lp(S[:, c], 500, 2) for c in range(2)], 1) * 1.6      # the same sea heard from under the water
 else:

@@ -41,9 +41,10 @@
   Walking In 15cm Deep Snow, Iceland 01» (epidemic_sound:fab89483-88d7-44f1-a59c-2e28f9959fef, з 2,4 с; автор: «звук кроків залиш»),
   вітер — «Wind, General, Open Field, Distant Trees, Quiet Howling 01» (c7080bf1-8b95-4175-8015-b1e172a825ff, шматки з 5 і 35 с; автор: синтетичний
   вітер «як шум» → тихий, з наростанням і затуханням), море — «Water, Lap, Gentle, On Rocks, Quiet, Peaceful, Calm Waves»
-  (a759e391-baaf-4336-a9ed-5525ac8899f7, з 20 с). Зараз у суміші — прев'ю-файли (128 кбіт/с, scratchpad); для фіналу треба
-  `download_sound_effect` (ціни не показує — спершу спитати автора) і покласти в `work/koliadka/sfx/` (у git не класти — ліцензія).
-  `sound.py`: env STEPS/STEPS_FROM/STEPS_GAIN=.6, WIND, SEA. Рендери: `work/koliadka/bl/night2.sh` (політ, 252 кадри, ~10 с/кадр) →
+  (a759e391-baaf-4336-a9ed-5525ac8899f7, з 20 с). Усі три ЗАВАНТАЖЕНО офіційно (`download_sound_effect`, 320 кбіт/с; кредитів НЕ знімає —
+  баланс лишився 2,36) у `work/koliadka/sfx/` (steps_iceland/wind_field/sea_rocks.mp3; у git не класти — ліцензія). Посилання діють ~1 год;
+  після перезапуску контейнера work/ лишається, але якщо зникне — завантажити знову (на кожне нове відео — нове завантаження).
+  `sound.py` бере їх сам (env STEPS/WIND/SEA — перевизначити). Рендери: `work/koliadka/bl/night2.sh` (політ, 252 кадри, ~10 с/кадр) →
   `night3.sh` (голуби на гілці, 120 кадрів). Важкі рендери (10–13 ГБ ОЗП) — ЛИШЕ ПО ОДНОМУ, інакше OOM. Контейнер двічі перезапускався —
   після цього перезапустити night2/night3 (готові кадри пропускаються). Ноутбук автора (GPU 3 ГБ) — можна як 2-гу «ферму» через Remote Control.
 
