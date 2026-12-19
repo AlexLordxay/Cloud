@@ -142,7 +142,7 @@ def _blade_proto():
         vs.append((bm.verts.new((-w * .14 - .01, t, z)), bm.verts.new((w * .1 + .01, t, z + .004))))
     for i in range(12): bm.faces.new((vs[i][0], vs[i][1], vs[i + 1][1], vs[i + 1][0]))
     me = bpy.data.meshes.new('blade'); bm.to_mesh(me); bm.free()
-    for p in me.polygons: p.use_smooth = True
+    for p in me.polygons: p.use_smooth = False
     o = bpy.data.objects.new('BladeProto', me); bpy.context.scene.collection.objects.link(o)
     o.hide_render = True; o.hide_viewport = True
     return o
@@ -192,7 +192,7 @@ def plumage(o, seed=0):
     Pp = A[fi, 0] + (A[fi, 1] - A[fi, 0]) * u[:, :1] + (A[fi, 2] - A[fi, 0]) * u[:, 1:]
     Nn = normal_b(Pp)
     x, y, z = -Pp[:, 0], Pp[:, 2], Pp[:, 1]                                   # dove coordinates
-    keep = (y > -.07) & (y < .075)                                             # head and neck stay smooth (their feathers are tiny)
+    keep = (y > -.07) & (y < .062) & ~((z > .06) & (y > .015)) & ~((np.abs(x) > .028) & (np.abs(x) < .06) & (z > .015) & (y > .01))   # head, neck, breast top and shoulders smooth                                             # head and neck stay smooth (their feathers are tiny)
     wing = (np.abs(x) > .033) & (y > .005) & (z < .08)
     pts, rots, scls = [], [], []
     back = np.array([0, -1., 0])
@@ -200,16 +200,16 @@ def plumage(o, seed=0):
         t = back - n * (back @ n)
         if np.linalg.norm(t) < .2: t = np.array([0, 0, -1.]) - n * n[2]
         t /= np.linalg.norm(t)
-        L = rng.uniform(.036, .055) if w else rng.uniform(.02, .03) * (.7 if p[2] > .085 else 1)     # small on the head
-        lift = math.radians(rng.uniform(1.5, 5))
+        L = rng.uniform(.026, .04) if w else rng.uniform(.02, .03) * (.7 if p[2] > .085 else 1)      # small on the head
+        lift = math.radians(rng.uniform(.5, 3) if w else rng.uniform(1.5, 5))
         Y = t * math.cos(lift) + n * math.sin(lift)
-        pts.append(p - t * L * .45 + n * .0003); rots.append(_frame_euler(Y, n)); scls.append((L * rng.uniform(.9, 1.15), L, L))
+        pts.append(p - t * L * .45 + n * .0009); rots.append(_frame_euler(Y, n)); scls.append((L * rng.uniform(.9, 1.15), L, L))
     _instancer(o.name + 'Feathers', pts, rots, scls, _PROTO['f'], o, o.data.materials[0])
     # primaries (7 a side) over the tail, and the tail (12)
     bp, br, bs = [], [], []
     for s in (-1, 1):
         for i in range(7):
-            root = np.array([-(s * (.052 - i * .0025)), .02 - i * .016, .052 - i * .003])     # Blender coords (x mirrored)
+            root = np.array([-(s * (.05 - i * .0025)), -.025 - i * .014, .05 - i * .003])    # Blender coords (x mirrored)
             Y = np.array([s * .05 + i * s * .006, -1, -.12 - i * .01]); n = np.array([-s * .6, 0, .8])
             bp.append(root); br.append(_frame_euler(Y, n)); bs.append((.018, .13 - i * .008, .02))
     for i in range(12):

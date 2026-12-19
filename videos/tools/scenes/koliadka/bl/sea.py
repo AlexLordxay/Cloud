@@ -37,6 +37,7 @@ def add_obj(name, data):
     o = bpy.data.objects.new(name, data); SC.collection.objects.link(o); return o
 
 # ======================================================================== the tree: space colonisation
+LIMBSET = set()
 def grow_tree():
     # the crown's envelope: a broad dome, smooth with a gentle unevenness; its underside an upturned bowl, lowest at the
     # rim where the lower limbs reach out and droop — no flat cuts anywhere
@@ -69,12 +70,13 @@ def grow_tree():
     # the doves' limb: low and long, it reaches out past the crown's rim towards the left and a little towards us
     LIMB0 = len(nodes); p = nodes[10].copy(); last = 10
     d0 = np.array([-.86, -.44, .2]); d0 /= np.linalg.norm(d0)
-    for j in range(40):
-        f = j / 40
+    for j in range(50):
+        f = j / 50
         d = d0 + np.array([0, 0, -.1 * f + .25 * max(0, f - .8)]) + R.normal(0, .03, 3); d /= np.linalg.norm(d)
         p = p + d * .36; nodes.append(p.copy()); parent.append(last); last = len(nodes) - 1
     global LIMB, BARE
     LIMB = list(range(LIMB0, len(nodes)))
+    LIMBSET.update(LIMB)
     BARE = set(LIMB[16:])
     D, DI, DK = .3, 2.6, .55
     alive = np.ones(len(A), bool)
@@ -109,7 +111,7 @@ def grow_tree():
     for i in range(len(P) - 1, -1, -1):
         rad[i] = TIP if not kids[i] else sum(rad[k] ** 2.3 for k in kids[i]) ** (1 / 2.3)
     rad[:13] = np.maximum(rad[:13], np.linspace(1.05, .78, 13))
-    for j, k in enumerate(LIMB): rad[k] = max(rad[k], .24 + (.075 - .24) * (j / (len(LIMB) - 1)) ** .8)   # the doves' limb stays a limb
+    for j, k in enumerate(LIMB): rad[k] = max(rad[k], .22 + (.055 - .22) * (j / (len(LIMB) - 1)) ** .7)   # the doves' limb stays a limb
     log('tree nodes', len(P), 'tips', sum(1 for k in kids if not k), 'trunk r', round(rad[0], 2))
     return P, par, kids, rad
 
@@ -125,7 +127,7 @@ def tree_objects(P, par, kids, rad, block=None):
             ks = sorted(kids[cur], key=lambda k: -rad[k])
             starts.extend(ks[1:]); cur = ks[0]; chain.append(cur)
         if len(chain) < 2: continue
-        if block is not None and chain[0] not in LIMB and any(block(P[k]) for k in chain): continue
+        if block is not None and not any(k in LIMBSET for k in chain) and any(block(P[k]) for k in chain): continue
         sp = cu.splines.new('NURBS'); sp.points.add(len(chain) - 1)
         for i, nd in enumerate(chain):
             p = P[nd]; sp.points[i].co = (p[0], p[1], p[2], 1)
@@ -151,7 +153,7 @@ def bark_material():
     ramp = node(nt, 'ShaderNodeValToRGB'); link(nt, noi.outputs['Fac'], ramp.inputs['Fac'])
     ramp.color_ramp.elements[0].color = (.045, .040, .035, 1); ramp.color_ramp.elements[1].color = (.20, .19, .17, 1)
     mix = node(nt, 'ShaderNodeMix', data_type='RGBA'); mix.inputs['Factor'].default_value = 1
-    pf = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); link(nt, plates.outputs['Result'], pf.inputs[0]); pf.inputs[1].default_value = .12; pf.inputs[2].default_value = .88
+    pf = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); link(nt, plates.outputs['Result'], pf.inputs[0]); pf.inputs[1].default_value = .0; pf.inputs[2].default_value = 1.
     link(nt, pf.outputs[0], mix.inputs['Factor']); mix.inputs[6].default_value = (.07, .065, .058, 1); link(nt, ramp.outputs['Color'], mix.inputs[7])
     # moss on the upper sides
     geo = node(nt, 'ShaderNodeNewGeometry'); sep = node(nt, 'ShaderNodeSeparateXYZ'); link(nt, geo.outputs['Normal'], sep.inputs['Vector'])
@@ -395,16 +397,16 @@ if SHOT == 'doves':
     import dove as DV
     path = [LIMB[0]]
     while kids[path[-1]]: path.append(max(kids[path[-1]], key=lambda k: rad[k]))
-    path = path[25:34]
+    path = path[38:48]
     pts = [P[k] + np.array([0, 0, rad[k] * .92]) for k in path]
     # three spots ~0.42 m apart along the limb's top
     seg = np.cumsum([0] + [np.linalg.norm(pts[k + 1] - pts[k]) for k in range(len(pts) - 1)])
     spots = [np.array([np.interp(s, seg, [q[j] for q in pts]) for j in range(3)]) for s in (seg[-1] * .3, seg[-1] * .3 + .34, seg[-1] * .3 + .68)]
     bdir = pts[-1] - pts[0]; bdir[2] = 0; bdir /= np.linalg.norm(bdir)
-    perp = np.cross(bdir, [0, 0, 1.]); perp = perp if perp[1] > 0 else -perp      # the camera on the glow's side, looking out
+    perp = np.cross(bdir, [0, 0, 1.]); perp = perp if perp[1] < 0 else -perp      # the camera in front, the glow behind the doves
     mid = spots[1]
-    cam_loc = mid + perp * 2.5 + bdir * .1 + np.array([0, 0, -.45])
-    look = mid + np.array([0, 0, .16])
+    cam_loc = mid + perp * 2.6 + bdir * .1 + np.array([0, 0, -.5])
+    look = mid + np.array([.05, 0, .3])                                         # turned a little towards the glow
     def skip(q, a=cam_loc, b=look):
         e = b - a; h = np.clip(np.dot(q - a, e) / np.dot(e, e), 0, 1.2)
         if np.linalg.norm(q - (a + e * h)) < .55 + .5 * h: return True
@@ -425,8 +427,8 @@ if SHOT == 'wide':
 else:
     for k, (s, yaw) in enumerate(zip(spots, (1.0, -.25, 2.5))):
         DV.place(DV.build(f'Dove{k}'), s, bdir, yaw, 1.0)
-    cam = camera(tuple(cam_loc), tuple(look), 26, fstop=1.8, focus=float(np.linalg.norm(look - cam_loc)))
-    kl = bpy.data.lights.new('key', 'AREA'); kl.shape = 'DISK'; kl.size = 2.5; kl.energy = 55; kl.color = (.78, .86, 1.0)
+    cam = camera(tuple(cam_loc), tuple(look), 34, fstop=1.8, focus=float(np.linalg.norm(look - cam_loc)))
+    kl = bpy.data.lights.new('key', 'AREA'); kl.shape = 'DISK'; kl.size = 2.5; kl.energy = 110; kl.color = (.78, .86, 1.0)
     klo = add_obj('Key', kl); kpos = cam_loc + np.array([-1.2, -.6, 1.8]) + perp * .5; klo.location = tuple(kpos)
     klo.rotation_euler = direction_to_euler(mid - kpos)
 world_and_light(None, None)
