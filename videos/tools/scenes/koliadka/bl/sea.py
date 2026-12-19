@@ -38,6 +38,7 @@ def add_obj(name, data):
 
 # ======================================================================== the tree: space colonisation
 LIMBSET = set()
+def sm_(a, b, x): x = min(1.0, max(0.0, (x - a) / (b - a))); return x * x * (3 - 2 * x)
 def grow_tree():
     # the crown's envelope: a broad dome, smooth with a gentle unevenness; its underside an upturned bowl, lowest at the
     # rim where the lower limbs reach out and droop — no flat cuts anywhere
@@ -67,17 +68,21 @@ def grow_tree():
             f = j / (L / .35)
             d = out * (.85 - .3 * f) + np.array([0, 0, .55 + .45 * f]); d += R.normal(0, .12, 3); d /= np.linalg.norm(d)
             p = p + d * .35; nodes.append(p.copy()); parent.append(last); last = len(nodes) - 1
-    # the doves' limb: low and long, it reaches out past the crown's rim towards the left and a little towards us
-    LIMB0 = len(nodes); p = nodes[10].copy(); last = 10
-    d0 = np.array([-.86, -.44, .2]); d0 /= np.linalg.norm(d0)
-    for j in range(50):
-        f = j / 50
-        d = d0 + np.array([0, 0, -.1 * f + .25 * max(0, f - .8)]) + R.normal(0, .03, 3); d /= np.linalg.norm(d)
-        p = p + d * .36; nodes.append(p.copy()); parent.append(last); last = len(nodes) - 1
-    global LIMB, BARE
+    # the doves' limb: it leaves the trunk with the others, rises through the crown, and comes out of the leaves just at
+    # the crown's rim, 9 m up — where the three doves sit near its end (towards the left and a little towards us)
+    LIMB0 = len(nodes); last = 10; base_p = nodes[10].copy()
+    dh = np.array([-.86, -.44, 0.]); dh /= np.linalg.norm(dh); side = np.array([-dh[1], dh[0], 0.])
+    global LIMB, BARE, LIMB_R
+    LIMB_R = []
+    rr = 0.0
+    while rr < 12.7:
+        rr += .34
+        z = base_p[2] + 3.7 * sm_(0, 8.5, rr) - .3 * sm_(10.8, 12.7, rr)
+        p = base_p + dh * rr + side * .5 * math.sin(rr * .35) + np.array([0, 0, z - base_p[2]]) + R.normal(0, .02, 3)
+        nodes.append(p); parent.append(last); last = len(nodes) - 1; LIMB_R.append(rr)
     LIMB = list(range(LIMB0, len(nodes)))
     LIMBSET.update(LIMB)
-    BARE = set(LIMB[16:])
+    BARE = set(k for k, r_ in zip(LIMB, LIMB_R) if 10.6 < r_)          # nothing sprouts where the doves sit
     D, DI, DK = .3, 2.6, .55
     alive = np.ones(len(A), bool)
     for it in range(220):
@@ -111,7 +116,7 @@ def grow_tree():
     for i in range(len(P) - 1, -1, -1):
         rad[i] = TIP if not kids[i] else sum(rad[k] ** 2.3 for k in kids[i]) ** (1 / 2.3)
     rad[:13] = np.maximum(rad[:13], np.linspace(1.05, .78, 13))
-    for j, k in enumerate(LIMB): rad[k] = max(rad[k], .22 + (.055 - .22) * (j / (len(LIMB) - 1)) ** .7)   # the doves' limb stays a limb
+    for j, k in enumerate(LIMB): rad[k] = max(rad[k], .2 + (.06 - .2) * (j / (len(LIMB) - 1)) ** .8)    # the doves' limb stays a limb
     log('tree nodes', len(P), 'tips', sum(1 for k in kids if not k), 'trunk r', round(rad[0], 2))
     return P, par, kids, rad
 
@@ -126,8 +131,6 @@ def tree_objects(P, par, kids, rad, block=None):
         while kids[cur]:
             ks = sorted(kids[cur], key=lambda k: -rad[k])
             starts.extend(ks[1:]); cur = ks[0]; chain.append(cur)
-        if SHOT == 'wide' and LIMB and chain[-1] in LIMBSET:                       # the wide shot: the limb ends inside the crown's rim
-            cut = [k for k in chain if k not in LIMBSET or LIMB.index(k) < 30]; chain = cut
         if len(chain) < 2: continue
         if block is not None and not any(k in LIMBSET for k in chain) and any(block(P[k]) for k in chain): continue
         sp = cu.splines.new('NURBS'); sp.points.add(len(chain) - 1)
@@ -220,7 +223,6 @@ def leaves(P, par, kids, rad, proto, skip=None):
     CEN = np.array([0, 0, 10.5])
     for i in range(len(P)):
         if rad[i] > .07 or P[i][2] < 4.2: continue
-        if SHOT == 'wide' and i in LIMBSET and LIMB.index(i) >= 30: continue
         tip = not kids[i]
         nS = 2 if tip else (1 if rad[i] < .04 else (1 if R.random() < .5 else 0))
         for _ in range(nS):
@@ -396,47 +398,111 @@ def dove_limb(P, kids, rad):
 
 P, par, kids, rad = grow_tree()
 skip = None
-if SHOT == 'doves':
+DOVES = SHOT.startswith('doves')
+if True:                                              # the doves' spots on their limb (the flight starts here too)
     import dove as DV
-    path = [LIMB[0]]
-    while kids[path[-1]]: path.append(max(kids[path[-1]], key=lambda k: rad[k]))
-    path = path[38:48]
+    path = [k for k, r_ in zip(LIMB, LIMB_R) if 10.9 < r_ < 12.6]
     pts = [P[k] + np.array([0, 0, rad[k] * .92]) for k in path]
     # three spots ~0.42 m apart along the limb's top
     seg = np.cumsum([0] + [np.linalg.norm(pts[k + 1] - pts[k]) for k in range(len(pts) - 1)])
-    spots = [np.array([np.interp(s, seg, [q[j] for q in pts]) for j in range(3)]) for s in (seg[-1] * .3, seg[-1] * .3 + .34, seg[-1] * .3 + .68)]
+    spots = [np.array([np.interp(s, seg, [q[j] for q in pts]) for j in range(3)]) for s in (seg[-1] * .5 - .34, seg[-1] * .5, seg[-1] * .5 + .34)]
     bdir = pts[-1] - pts[0]; bdir[2] = 0; bdir /= np.linalg.norm(bdir)
     perp = np.cross(bdir, [0, 0, 1.]); perp = perp if perp[1] < 0 else -perp      # the camera in front, the glow behind the doves
     mid = spots[1]
     cam_loc = mid + perp * 2.6 + bdir * .1 + np.array([0, 0, -.5])
-    look = mid + np.array([.05, 0, .3])                                         # turned a little towards the glow
+    look = mid + np.array([0, 0, .28])
     def skip(q, a=cam_loc, b=look):
+        if not DOVES: return any(np.linalg.norm(q - s) < .3 for s in spots)
         e = b - a; h = np.clip(np.dot(q - a, e) / np.dot(e, e), 0, 1.2)
         if np.linalg.norm(q - (a + e * h)) < .55 + .5 * h: return True
         return any(np.linalg.norm(q - s) < .4 for s in spots)
     log('dove limb', path[0], 'spots', [tuple(np.round(s, 2)) for s in spots])
 block = None
-if SHOT == 'doves':
+if DOVES:
     def block(q, a=cam_loc, b=look):
         e = b - a; h = np.dot(q - a, e) / np.dot(e, e)
         return 0 < h < 1.6 and np.linalg.norm(q - (a + e * h)) < .45 + .35 * h and not any(np.linalg.norm(q - s) < .25 for s in spots)
-tree, foot = tree_objects(P, par, kids, rad, block)
-bm = bark_material(); tree.data.materials.append(bm); foot.data.materials.append(bm)
-proto = leaf_proto(); leaves(P, par, kids, rad, proto, skip)
+if SHOT != 'flyanim':
+    tree, foot = tree_objects(P, par, kids, rad, block)
+    bm = bark_material(); tree.data.materials.append(bm); foot.data.materials.append(bm)
+    proto = leaf_proto(); leaves(P, par, kids, rad, proto, skip)
 rock(); sea()
-if os.environ.get('NOMIST') != '1': mist()
-if SHOT == 'wide':
+if os.environ.get('NOMIST') != '1' and SHOT != 'flyanim': mist()
+FLY = SHOT.startswith('fly')
+if FLY:
+    import flypath as FP
+    if 'spots' in globals(): FP.SPOTS = [np.array(x) for x in spots]
+    PANO = dict(lon=(-42, 42), lat=(-38, 62), ppd=float(os.environ.get('PPD', '24')))
+    cd = bpy.data.cameras.new('pano'); cd.type = 'PANO'; cd.panorama_type = 'EQUIRECTANGULAR'
+    cd.longitude_min, cd.longitude_max = math.radians(PANO['lon'][0]), math.radians(PANO['lon'][1])
+    cd.latitude_min, cd.latitude_max = math.radians(PANO['lat'][0]), math.radians(PANO['lat'][1]); cd.clip_start = .05; cd.clip_end = 30000
+    cam = add_obj('Camera', cd); cam.location = tuple(FP.CAM); cam.rotation_euler = (math.pi / 2, 0, 0); SC.camera = cam
+    import json as _j; _j.dump({'cam': FP.CAM.tolist(), **PANO}, open(os.path.join(OUT, 'fly_pano.json'), 'w'))
+elif SHOT == 'wide':
     cam = camera((-5.5, -55.0, 2.5), (0.0, 0.0, 9.0), 50)
 else:
-    for k, (s, yaw) in enumerate(zip(spots, (1.0, -.25, 2.5))):
-        DV.place(DV.build(f'Dove{k}'), s, bdir, yaw, 1.0)
-    cam = camera(tuple(cam_loc), tuple(look), 34, fstop=1.8, focus=float(np.linalg.norm(look - cam_loc)))
+    DOVE_OBJ = []
+    if SHOT != 'dovesbg':
+        for k, (s, yaw) in enumerate(zip(spots, (1.0, -.25, 2.5))):
+            o = DV.build(f'Dove{k}'); DV.place(o, s, bdir, yaw, 1.0); DOVE_OBJ.append((o, s, yaw))
+    cam = camera(tuple(cam_loc), tuple(look), 38, fstop=1.8, focus=float(np.linalg.norm(look - cam_loc)))
     kl = bpy.data.lights.new('key', 'AREA'); kl.shape = 'DISK'; kl.size = 2.5; kl.energy = 110; kl.color = (.78, .86, 1.0)
     klo = add_obj('Key', kl); kpos = cam_loc + np.array([-1.2, -.6, 1.8]) + perp * .5; klo.location = tuple(kpos)
     klo.rotation_euler = direction_to_euler(mid - kpos)
 world_and_light(None, None)
 settings()
-SC.render.filepath = os.path.join(OUT, f'sea_{SHOT}.png')
-log('rendering', SHOT, SPP, 'spp', PCT, '%')
-bpy.ops.render.render(write_still=True)
-log('done', SC.render.filepath)
+if FLY:
+    SC.render.resolution_x = int((PANO['lon'][1] - PANO['lon'][0]) * PANO['ppd']); SC.render.resolution_y = int((PANO['lat'][1] - PANO['lat'][0]) * PANO['ppd'])
+    SC.render.resolution_percentage = 100
+
+def sm(a, b, x): x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x)
+def dove_pose(k, t):
+    """small life for the three doves over the 8 s of «на тім яворі три голубоньки»: breathing, a turn of the body,
+    a bow; returns (yaw offset, pitch, scale z)"""
+    if k == 0: yaw = -.65 * sm(2.0, 3.1, t) + .55 * sm(6.0, 7.1, t)
+    elif k == 1: yaw = .12 * math.sin(t * .7)
+    else: yaw = -.6 * sm(3.4, 4.6, t)
+    pitch = (-.2 * (sm(4.0, 4.5, t) - sm(4.9, 5.5, t))) if k == 1 else 0.0
+    return yaw, pitch, 1 + .013 * math.sin(2 * math.pi * .55 * t + k * 2.1)
+
+if SHOT == 'dovesanim':
+    # the doves alone: everything else is a holdout (it still lights and shades them), the film transparent
+    for o in SC.objects:
+        if o.type in ('MESH', 'CURVE') and not o.name.startswith('Dove') and o.parent is None: o.is_holdout = True
+    for o in SC.objects:
+        if o.name == 'Mist': o.hide_render = True
+    SC.render.film_transparent = True; SC.render.image_settings.color_mode = 'RGBA'
+    SC.render.use_persistent_data = True
+    f0, f1 = (int(x) for x in os.environ.get('FRAMES', '0:240').split(':')); stp = int(os.environ.get('STEP', '1'))
+    od = os.path.join(OUT, 'doves_anim'); os.makedirs(od, exist_ok=True)
+    for f in range(f0, f1, stp):
+        fn = os.path.join(od, f'f_{f:04d}.png')
+        if os.path.exists(fn): continue
+        t = f / 30
+        for k, (o, s0, yaw0) in enumerate(DOVE_OBJ):
+            dy, dp, sz = dove_pose(k, t)
+            DV.place(o, s0, bdir, yaw0 + dy, 1.0)
+            o.rotation_euler = (dp, 0, o.rotation_euler[2]); o.scale = (1, 1, sz)
+        SC.render.filepath = fn; bpy.ops.render.render(write_still=True); log('frame', f)
+elif SHOT == 'flyanim':
+    import flight as FL
+    for o in SC.objects:
+        if o.type in ('MESH', 'CURVE') and o.parent is None: o.is_holdout = True
+    SC.render.film_transparent = True; SC.render.image_settings.color_mode = 'RGBA'; SC.render.use_persistent_data = True
+    flyers = [FL.Flyer(f'Fly{k}', k) for k in range(3)]
+    f0, f1 = (int(x) for x in os.environ.get('FRAMES', '0:252').split(':'))
+    od = os.path.join(OUT, 'fly_anim'); os.makedirs(od, exist_ok=True)
+    for f in range(f0, f1):
+        fn = os.path.join(od, f'f_{f:04d}.png')
+        if os.path.exists(fn): continue
+        t = f / 30
+        for k, fl in enumerate(flyers):
+            pos, vel, bank, flap, sweep, fold, vis = FP.state(k, t)
+            fl.pose(flap, sweep, fold); fl.place(pos, vel, bank)
+            for o in [fl.body] + list(fl.body.children_recursive): o.hide_render = not vis
+        SC.render.filepath = fn; bpy.ops.render.render(write_still=True); log('frame', f)
+else:
+    SC.render.filepath = os.path.join(OUT, f'sea_{SHOT}.png')
+    log('rendering', SHOT, SPP, 'spp', PCT, '%')
+    bpy.ops.render.render(write_still=True)
+    log('done', SC.render.filepath)
