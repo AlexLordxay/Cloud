@@ -1,4 +1,4 @@
-# «Колядка» — the sound under the carol: a quiet winter wind (filtered noise with slow gusts
+# «Колядка» — the sound under the carol: a quiet winter wind (a recording, or synthesized) (filtered noise with slow gusts
 # and a faint whistle), boots crunching in deep powder in step with the walk of the first shot, and later the hush of
 # the sea (all synthesized; the steps can come from a recording, see STEPS). Then mixed with the song: song_raw.mp3 at full level, the rest low under it.
 #   python3 scenes/koliadka/sound.py [duration]   -> work/koliadka/sfx.wav, work/koliadka/mix.wav
@@ -51,7 +51,33 @@ def sea():
         out[:, ch] = lp(w, 700, 2) * swell * .7 + bp(w, 2000, 6000, 1) * swell ** 3 * .15
     return out / np.max(np.abs(out)) * .9
 
-W = wind(); S = sea()
+def load(path):
+    r = subprocess.run([FF, '-v', 'error', '-i', path, '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True)
+    return np.frombuffer(r.stdout, np.float32).reshape(-1, 2).astype(np.float64)
+def place(rec, pieces, peak_db):
+    """lay pieces of a recording on the timeline: (video t0, video t1, seconds into the file); 0.5 s soft joins; then
+    scaled so the loudest half-second sits at peak_db dBFS"""
+    out = np.zeros((n, 2)); fx = int(.5 * SR)
+    for t0, t1, src in pieces:
+        i0, i1, j0 = int(t0 * SR), min(int(t1 * SR), n), int(src * SR); L = min(i1 - i0, len(rec) - j0)
+        w = np.ones(L); w[:fx] = np.linspace(0, 1, fx); w[-fx:] = np.linspace(1, 0, fx)
+        out[i0:i0 + L] += rec[j0:j0 + L] * w[:, None]
+    from scipy.ndimage import uniform_filter1d
+    rms = np.sqrt(uniform_filter1d((out ** 2).mean(1), int(.5 * SR)).max())
+    return out * 10 ** (peak_db / 20) / (rms + 1e-12)
+# wind: a recording of a quiet wind over an open field that swells and dies away on its own (env WIND); it swells as
+# the world goes dark (11–16 s) and once more at the end. The sea: small waves lapping on rocks (env SEA).
+if os.environ.get('WIND'):
+    rw = load(os.environ['WIND']); rw = np.stack([lp(hp(rw[:, c], 70, 2), 6000, 2) for c in range(2)], 1)
+    W = place(rw, [(0, 19, 5.0), (69, DUR, 35.0)], float(os.environ.get('WIND_DB', -30)))
+else:
+    W = wind() * .16
+if os.environ.get('SEA'):
+    rs = load(os.environ['SEA']); rs = np.stack([hp(rs[:, c], 60, 2) for c in range(2)], 1)
+    S = place(rs, [(16, 54, 20.0)], float(os.environ.get('SEA_DB', -31)))
+    under = np.stack([lp(S[:, c], 500, 2) for c in range(2)], 1) * 1.6      # the same sea heard from under the water
+else:
+    S = sea() * .12; under = S
 steps = np.zeros((n, 2))
 STEP_T = [.82 * k - .05 for k in range(1, 11) if .82 * k - .05 <= 8.4]
 if STEPS_FILE:
@@ -88,8 +114,9 @@ else:
     steps *= .5
 # levels over the video: wind on the mountain (0–18 s and again at the end), the sea under the sea shots
 gw = (1 - smoothstep(15, 18.5, t)) + smoothstep(70, 74, t)
-gs = smoothstep(17, 20, t) * (1 - smoothstep(42.5, 44, t)) * .9 + smoothstep(43, 44.5, t) * (1 - smoothstep(51, 53, t)) * .35
-sfx = W * (gw * .16)[:, None] + steps + S * (gs * .12)[:, None]
+gs = smoothstep(17, 20, t) * (1 - smoothstep(42.5, 44, t))
+gu = smoothstep(43, 44.5, t) * (1 - smoothstep(51, 53, t)) * .6
+sfx = W * gw[:, None] + steps + S * gs[:, None] + under * gu[:, None]
 sfx = np.clip(sfx, -1, 1)
 import wave
 def wav(path, x):
