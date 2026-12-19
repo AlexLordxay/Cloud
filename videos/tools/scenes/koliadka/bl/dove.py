@@ -3,7 +3,7 @@
 # grid, with plumage in the shading (scaled contour feathers on breast and back, rows of coverts and flight feathers on
 # the wing, a soft sheen and a little light through the feathers), dark wet eyes, a pink beak with a pale cere, pink feet.
 # Dove space: x right, y up, z forward (metres); placed into Blender (z up) by place().
-import math
+import math, os
 import numpy as np
 import bpy
 from skimage.measure import marching_cubes
@@ -27,8 +27,8 @@ def sdf(X, Y, Z):
     d = _smin(d, _ell(X, Y, Z, (0, .1, .117), (.026, .028, .032)), .018)            # head
     d = _smin(d, _cap(X, Y, Z, (0, .096, .14), (0, .092, .162), .0055), .006)       # beak
     for s in (-1, 1):
-        d = _smin(d, _ell(X, Y, Z, (s * .047, .04, -.035), (.018, .046, .116)), .014)     # folded wing
-        d = _smin(d, _ell(X, Y, Z, (s * .029, .041, -.165), (.015, .011, .075)), .01)     # primaries over the tail
+        d = _smin(d, _ell(X, Y, Z, (s * .046, .04, -.035), (.018, .046, .116)), .028)     # folded wing (a soft join, no crease)
+        d = _smin(d, _ell(X, Y, Z, (s * .029, .041, -.165), (.015, .011, .075)), .018)    # primaries over the tail
         d = _smin(d, _cap(X, Y, Z, (s * .02, -.055, .018), (s * .021, -.094, .026), .0048), .006)   # leg
         for t in (-.4, 0, .4):
             d = _smin(d, _cap(X, Y, Z, (s * .021, -.095, .026), (s * .021 + math.sin(t) * .022, -.097, .026 + math.cos(t) * .022), .0032), .003)
@@ -127,7 +127,7 @@ def _feather_proto():
     for i in range(len(pts) - 1): bm.faces.new((base, pts[i + 1], pts[i]))
     bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True)
     me = bpy.data.meshes.new('feather'); bm.to_mesh(me); bm.free()
-    for p in me.polygons: p.use_smooth = True
+    for p in me.polygons: p.use_smooth = False
     o = bpy.data.objects.new('FeatherProto', me); bpy.context.scene.collection.objects.link(o)
     o.hide_render = True; o.hide_viewport = True
     return o
@@ -216,7 +216,7 @@ def plumage(o, seed=0):
         a = (i - 5.5) * .07
         root = np.array([math.sin(a) * .012, -.125, .022 + abs(i - 5.5) * .0006])
         Y = np.array([math.sin(a) * .55, -1, -.18]); bp.append(root); br.append(_frame_euler(Y, np.array([0, 0, 1.]))); bs.append((.03, .11 + .01 * math.cos(a * 4), .02))
-    _instancer(o.name + 'Blades', bp, br, bs, _PROTO['b'], o, o.data.materials[0])
+    if os.environ.get('NOBLADES') != '1': _instancer(o.name + 'Blades', bp, br, bs, _PROTO['b'], o, o.data.materials[0])
 
 def place(o, pos, forward, yaw=0.0, scale=1.0):
     """put the dove (built facing +y) at pos (its feet), facing along `forward` (projected flat) turned by yaw"""

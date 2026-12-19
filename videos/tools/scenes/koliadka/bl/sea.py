@@ -126,6 +126,8 @@ def tree_objects(P, par, kids, rad, block=None):
         while kids[cur]:
             ks = sorted(kids[cur], key=lambda k: -rad[k])
             starts.extend(ks[1:]); cur = ks[0]; chain.append(cur)
+        if SHOT == 'wide' and LIMB and chain[-1] in LIMBSET:                       # the wide shot: the limb ends inside the crown's rim
+            cut = [k for k in chain if k not in LIMBSET or LIMB.index(k) < 30]; chain = cut
         if len(chain) < 2: continue
         if block is not None and not any(k in LIMBSET for k in chain) and any(block(P[k]) for k in chain): continue
         sp = cu.splines.new('NURBS'); sp.points.add(len(chain) - 1)
@@ -218,6 +220,7 @@ def leaves(P, par, kids, rad, proto, skip=None):
     CEN = np.array([0, 0, 10.5])
     for i in range(len(P)):
         if rad[i] > .07 or P[i][2] < 4.2: continue
+        if SHOT == 'wide' and i in LIMBSET and LIMB.index(i) >= 30: continue
         tip = not kids[i]
         nS = 2 if tip else (1 if rad[i] < .04 else (1 if R.random() < .5 else 0))
         for _ in range(nS):
