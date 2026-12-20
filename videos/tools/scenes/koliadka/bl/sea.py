@@ -730,9 +730,9 @@ elif SHOT == 'flyanim':
         if o.type in ('MESH', 'CURVE') and o.parent is None: o.is_holdout = True
     SC.render.film_transparent = True; SC.render.image_settings.color_mode = 'RGBA'; SC.render.use_persistent_data = True
     flyers = [FL.Flyer(f'Fly{k}', k) for k in range(3)]
-    f0, f1 = (int(x) for x in os.environ.get('FRAMES', '0:252').split(':'))
+    f0, f1 = (int(x) for x in os.environ.get('FRAMES', '0:252').split(':')); stp = int(os.environ.get('STEP', '1'))
     od = os.path.join(OUT, 'fly_anim'); os.makedirs(od, exist_ok=True)
-    for f in range(f0, f1):
+    for f in range(f0, f1, stp):
         fn = os.path.join(od, f'f_{f:04d}.png')
         if os.path.exists(fn): continue
         t = f / 30
