@@ -507,8 +507,8 @@ def shot_under(t):
             return x, lerp(yv, yb, sm(3.4, 5.6, tau))
         x, y = pos(u)
         if x is None: continue
-        size = lerp(200, 430, sm(0, 3.6, a)) * lerp(1, .62, tilt)
-        ang = lerp((-55, 55, -50)[k], (15, -15, 5)[k], sm(3.5, 6.0, u))       # head first down, then gliding to the sand
+        size = lerp(150, 330, sm(0, 3.6, a)) * lerp(1, .62, tilt)
+        ang = lerp(-70 + 25 * k, -15 + 10 * k, sm(3.5, 6.0, u))
         spr = sprite(1 if k != 1 else 2)
         hz = lerp(1.0, .75, sm(0, 3.6, a))
         img = put_sprite(img, spr, x, y, size, ang, (.7 * hz, .9 * hz, 1.0 * hz), alpha=.92 * (1 - sm(50.2, 51.2, t)))

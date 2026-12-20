@@ -77,7 +77,7 @@ def grow_tree():
     rr = 0.0
     while rr < 12.7:
         rr += .34
-        z = base_p[2] + 3.7 * sm_(0, 8.5, rr) - .3 * sm_(10.8, 12.7, rr)
+        z = base_p[2] + 3.7 * (1 - (1 - min(rr, 8.5) / 8.5) ** 2) - .3 * sm_(10.8, 12.7, rr)   # rising from the trunk at once (no kink); the same from 8.5 m on
         p = base_p + dh * rr + side * .5 * math.sin(rr * .35) + np.array([0, 0, z - base_p[2]]) + R.normal(0, .02, 3)
         nodes.append(p); parent.append(last); last = len(nodes) - 1; LIMB_R.append(rr)
     LIMB = list(range(LIMB0, len(nodes)))
@@ -142,6 +142,7 @@ def tree_objects(P, par, kids, rad, block=None):
         chains += 1
     log('chains', chains)
     o = add_obj('Tree', cu)
+    trunk(P, rad)
     foot = roots()
     return o, foot
 
@@ -190,6 +191,71 @@ def roots():
     ro = add_obj('Roots', cu)
     log('roots', len(cu.splines), 'curves')
     return foot
+
+def trunk(P, rad):
+    """the trunk as a mesh over the curve's plain tube: an uneven, fluted bole with lumps and a burl, a little twist,
+    swelling where the limbs fork off; deep, furrowed bark with lichen and moss low down"""
+    rr = np.random.default_rng(91)
+    C = np.array([P[i] for i in range(13)]); R0 = np.array([rad[i] for i in range(13)])
+    seg = np.cumsum([0] + [np.linalg.norm(C[i + 1] - C[i]) for i in range(12)])
+    NS, NT = 90, 112; L = seg[-1]
+    ss = np.linspace(-.35, L - .15, NS); th = np.linspace(0, 2 * math.pi, NT, endpoint=False)
+    verts = []
+    burls = [(rr.uniform(0, 6.28), rr.uniform(1.2, L - 1.0), rr.uniform(.25, .4)) for _ in range(3)]
+    for s_ in ss:
+        c = np.array([np.interp(s_, seg, C[:, j]) for j in range(3)]); r = np.interp(s_, seg, R0)
+        if s_ < 0: c = C[0] + (C[1] - C[0]) / np.linalg.norm(C[1] - C[0]) * s_
+        t = C[min(12, int(np.searchsorted(seg, max(s_, 0))) )] - C[max(0, int(np.searchsorted(seg, max(s_, 0))) - 1)]
+        t = t / (np.linalg.norm(t) + 1e-9) if np.linalg.norm(t) > 1e-6 else np.array([0, 0, 1.])
+        n = np.cross(t, [1., 0, 0]); n /= np.linalg.norm(n); b = np.cross(t, n)
+        twist = .12 * s_
+        fl = .065 * np.sin(7 * th + twist * 7) + .035 * np.sin(13 * th - 1.3 * s_) + .02 * np.sin(23 * th + 2.1 * s_)
+        lump = .05 * _vn(np.cos(th) * 2 + 5, s_ * .8 + np.sin(th) * 2, 3) - .025
+        bur = sum(a * np.exp(-((((th - t0 + math.pi) % (2 * math.pi)) - math.pi) / .35) ** 2 - ((s_ - z0) / .3) ** 2) for t0, z0, a in burls)
+        top = np.clip((s_ - (L - .9)) / .75, 0, 1)                        # sinks into the fork, no open end
+        rr_ = r * ((1.07 + fl + lump + bur) * (1 - top) + .9 * top)
+        for k in range(NT):
+            d = n * math.cos(th[k]) + b * math.sin(th[k]); verts.append(tuple(c + d * rr_[k]))
+    faces = [(i * NT + k, i * NT + (k + 1) % NT, (i + 1) * NT + (k + 1) % NT, (i + 1) * NT + k) for i in range(NS - 1) for k in range(NT)]
+    me = bpy.data.meshes.new('trunk'); me.from_pydata(verts, [], faces)
+    for pl in me.polygons: pl.use_smooth = True
+    o = add_obj('Trunk', me); o.data.materials.append(trunk_bark())
+    log('trunk', len(verts), 'verts')
+    return o
+
+def trunk_bark():
+    m, nt, out = material('TrunkBark'); L = lambda a, b: link(nt, a, b)
+    tc = node(nt, 'ShaderNodeTexCoord'); geo = node(nt, 'ShaderNodeNewGeometry')
+    dn = node(nt, 'ShaderNodeTexNoise'); dn.inputs['Scale'].default_value = 3.0; dn.inputs['Detail'].default_value = 4; L(tc.outputs['Object'], dn.inputs['Vector'])
+    dv = node(nt, 'ShaderNodeVectorMath', operation='MULTIPLY_ADD'); L(dn.outputs['Color'], dv.inputs[0]); dv.inputs[1].default_value = (.25, .25, .25); L(tc.outputs['Object'], dv.inputs[2])
+    mp = node(nt, 'ShaderNodeMapping'); mp.inputs['Scale'].default_value = (5.5, 5.5, 1.5); L(dv.outputs[0], mp.inputs['Vector'])
+    vo = node(nt, 'ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE'); vo.inputs['Scale'].default_value = 2.6; L(mp.outputs['Vector'], vo.inputs['Vector'])
+    fur = node(nt, 'ShaderNodeMapRange'); fur.inputs['From Min'].default_value = .0; fur.inputs['From Max'].default_value = .07; L(vo.outputs['Distance'], fur.inputs['Value'])
+    fine = node(nt, 'ShaderNodeTexNoise'); fine.inputs['Scale'].default_value = 38; fine.inputs['Detail'].default_value = 6; L(tc.outputs['Object'], fine.inputs['Vector'])
+    big = node(nt, 'ShaderNodeTexNoise'); big.inputs['Scale'].default_value = 1.4; big.inputs['Detail'].default_value = 3; L(tc.outputs['Object'], big.inputs['Vector'])
+    pc = node(nt, 'ShaderNodeMix', data_type='RGBA'); L(big.outputs['Fac'], pc.inputs['Factor']); pc.inputs[6].default_value = (.09, .082, .072, 1); pc.inputs[7].default_value = (.2, .185, .165, 1)
+    col = node(nt, 'ShaderNodeMix', data_type='RGBA'); L(fur.outputs['Result'], col.inputs['Factor']); col.inputs[6].default_value = (.012, .011, .01, 1); L(pc.outputs[2], col.inputs[7])
+    # lichen: pale grey-green patches on the plates
+    lv = node(nt, 'ShaderNodeTexVoronoi', feature='F1'); lv.inputs['Scale'].default_value = 7; L(tc.outputs['Object'], lv.inputs['Vector'])
+    lsep = node(nt, 'ShaderNodeSeparateColor'); L(lv.outputs['Color'], lsep.inputs['Color'])
+    lm = node(nt, 'ShaderNodeMapRange'); lm.inputs['From Min'].default_value = .9; lm.inputs['From Max'].default_value = .93; L(lsep.outputs['Red'], lm.inputs['Value'])
+    lmm = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(lm.outputs['Result'], lmm.inputs[0]); L(fur.outputs['Result'], lmm.inputs[1])
+    c2 = node(nt, 'ShaderNodeMix', data_type='RGBA'); L(lmm.outputs[0], c2.inputs['Factor']); L(col.outputs[2], c2.inputs[6]); c2.inputs[7].default_value = (.36, .39, .32, 1)
+    # moss low down, on one side
+    sepP = node(nt, 'ShaderNodeSeparateXYZ'); L(geo.outputs['Position'], sepP.inputs['Vector'])
+    sepN = node(nt, 'ShaderNodeSeparateXYZ'); L(geo.outputs['Normal'], sepN.inputs['Vector'])
+    low = node(nt, 'ShaderNodeMapRange'); low.inputs['From Min'].default_value = 3.6; low.inputs['From Max'].default_value = 2.2; L(sepP.outputs['Z'], low.inputs['Value'])
+    side = node(nt, 'ShaderNodeMapRange'); side.inputs['From Min'].default_value = -.1; side.inputs['From Max'].default_value = .6; L(sepN.outputs['X'], side.inputs['Value'])
+    mn = node(nt, 'ShaderNodeTexNoise'); mn.inputs['Scale'].default_value = 4; mn.inputs['Detail'].default_value = 8; L(tc.outputs['Object'], mn.inputs['Vector'])
+    mnm = node(nt, 'ShaderNodeMapRange'); mnm.inputs['From Min'].default_value = .42; mnm.inputs['From Max'].default_value = .58; L(mn.outputs['Fac'], mnm.inputs['Value'])
+    mo = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(low.outputs['Result'], mo.inputs[0]); L(side.outputs['Result'], mo.inputs[1])
+    mo2 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(mo.outputs[0], mo2.inputs[0]); L(mnm.outputs['Result'], mo2.inputs[1])
+    c3 = node(nt, 'ShaderNodeMix', data_type='RGBA'); L(mo2.outputs[0], c3.inputs['Factor']); L(c2.outputs[2], c3.inputs[6]); c3.inputs[7].default_value = (.03, .065, .018, 1)
+    hb = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(fine.outputs['Fac'], hb.inputs[0]); hb.inputs[1].default_value = .15; L(fur.outputs['Result'], hb.inputs[2])
+    bump = node(nt, 'ShaderNodeBump'); bump.inputs['Strength'].default_value = 1.0; bump.inputs['Distance'].default_value = .07; L(hb.outputs[0], bump.inputs['Height'])
+    bs = node(nt, 'ShaderNodeBsdfPrincipled'); bs.inputs['Roughness'].default_value = .9
+    L(c3.outputs[2], bs.inputs['Base Color']); L(bump.outputs['Normal'], bs.inputs['Normal']); L(bs.outputs['BSDF'], out.inputs['Surface'])
+    return m
 
 def bark_material():
     m, nt, out = material('Bark')
@@ -655,8 +721,8 @@ if SHOT == 'dovesanim':
         for k, (o, s0, yaw0) in enumerate(DOVE_OBJ):
             by, bp_, bz, sz, hv, bl, tl, fl = dove_life(k, t)
             DV.place(o, s0 + np.array([0, 0, bz]), bdir, yaw0 + by, 1.0)
-            o.rotation_euler = (bp_, 0, o.rotation_euler[2]); o.scale = (1 + .4 * (sz - 1), 1 + .4 * (sz - 1), sz)
-            DV.pose(o, head=hv, blink=bl, tail=tl, fluff=fl)
+            o.rotation_euler = (bp_, 0, o.rotation_euler[2]); o.scale = (1, 1, 1)     # (no breathing in scale: it read as swelling)
+            DV.pose(o, head=hv, blink=bl, tail=tl, fluff=0.0)
         SC.render.filepath = fn; bpy.ops.render.render(write_still=True); log('frame', f)
 elif SHOT == 'flyanim':
     import flight as FL

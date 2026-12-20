@@ -21,7 +21,7 @@ def body_sdf(X, Y, Z):
     d = S(d, E(X, Y, Z, (0, .01, -.215), (.05, .007, .085)), .02)                    # the tail, fanned
     return d
 
-def build_body(name, h=.0028):
+def build_body(name, h=.0019):
     xs = np.arange(-.1, .1 + h, h); ys = np.arange(-.1, .14 + h, h); zs = np.arange(-.33, .21 + h, h)
     X, Y, Z = np.meshgrid(xs, ys, zs, indexing='ij')
     v, f, _, _ = marching_cubes(body_sdf(X, Y, Z), 0.0, spacing=(h, h, h), gradient_direction='ascent')
@@ -37,7 +37,7 @@ def build_body(name, h=.0028):
     idx = ((cen[:, 1] > .158) & (cen[:, 2] > .066) & (cen[:, 2] < .086)).astype(int)
     me.polygons.foreach_set('material_index', idx)
     o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
-    o.modifiers.new('sub', 'SUBSURF').levels = 1
+    # (no subdivision modifier: in Cycles it cost ~4 GB a bird; the finer grid instead)
     em = bpy.data.materials.get('Eye') or DV._simple('Eye', (.012, .008, .006, 1), .05, coat=1.0)
     for s in (-1, 1):
         bpy.ops.mesh.primitive_uv_sphere_add(radius=.0056, segments=18, ring_count=10, location=(-s * .0228, .138, .089))
@@ -105,7 +105,7 @@ class Flyer:
         """flap: wingtips up (+) / down (−) at the shoulder (radians); sweep: swept back (radians); fold 0..1: tucked
         along the body for the dive"""
         for s, (arm, hand) in self.parts.items():
-            up = flap * (1 - fold) + .25 * fold
+            up = flap * (1 - fold) + .04 * fold
             back = sweep + 1.15 * fold
             arm.rotation_euler = (0, -s * up, -s * back)
             hand.rotation_euler = (0, s * .35 * flap * (1 - fold), -s * 2.2 * fold)
