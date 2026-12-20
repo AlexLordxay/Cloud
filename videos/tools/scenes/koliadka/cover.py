@@ -7,6 +7,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageEnhance
 HERE = os.path.dirname(os.path.abspath(__file__)); TOOLS = os.path.dirname(os.path.dirname(HERE)); VID = os.path.dirname(TOOLS)
 T = float(sys.argv[1]) if len(sys.argv) > 1 else 31.0
 FR = os.path.join(TOOLS, 'work', 'koliadka', 'comp', 'frames', f'f_{int(round(T * 30)):05d}.jpg')
+ST = os.path.join(TOOLS, 'work', 'koliadka', 'comp', 'stills', f'c_{T:05.1f}.jpg')
+if os.environ.get('STILL') == '1': FR = ST
 im = Image.open(FR).convert('RGB')
 im = ImageEnhance.Brightness(im).enhance(1.06).convert('RGBA')
 W, H = im.size

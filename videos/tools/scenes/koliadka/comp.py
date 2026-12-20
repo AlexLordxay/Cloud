@@ -160,7 +160,7 @@ def shot_doves(t):
     D = doves_layer(t)
     if D is not None:
         D = cv2.remap(D, mx, my, cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT)
-        a = np.clip(D[..., 3:4], 0, 1); bg = bg * (1 - a) + D[..., [2, 1, 0]] * a      # Blender PNG: straight alpha
+        a = np.clip(D[..., 3:4], 0, 1); bg = bg * (1 - a) + D[..., [2, 1, 0]] * np.array([.82, .87, .96]) * a   # straight alpha; into the night
     return bg
 
 def doves_layer(t):
