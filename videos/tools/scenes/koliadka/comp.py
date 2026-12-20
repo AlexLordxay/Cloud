@@ -127,26 +127,108 @@ def crop_zoom(P, z, cx=.5, cy=.5):
     X, Y = np.meshgrid((np.arange(W) - W / 2) * s + cx * pw, (np.arange(H) - H / 2) * s + cy * ph)
     return X.astype(np.float32), Y.astype(np.float32)
 
+# ------------------------------------------------------------------ moving water (replaces the still water of the plates)
+def wave_set():
+    """a sea of small directional waves (deep-water dispersion), from a few metres down to capillary ripples"""
+    if 'waves' not in _C:
+        rng = np.random.default_rng(5); n = 30
+        lam = np.exp(np.linspace(math.log(.09), math.log(6.5), n)); k = 2 * math.pi / lam
+        th = 1.15 + rng.normal(0, .6, n)
+        steep = np.interp(lam, [.09, .5, 2.0, 6.5], [.042, .040, .032, .022])        # a calm night sea
+        amp = steep / k
+        _C['waves'] = (k * np.cos(th), k * np.sin(th), np.sqrt(9.81 * k), amp, rng.uniform(0, 2 * math.pi, n), lam)
+    return _C['waves']
+
+def water(o, d, wmask, env, t, px_ang, deep=(.004, .012, .024)):
+    """the water surface z = 0 seen along rays d (H, W, 3) from o, where wmask > 0: the waves' normals (filtered by the
+    pixel's footprint so nothing flickers), the reflection looked up in env(dirs, blur) and Fresnel over the dark water"""
+    out = np.zeros(d.shape, np.float32); sel = wmask > .002
+    if not sel.any(): return out
+    dd = d[sel]; dz = np.minimum(dd[:, 2], -1e-4)
+    s = -o[2] / dz; Px = o[0] + dd[:, 0] * s; Py = o[1] + dd[:, 1] * s
+    foot = s * px_ang / np.maximum(-dz, .03)                          # the pixel's size on the water (m)
+    kx, ky, om, amp, ph, lam = wave_set()
+    gx = np.zeros(len(dd), np.float32); gy = np.zeros(len(dd), np.float32); kept = np.zeros(len(dd), np.float32); tot = 0.0
+    for i in range(len(lam)):
+        att = np.clip((lam[i] / foot - 4.0) / 4.0, 0, 1).astype(np.float32)
+        a = amp[i] * att; arg = kx[i] * Px + ky[i] * Py - om[i] * t + ph[i]
+        sn = np.sin(arg).astype(np.float32)
+        gx -= a * kx[i] * sn; gy -= a * ky[i] * sn
+        v = (amp[i] * (kx[i] ** 2 + ky[i] ** 2) ** .5) ** 2; kept += v * att ** 2; tot += v
+    n = np.stack([-gx, -gy, np.ones_like(gx)], 1); n /= np.linalg.norm(n, axis=1, keepdims=True)
+    cosv = np.clip(-(dd * n).sum(1), 0, 1)
+    r = dd + 2 * cosv[:, None] * n; r[:, 2] = np.maximum(r[:, 2], .004)
+    blur = np.clip(1 - kept / tot, 0, 1)                              # the ripples too small to draw: a glossy blur instead
+    E = env(r, blur)
+    F = .02 + .98 * (1 - cosv) ** 5
+    col = (E ** 2.2) * F[:, None] + np.array(deep, np.float32) ** 2.2 * (1 - F[:, None])
+    out[sel] = col ** (1 / 2.2)
+    return cv2.GaussianBlur(out, (0, 0), .6)
+
+def plate_cam(loc, target, fov_v, P):
+    """the Blender camera of a plate (sensor fit vertical): its basis and its projection of directions to plate pixels"""
+    o = np.array(loc, float); f = nrm(np.array(target) - o); r = nrm(np.cross(f, [0, 0, 1.])); u = np.cross(r, f)
+    ph, pw = P.shape[:2]; ty = math.tan(math.radians(fov_v) / 2); tx = ty * pw / ph
+    def to_px(v):
+        z = v @ f; z = np.where(np.abs(z) < 1e-6, 1e-6, z)
+        return (((v @ r) / z / tx + 1) / 2 * pw - .5).astype(np.float32), ((1 - (v @ u) / z / ty) / 2 * ph - .5).astype(np.float32)
+    def ray(mx, my):
+        X = ((mx + .5) / pw * 2 - 1) * tx; Y = (1 - (my + .5) / ph * 2) * ty
+        dv = f + X[..., None] * r + Y[..., None] * u
+        return dv / np.linalg.norm(dv, axis=-1, keepdims=True)
+    return o, to_px, ray, 2 * ty / ph
+
+def sample_env(img, blurred, mx, my, blur):
+    """look up img at (mx, my) (float32 1-D), mixing in a blurred copy by `blur`"""
+    n = len(mx); w = 1024; pad = (-n) % w                              # (remap wants a 2-D map of modest size)
+    X = np.concatenate([mx, np.zeros(pad, np.float32)]).reshape(-1, w); Y = np.concatenate([my, np.zeros(pad, np.float32)]).reshape(-1, w)
+    a = cv2.remap(img, X, Y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT).reshape(-1, 3)[:n]
+    b = cv2.remap(blurred, X, Y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT).reshape(-1, 3)[:n]
+    return a * (1 - blur[:, None]) + b * blur[:, None]
+
+def wmask(name):
+    key = ('mask', name)
+    if key not in _C:
+        m = cv2.imread(os.path.join(BL, f'mask_{name}.png'), cv2.IMREAD_UNCHANGED)
+        _C[key] = (m[..., 3].astype(np.float32) / 255.0) if m is not None else None
+    return _C[key]
+
+def shore(mask_p, horizon_row):
+    """a thin line of lapping water along the rock (plate coordinates): distance from the rock in px"""
+    rock = ((mask_p < .5) & (np.arange(mask_p.shape[0])[:, None] > horizon_row + 3)).astype(np.uint8)
+    return cv2.distanceTransform(1 - rock, cv2.DIST_L2, 3).astype(np.float32)
+
 def shot_sea(t):
     """18–26.7 s «Лиш синє море, зелений явір»: out of the dark the sea, then the tree; a slow push in; the water
-    moves (its reflections sway, glints come and go), veils of mist drift low over it"""
+    moves (small waves travel, the tree and the glow tremble in it, the water laps at the rock), mist drifts low"""
     P = plate('wide'); ph, pw = P.shape[:2]
     z = lerp(1.24, 1.36, sm(16.5, 27.5, t))
-    mx, my = crop_zoom(P, z, .49, .452 - .012 * sm(16.5, 27.5, t))
-    hz = .635 * ph                                                   # the horizon row in the plate
-    below = np.clip((my - hz) / (ph - hz), 0, 1)
-    n1 = flow_noise((H, W), t, 22, (9, 4), 1); n2 = flow_noise((H, W), t, 7, (-14, 6), 2)
-    amp = below ** 1.3 * (6 + 10 * below)
-    img = cv2.remap(P, mx + (n1 * .9 + n2 * .5) * amp, my + (n2 * .4) * amp * .35, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
-    # glints that come and go on the water
-    gl = np.clip(flow_noise((H, W), t * 3, 3, (40, 25), 3) - 2.2, 0, None) * (below > .02) * below ** .5
-    img = img + gl[..., None] * np.array([.55, .6, .7]) * .6
+    mx, my = crop_zoom(P, z, .49, .515 - .012 * sm(16.5, 27.5, t))          # the islet above the caption
+    img = cv2.remap(P, mx, my, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+    M = wmask('wide')
+    if M is not None:
+        if 'wide_env' not in _C:
+            Pm = M[..., None]; envp = P * (1 - Pm) + cv2.GaussianBlur(P, (0, 0), 25) * Pm * .6     # the water itself out of its own reflection
+            hz = int(np.argmax(M.mean(1) > .5))
+            _C['wide_env'] = (envp, cv2.GaussianBlur(envp, (0, 0), 7), shore(M, hz), hz)
+        envp, envb, sh, hz = _C['wide_env']
+        o, to_px, ray, pang = plate_cam((-5.5, -55.0, 2.5), (0.0, 0.0, 9.0), 50, P)
+        m = cv2.remap(M, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        def env(r, blur):
+            ex, ey = to_px(r); return sample_env(envp, envb, ex, ey, blur)
+        Wt = water(o, ray(mx, my), m, env, t, pang)
+        # lapping at the rock: a soft light line that breathes
+        dsh = cv2.remap(sh, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        lap = np.exp(-dsh / 4.0) * (.5 + .5 * np.sin(t * 2.2 + flow_noise((H, W), t, 30, (3, 1), 21) * 3)) * (dsh < 40)
+        Wt = Wt + (lap * .10)[..., None] * np.array([.7, .78, .9])
+        img = img * (1 - m[..., None]) + Wt * m[..., None]
     # mist drifting over the water and the rock
-    m = np.clip(flow_noise((H, W), t, 90, (6, 0), 4) * .5 + .5, 0, 1)
-    rows = (my - hz) / ((ph / z) / H)                                 # frame rows from the horizon
+    hzr = .628 * ph
+    mm = np.clip(flow_noise((H, W), t, 90, (6, 0), 4) * .5 + .5, 0, 1)
+    rows = (my - hzr) / ((ph / z) / H)
     band = np.exp(-(rows / 220.0) ** 2) * .35 + np.exp(-((rows - 300) / 400.0) ** 2) * .15
-    img = img + (m * band)[..., None] * np.array([.10, .13, .18]) * .55
-    k = sm(17.2, 20.2, t)                                             # out of the darkness
+    img = img + (mm * band)[..., None] * np.array([.10, .13, .18]) * .55
+    k = sm(17.2, 20.2, t)
     return img * k
 
 def shot_doves(t):
@@ -199,13 +281,17 @@ def fly_info():
         info = json.load(open(os.path.join(BL, 'fly_pano.json')))
         P = plate('fly'); info_p = dict(info, ppd=P.shape[1] / (info['lon'][1] - info['lon'][0]))
         # the camera follows the doves: aim at those still in the air (ahead of them a little), smoothed both ways
+        # (each dove's weight fades out smoothly before it dives, so the aim never jumps; then a slow follow)
         ts = np.arange(0, 9.0, 1 / FPS); aim = []
+        home = np.mean(FP.ENTRY, 0) + np.array([0, 2.5, .3])
         for t in ts:
-            pts = [FP.state(k, t) for k in range(3)]
-            air = [p[0] + p[1] * .25 for k, p in enumerate(pts) if p[6] and t < FP.DIVE[k] + .05]
-            aim.append(np.mean(air, 0) if air else np.mean(FP.ENTRY, 0) + np.array([0, 2.5, .3]))
+            acc, wsum = home * .12, .12
+            for k in range(3):
+                p = FP.state(k, t); w = 1 - sm(FP.DIVE[k] - .9, FP.DIVE[k] + .1, t)
+                acc = acc + (p[0] + p[1] * .25) * w; wsum += w
+            aim.append(acc / wsum)
         aim = np.array(aim); from scipy.ndimage import gaussian_filter1d
-        aim = gaussian_filter1d(gaussian_filter1d(aim, 9, axis=0, mode='nearest'), 6, axis=0, mode='nearest')
+        aim = gaussian_filter1d(gaussian_filter1d(aim, 14, axis=0, mode='nearest'), 10, axis=0, mode='nearest')
         _C['flyinfo'] = (FP, info_p, ts, aim)
     return _C['flyinfo']
 
@@ -251,34 +337,51 @@ def shot_fly(t):
     after another; the rings spread over the dark water"""
     FP, info, ts, aim = fly_info(); lt = t - 34.6
     o = np.array(info['cam'])
-    a = aim[int(np.clip(lt * FPS, 0, len(aim) - 1))]
+    x = float(np.clip(lt * FPS, 0, len(aim) - 1.001)); i0 = int(x)       # (interpolated: int() of a float time drops frames)
+    a = aim[i0] + (aim[i0 + 1] - aim[i0]) * (x - i0)
     d = nrm(a - o); yaw = math.atan2(d[0], d[1]); pitch = math.asin(d[2])
     pitch = lerp(pitch, math.radians(-14), sm(6.6, 7.6, lt))            # after the last dive: down onto the rings,
     pitch = lerp(pitch, math.radians(-38), sm(7.4, 8.8, lt) ** 1.5)     # and down, as if following them in
     fov = lerp(27, 60, sm(.8, 6.0, lt))
     f, r, u = cam_basis(yaw, pitch)
     P = plate('fly'); mx, my, lat = pano_view(P, info, o, f, r, u, fov)
-    below = np.clip(-lat / 25.0, 0, 1).astype(np.float32)
-    n1 = flow_noise((H, W), t, 22, (9, 4), 11); n2 = flow_noise((H, W), t, 7, (-14, 6), 12)
-    amp = below ** 1.2 * 7
-    img = cv2.remap(P, (mx + (n1 * .9 + n2 * .5) * amp).astype(np.float32), (my + n2 * .3 * amp).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
-    gl = np.clip(flow_noise((H, W), t * 3, 3, (40, 25), 13) - 2.3, 0, None) * below ** .5
-    img = img + gl[..., None] * np.array([.5, .56, .66]) * .5
+    img = cv2.remap(P, mx, my, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
     # the doves (16 px/deg, the same panorama): two neighbouring frames for a little motion blur
-    x = lt * FPS; D = None
+    x = round(lt * FPS, 4); D = None
     for fi, w in ((int(x), 1 - (x - int(x))), (int(x) + 1, x - int(x))):
         Fr = fly_frame(fi)
         if Fr is None: continue
         D = Fr * w if D is None else D + Fr * w
+    ph, pw = P.shape[:2]
     if D is not None:
-        sc = D.shape[1] / P.shape[1]
+        sc = D.shape[1] / pw
         Dm = cv2.remap(D, (mx * sc + (sc - 1) * .5).astype(np.float32), (my * sc + (sc - 1) * .5).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT)
         al = np.clip(Dm[..., 3:4], 0, 1); img = img * (1 - al) + Dm[..., [2, 1, 0]] * al
-        # their reflections, dim and broken by the ripples
-        ref = cv2.remap(Dm, (mx * 0 + np.arange(W, dtype=np.float32)[None]).astype(np.float32), (2 * horizon_row(info, f, r, u, fov) - np.arange(H, dtype=np.float32)[:, None]).astype(np.float32) + n1 * 9,
-                        cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
-        ra = np.clip(ref[..., 3:4], 0, 1) * .22 * below[..., None]
-        img = img * (1 - ra) + ref[..., [2, 1, 0]] * ra
+    M = wmask('flybg')
+    if M is not None:
+        if 'fly_env' not in _C:
+            hz = int(round(info['lat'][1] / (info['lat'][1] - info['lat'][0]) * ph))
+            Pm = cv2.resize(M, (pw, ph))[..., None]
+            envp = P * (1 - Pm) + cv2.GaussianBlur(P, (0, 0), 25) * Pm * .6
+            _C['fly_env'] = (envp, hz, shore(cv2.resize(M, (pw, ph)), hz))
+        envp, hz, sh = _C['fly_env']
+        env_t = envp
+        if D is not None:                                               # the doves are mirrored too
+            Dp = cv2.resize(D, (pw, ph), interpolation=cv2.INTER_LINEAR); a2 = np.clip(Dp[..., 3:4], 0, 1)
+            env_t = envp * (1 - a2) + Dp[..., [2, 1, 0]] * a2
+        envb = cv2.GaussianBlur(env_t, (0, 0), 7)
+        m = cv2.remap(cv2.resize(M, (pw, ph)) if M.shape[:2] != (ph, pw) else M, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        def env(rv, blur):
+            lon = np.degrees(np.arctan2(rv[:, 0], rv[:, 1])); la = np.degrees(np.arctan2(rv[:, 2], np.hypot(rv[:, 0], rv[:, 1])))
+            ex = ((lon - info['lon'][0]) / (info['lon'][1] - info['lon'][0]) * pw - .5).astype(np.float32)
+            ey = ((info['lat'][1] - la) / (info['lat'][1] - info['lat'][0]) * ph - .5).astype(np.float32)
+            return sample_env(env_t, envb, ex, ey, blur)
+        Wt = water(o, rays(f, r, u, fov), m, env, t, 2 * math.tan(math.radians(fov) / 2) / H)
+        dsh = cv2.remap(sh, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        lap = np.exp(-dsh / 3.0) * (.5 + .5 * np.sin(t * 2.2 + flow_noise((H, W), t, 30, (3, 1), 22) * 3)) * (dsh < 30)
+        Wt = Wt + (lap * .09)[..., None] * np.array([.7, .78, .9])
+        if D is not None: m = m * (1 - al[..., 0])                    # a dove in front of the water stays in front
+        img = img * (1 - m[..., None]) + Wt * m[..., None]
     img = img + splash_layer(lt, o, f, r, u, fov, FP)
     return img
 

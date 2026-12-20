@@ -142,10 +142,54 @@ def tree_objects(P, par, kids, rad, block=None):
         chains += 1
     log('chains', chains)
     o = add_obj('Tree', cu)
-    # the root flare: a flared foot where the trunk meets the rock
-    bpy.ops.mesh.primitive_cone_add(vertices=48, radius1=1.7, radius2=1.0, depth=1.8, location=(0, 0, 1.3))
-    foot = bpy.context.active_object; foot.name = 'TreeFoot'
+    foot = roots()
     return o, foot
+
+def roots():
+    """where the trunk meets the rock: a flared foot with buttresses, and the roots — thick ones snaking over the stone,
+    splitting, some going down the ledges towards the water (curves following the rock's surface)"""
+    rr = np.random.default_rng(77)
+    nR = 9; ang = np.sort((np.arange(nR) / nR * 2 * math.pi + rr.normal(0, .22, nR)) % (2 * math.pi))
+    # the foot: rings round the trunk, pushed out into lobes over the roots
+    NZ, NT = 30, 96; z0 = float(rock_field(np.array(0.), np.array(0.))) - .5
+    th = np.linspace(0, 2 * math.pi, NT, endpoint=False); verts = []
+    for iz in range(NZ):
+        z = z0 + iz / (NZ - 1) * 1.9; e = math.exp(-(z - z0) / .5)
+        tr = 1.05 - .27 * (z - 1.6) / 4.8 - .1                      # just inside the trunk at the top, so no seam shows
+        lobe = np.zeros(NT)
+        for a in ang:
+            dth = (th - a + math.pi) % (2 * math.pi) - math.pi; lobe += np.exp(-(dth / .2) ** 2)
+        rad_ = tr + (.95 * (.35 + lobe) + .1) * e + .03 * np.sin(th * 13 + iz * .7) * (.3 + e)
+        for k in range(NT): verts.append((math.cos(th[k]) * rad_[k] + .0, math.sin(th[k]) * rad_[k], z))
+    faces = [(iz * NT + k, iz * NT + (k + 1) % NT, (iz + 1) * NT + (k + 1) % NT, (iz + 1) * NT + k) for iz in range(NZ - 1) for k in range(NT)]
+    me = bpy.data.meshes.new('foot'); me.from_pydata(verts, [], faces)
+    for pl in me.polygons: pl.use_smooth = True
+    foot = add_obj('TreeFoot', me)
+    # the roots: walk out from each lobe over the surface
+    cu = bpy.data.curves.new('roots', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = 1.0; cu.bevel_resolution = 3
+    cu.resolution_u = 3; cu.use_fill_caps = True
+    def walk(x, y, a, r0, L, depth):
+        pts = []; s_ = 0.0; da = 0.0
+        while s_ < L:
+            u = s_ / L; rad_ = r0 * (1 - u) ** 1.25 + .025
+            hz = float(rock_field(np.array(x), np.array(y)))
+            if hz < .18: break                                     # at the water
+            pts.append((x, y, hz + rad_ * .35, rad_))
+            da = da * .8 + rr.normal(0, .16); a += da * .5
+            st = .14; x += math.cos(a) * st; y += math.sin(a) * st; s_ += st
+            if depth < 2 and rr.random() < .045 and u > .12 and u < .7:
+                walk(x, y, a + rr.choice([-1, 1]) * rr.uniform(.5, 1.0), rad_ * .6, (L - s_) * rr.uniform(.5, .9), depth + 1)
+        if len(pts) > 2:
+            sp = cu.splines.new('POLY'); sp.points.add(len(pts) - 1)
+            for p_, (px, py, pz, pr) in zip(sp.points, pts): p_.co = (px, py, pz, 1.0); p_.radius = pr
+    for a in ang:
+        r0 = rr.uniform(.26, .42)
+        walk(math.cos(a) * 1.15, math.sin(a) * 1.15, a + rr.normal(0, .15), r0, rr.uniform(3.0, 7.5), 0)
+    for _ in range(10):                                            # thin roots between the big ones
+        a = rr.uniform(0, 2 * math.pi); walk(math.cos(a) * 1.25, math.sin(a) * 1.25, a, rr.uniform(.06, .12), rr.uniform(1.5, 3.5), 2)
+    ro = add_obj('Roots', cu)
+    log('roots', len(cu.splines), 'curves')
+    return foot
 
 def bark_material():
     m, nt, out = material('Bark')
@@ -264,30 +308,116 @@ def leaves(P, par, kids, rad, proto, skip=None):
     return o
 
 # ======================================================================== rock, sea, mist, light
+def _vn(x, y, seed):
+    """value noise (numpy), smooth, ~1 feature per unit"""
+    r = np.random.default_rng(seed); g = r.random((64, 64))
+    xi, yi = np.floor(x).astype(int), np.floor(y).astype(int); fx, fy = x - xi, y - yi
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    def G(i, j): return g[i % 64, j % 64]
+    return (G(xi, yi) * (1 - fx) + G(xi + 1, yi) * fx) * (1 - fy) + (G(xi, yi + 1) * (1 - fx) + G(xi + 1, yi + 1) * fx) * fy
+def _fbm(x, y, seed, oct=5):
+    v, a, f = 0, .5, 1.0
+    for o in range(oct): v = v + a * _vn(x * f + 17 * o, y * f - 9 * o, seed + o); a *= .5; f *= 2.03
+    return v
+def _ridged(x, y, seed, oct=5):
+    v, a, f = 0, .5, 1.0
+    for o in range(oct): v = v + a * (1 - np.abs(2 * _vn(x * f + 5 * o, y * f + 3 * o, seed + 10 + o) - 1)) ** 2; a *= .5; f *= 2.1
+    return v
+
+def rock_field(X, Y, A_=8.0, B_=7.0):
+    """the islet's surface height at (X, Y) (numpy arrays)"""
+    th = np.arctan2(Y / B_, X / A_)
+    out = 1 + .10 * (_fbm(np.cos(th) * 1.6 + 3, np.sin(th) * 1.6 + 3, 2, 4) - .5) * 2 + .05 * np.sin(3 * th + 1.3)
+    rho = np.hypot(X / A_, Y / B_) / out
+    def sm_(e0, e1, x): x = np.clip((x - e0) / (e1 - e0), 0, 1); return x * x * (3 - 2 * x)
+    # a rounded, uneven mound: higher to the back, a crag on the left shoulder, lumps and ledges on the slopes
+    tilt = .25 * (Y / B_) - .1 * (X / A_)
+    h = (2.3 + tilt) * (1 - sm_(.04, 1.02, rho)) ** .9
+    crag = 1.1 * np.exp(-(((X + 3.6) / 1.9) ** 2 + ((Y - .8) / 1.5) ** 2)) + .6 * np.exp(-(((X - 2.8) / 1.6) ** 2 + ((Y - 2.4) / 1.4) ** 2))
+    h = h + crag * (1 - sm_(.75, 1.0, rho))
+    mid = sm_(.18, .5, rho) * (1 - sm_(.88, 1.06, rho))
+    h = h + (_ridged(X * .55, Y * .55, 7) - .42) * (.25 + .5 * mid) + (_fbm(X * 1.6, Y * 1.6, 8, 4) - .5) * .22
+    h = h + .05 * np.sin(h * 7.0 + _fbm(X * .5, Y * .5, 11, 3) * 5) * mid                       # faint strata
+    h = h + (_fbm(X * 5, Y * 5, 9, 3) - .5) * .04
+    h = np.where(rho > 1.0, h - 1.3 * sm_(1.0, 1.25, rho), h)                                    # on under the water
+    return h
+
 def rock():
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=7, radius=1, location=(0, 0, -.6))
-    o = bpy.context.active_object; o.name = 'Rock'; o.scale = (8.2, 7.2, 2.9)
-    for tex, kind, st, sz in (('vor', 'VORONOI', .16, .5), ('clo', 'CLOUDS', .10, .3), ('fin', 'CLOUDS', .025, .06)):
-        t = bpy.data.textures.new(tex, kind); t.noise_scale = sz
-        if kind == 'CLOUDS': t.noise_depth = 4
-        d = o.modifiers.new(tex, 'DISPLACE'); d.texture = t; d.strength = st; d.texture_coords = 'LOCAL'
-    bpy.ops.object.shade_smooth()
-    m, nt, out = material('Rock')
-    tc = node(nt, 'ShaderNodeTexCoord'); noi = node(nt, 'ShaderNodeTexNoise'); noi.inputs['Scale'].default_value = 3; noi.inputs['Detail'].default_value = 12
-    link(nt, tc.outputs['Object'], noi.inputs['Vector'])
-    ramp = node(nt, 'ShaderNodeValToRGB'); link(nt, noi.outputs['Fac'], ramp.inputs['Fac'])
-    ramp.color_ramp.elements[0].color = (.018, .018, .02, 1); ramp.color_ramp.elements[1].color = (.07, .066, .062, 1)
-    geo = node(nt, 'ShaderNodeNewGeometry'); sep = node(nt, 'ShaderNodeSeparateXYZ'); link(nt, geo.outputs['Normal'], sep.inputs['Vector'])
-    sepp = node(nt, 'ShaderNodeSeparateXYZ'); link(nt, geo.outputs['Position'], sepp.inputs['Vector'])
-    moss = node(nt, 'ShaderNodeMapRange'); moss.inputs['From Min'].default_value = .5; moss.inputs['From Max'].default_value = .95; link(nt, sep.outputs['Z'], moss.inputs['Value'])
-    mix = node(nt, 'ShaderNodeMix', data_type='RGBA'); link(nt, moss.outputs['Result'], mix.inputs['Factor']); link(nt, ramp.outputs['Color'], mix.inputs[6]); mix.inputs[7].default_value = (.025, .055, .015, 1)
-    wet = node(nt, 'ShaderNodeMapRange'); wet.inputs['From Min'].default_value = .9; wet.inputs['From Max'].default_value = .0; wet.inputs['To Min'].default_value = .75; wet.inputs['To Max'].default_value = .12
-    link(nt, sepp.outputs['Z'], wet.inputs['Value'])
-    bump = node(nt, 'ShaderNodeBump'); bump.inputs['Strength'].default_value = .6; link(nt, noi.outputs['Fac'], bump.inputs['Height'])
-    bs = node(nt, 'ShaderNodeBsdfPrincipled'); link(nt, mix.outputs[2], bs.inputs['Base Color']); link(nt, wet.outputs['Result'], bs.inputs['Roughness'])
-    link(nt, bump.outputs['Normal'], bs.inputs['Normal']); link(nt, bs.outputs['BSDF'], out.inputs['Surface'])
-    o.data.materials.append(m)
+    """the islet: a low granite crag from a height field — a mossy dome on top, cliffs broken into ledges and strata,
+    cracks, a dark wet band and weed at the waterline, boulders and stones round the shore, the slope going on under
+    the water"""
+    rr = np.random.default_rng(41)
+    A_, B_ = 8.0, 7.0; N = 460
+    xs = np.linspace(-10.5, 10.5, N); X, Y = np.meshgrid(xs, xs * (B_ / A_) + .0)
+    h = rock_field(X, Y)
+    V = np.stack([X, Y, h], -1).reshape(-1, 3)
+    i, j = np.meshgrid(np.arange(N - 1), np.arange(N - 1), indexing='ij'); q = (i * N + j).ravel()
+    F = np.stack([q, q + 1, q + N + 1, q + N], 1)
+    keep = (np.hypot(V[F[:, 0], 0] / A_, V[F[:, 0], 1] / B_) < 1.32)
+    F = F[keep]
+    me = bpy.data.meshes.new('rock'); me.vertices.add(len(V)); me.vertices.foreach_set('co', V.astype(np.float32).ravel())
+    me.loops.add(F.size); me.loops.foreach_set('vertex_index', F.ravel().astype(np.int32))
+    me.polygons.add(len(F)); me.polygons.foreach_set('loop_start', np.arange(0, F.size, 4, dtype=np.int32)); me.polygons.foreach_set('loop_total', np.full(len(F), 4, np.int32))
+    me.polygons.foreach_set('use_smooth', np.ones(len(F), bool)); me.update(calc_edges=True); me.validate(clean_customdata=False)
+    o = add_obj('Rock', me)
+    m = rock_material(); o.data.materials.append(m)
+    # boulders and stones round the shore, half in the water
+    for n in range(30):
+        a = rr.uniform(0, 2 * math.pi); rad = rr.uniform(.93, 1.16)
+        x, y = math.cos(a) * A_ * rad * (1 + .1 * math.sin(3 * a)), math.sin(a) * B_ * rad
+        sz = rr.uniform(.25, 1.1) * (1.25 if rad < 1.02 else .8)
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=1, location=(x, y, rr.uniform(-.35, .05) * sz))
+        b = bpy.context.active_object; b.name = f'Boulder{n}'; b.scale = (sz * rr.uniform(.9, 1.5), sz * rr.uniform(.8, 1.2), sz * rr.uniform(.45, .8))
+        b.rotation_euler = (rr.uniform(-.3, .3), rr.uniform(-.3, .3), rr.uniform(0, 6.3))
+        for tex, kind, st, ns in ((f'bv{n}', 'VORONOI', .22, .55), (f'bc{n}', 'CLOUDS', .08, .25)):
+            t = bpy.data.textures.new(tex, kind); t.noise_scale = ns
+            d = b.modifiers.new(tex, 'DISPLACE'); d.texture = t; d.strength = st; d.texture_coords = 'LOCAL'
+        bpy.ops.object.shade_smooth(); b.data.materials.append(m)
+    log('rock', len(V), 'verts, 30 boulders')
     return o
+
+def rock_material():
+    m, nt, out = material('Rock'); L = lambda a, b: link(nt, a, b)
+    tc = node(nt, 'ShaderNodeTexCoord'); geo = node(nt, 'ShaderNodeNewGeometry')
+    sepN = node(nt, 'ShaderNodeSeparateXYZ'); L(geo.outputs['Normal'], sepN.inputs['Vector'])
+    sepP = node(nt, 'ShaderNodeSeparateXYZ'); L(geo.outputs['Position'], sepP.inputs['Vector'])
+    # granite: speckled grey-brown, with darker and lighter patches
+    n1 = node(nt, 'ShaderNodeTexNoise'); n1.inputs['Scale'].default_value = 1.2; n1.inputs['Detail'].default_value = 8; L(geo.outputs['Position'], n1.inputs['Vector'])
+    n2 = node(nt, 'ShaderNodeTexNoise'); n2.inputs['Scale'].default_value = 40; n2.inputs['Detail'].default_value = 4; L(geo.outputs['Position'], n2.inputs['Vector'])
+    r1 = node(nt, 'ShaderNodeValToRGB'); L(n1.outputs['Fac'], r1.inputs['Fac'])
+    r1.color_ramp.elements[0].color = (.045, .042, .040, 1); r1.color_ramp.elements[1].color = (.15, .14, .125, 1)
+    sp = node(nt, 'ShaderNodeMapRange'); sp.inputs['From Min'].default_value = .55; sp.inputs['From Max'].default_value = .7; L(n2.outputs['Fac'], sp.inputs['Value'])
+    base = node(nt, 'ShaderNodeMix', data_type='RGBA'); base.blend_type = 'MULTIPLY'; L(sp.outputs['Result'], base.inputs['Factor'])
+    L(r1.outputs['Color'], base.inputs[6]); base.inputs[7].default_value = (.55, .55, .55, 1)
+    # cracks: the edges of a voronoi, dark and sunk (bump)
+    wv = node(nt, 'ShaderNodeVectorMath', operation='MULTIPLY_ADD'); L(n1.outputs['Color'], wv.inputs[0]); wv.inputs[1].default_value = (.9, .9, .9); L(geo.outputs['Position'], wv.inputs[2])
+    vo = node(nt, 'ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE'); vo.inputs['Scale'].default_value = .55; L(wv.outputs[0], vo.inputs['Vector'])
+    cr = node(nt, 'ShaderNodeMapRange'); cr.inputs['From Min'].default_value = .0; cr.inputs['From Max'].default_value = .016; L(vo.outputs['Distance'], cr.inputs['Value'])
+    crk = node(nt, 'ShaderNodeMix', data_type='RGBA'); L(cr.outputs['Result'], crk.inputs['Factor']); crk.inputs[6].default_value = (.025, .024, .024, 1); L(base.outputs[2], crk.inputs[7])
+    # moss on the flat top, thicker in hollows; lichen spots
+    up = node(nt, 'ShaderNodeMapRange'); up.inputs['From Min'].default_value = .72; up.inputs['From Max'].default_value = .93; L(sepN.outputs['Z'], up.inputs['Value'])
+    hi = node(nt, 'ShaderNodeMapRange'); hi.inputs['From Min'].default_value = .9; hi.inputs['From Max'].default_value = 1.5; L(sepP.outputs['Z'], hi.inputs['Value'])
+    mn = node(nt, 'ShaderNodeTexNoise'); mn.inputs['Scale'].default_value = 2.2; mn.inputs['Detail'].default_value = 10; L(geo.outputs['Position'], mn.inputs['Vector'])
+    mm = node(nt, 'ShaderNodeMapRange'); mm.inputs['From Min'].default_value = .38; mm.inputs['From Max'].default_value = .55; L(mn.outputs['Fac'], mm.inputs['Value'])
+    mo1 = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(up.outputs['Result'], mo1.inputs[0]); L(hi.outputs['Result'], mo1.inputs[1])
+    mo = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(mo1.outputs[0], mo.inputs[0]); L(mm.outputs['Result'], mo.inputs[1])
+    mcol = node(nt, 'ShaderNodeMix', data_type='RGBA'); L(n2.outputs['Fac'], mcol.inputs['Factor']); mcol.inputs[6].default_value = (.018, .04, .01, 1); mcol.inputs[7].default_value = (.05, .075, .02, 1)
+    c2 = node(nt, 'ShaderNodeMix', data_type='RGBA'); L(mo.outputs[0], c2.inputs['Factor']); L(crk.outputs[2], c2.inputs[6]); L(mcol.outputs[2], c2.inputs[7])
+    # the waterline: wet and dark up to ~0.45 m, weed just above the water
+    wet = node(nt, 'ShaderNodeMapRange'); wet.inputs['From Min'].default_value = .5; wet.inputs['From Max'].default_value = .15; L(sepP.outputs['Z'], wet.inputs['Value'])
+    wn = node(nt, 'ShaderNodeTexNoise'); wn.inputs['Scale'].default_value = 3.0; L(geo.outputs['Position'], wn.inputs['Vector'])
+    wadd = node(nt, 'ShaderNodeMath', operation='MULTIPLY'); L(wet.outputs['Result'], wadd.inputs[0]); L(wn.outputs['Fac'], wadd.inputs[1]); wadd.use_clamp = True
+    wet2 = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(wadd.outputs[0], wet2.inputs[0]); wet2.inputs[1].default_value = 1.2; L(wet.outputs['Result'], wet2.inputs[2]); wet2.use_clamp = True
+    dark = node(nt, 'ShaderNodeMix', data_type='RGBA'); dark.blend_type = 'MULTIPLY'; L(wet2.outputs[0], dark.inputs['Factor']); L(c2.outputs[2], dark.inputs[6]); dark.inputs[7].default_value = (.35, .36, .38, 1)
+    weed = node(nt, 'ShaderNodeMapRange'); weed.inputs['From Min'].default_value = .2; weed.inputs['From Max'].default_value = .02; L(sepP.outputs['Z'], weed.inputs['Value'])
+    c3 = node(nt, 'ShaderNodeMix', data_type='RGBA'); L(weed.outputs['Result'], c3.inputs['Factor']); L(dark.outputs[2], c3.inputs[6]); c3.inputs[7].default_value = (.012, .018, .008, 1)
+    rough = node(nt, 'ShaderNodeMapRange'); rough.inputs['To Min'].default_value = .85; rough.inputs['To Max'].default_value = .4; L(wet2.outputs[0], rough.inputs['Value'])
+    # bump: cracks, the grain, the lumps
+    hb = node(nt, 'ShaderNodeMath', operation='MULTIPLY_ADD'); L(n2.outputs['Fac'], hb.inputs[0]); hb.inputs[1].default_value = .5; L(cr.outputs['Result'], hb.inputs[2])
+    bump = node(nt, 'ShaderNodeBump'); bump.inputs['Strength'].default_value = .55; bump.inputs['Distance'].default_value = .05; L(hb.outputs[0], bump.inputs['Height'])
+    bs = node(nt, 'ShaderNodeBsdfPrincipled'); L(c3.outputs[2], bs.inputs['Base Color']); L(rough.outputs['Result'], bs.inputs['Roughness'])
+    L(bump.outputs['Normal'], bs.inputs['Normal']); L(bs.outputs['BSDF'], out.inputs['Surface'])
+    return m
 
 def water_material():
     m, nt, out = material('Water')
@@ -425,12 +555,13 @@ if DOVES:
     def block(q, a=cam_loc, b=look):
         e = b - a; h = np.dot(q - a, e) / np.dot(e, e)
         return 0 < h < 1.6 and np.linalg.norm(q - (a + e * h)) < .45 + .35 * h and not any(np.linalg.norm(q - s) < .25 for s in spots)
-if SHOT != 'flyanim':
+MASK = os.environ.get('MASK') == '1'                    # only the water's outline (for the moving water in the comp)
+if SHOT != 'flyanim' and not MASK:
     tree, foot = tree_objects(P, par, kids, rad, block)
-    bm = bark_material(); tree.data.materials.append(bm); foot.data.materials.append(bm)
+    bm = bark_material(); tree.data.materials.append(bm); foot.data.materials.append(bm); bpy.data.objects['Roots'].data.materials.append(bm)
     proto = leaf_proto(); leaves(P, par, kids, rad, proto, skip)
 rock(); sea()
-if os.environ.get('NOMIST') != '1' and SHOT != 'flyanim': mist()
+if os.environ.get('NOMIST') != '1' and SHOT != 'flyanim' and not MASK: mist()
 FLY = SHOT.startswith('fly')
 if FLY:
     import flypath as FP
@@ -508,6 +639,14 @@ elif SHOT == 'flyanim':
             fl.pose(flap, sweep, fold); fl.place(pos, vel, bank)
             for o in [fl.body] + list(fl.body.children_recursive): o.hide_render = not vis
         SC.render.filepath = fn; bpy.ops.render.render(write_still=True); log('frame', f)
+elif MASK:
+    wmk, nt, out = material('MaskWhite'); em = node(nt, 'ShaderNodeEmission'); em.inputs['Strength'].default_value = 1.0; link(nt, em.outputs[0], out.inputs['Surface'])
+    for o in SC.objects:
+        if o.type != 'MESH': continue
+        if o.name in ('Ocean', 'FarSea'): o.data.materials.clear(); o.data.materials.append(wmk)
+        else: o.is_holdout = True
+    SC.render.film_transparent = True; SC.render.image_settings.color_mode = 'RGBA'; SC.cycles.samples = 8; SC.cycles.use_denoising = False
+    SC.render.filepath = os.path.join(OUT, f'mask_{SHOT}.png'); bpy.ops.render.render(write_still=True); log('done mask', SHOT)
 else:
     SC.render.filepath = os.path.join(OUT, f'sea_{SHOT}.png')
     log('rendering', SHOT, SPP, 'spp', PCT, '%')
