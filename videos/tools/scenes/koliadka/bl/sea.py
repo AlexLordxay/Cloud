@@ -161,7 +161,11 @@ def roots():
         for a in ang:
             dth = (th - a + math.pi) % (2 * math.pi) - math.pi; lobe += np.exp(-(dth / .2) ** 2)
         rad_ = tr + (.95 * (.35 + lobe) + .1) * e + .03 * np.sin(th * 13 + iz * .7) * (.3 + e)
-        for k in range(NT): verts.append((math.cos(th[k]) * rad_[k] + .0, math.sin(th[k]) * rad_[k], z))
+        xs_, ys_ = np.cos(th) * rad_, np.sin(th) * rad_
+        zz = np.full(NT, z)
+        if iz < 4:                                                   # the lowest rings sink into the stone wherever it falls away
+            hz = rock_field(xs_, ys_); zz = np.minimum(zz, hz - .3 + .12 * iz)
+        for k in range(NT): verts.append((xs_[k], ys_[k], zz[k]))
     faces = [(iz * NT + k, iz * NT + (k + 1) % NT, (iz + 1) * NT + (k + 1) % NT, (iz + 1) * NT + k) for iz in range(NZ - 1) for k in range(NT)]
     me = bpy.data.meshes.new('foot'); me.from_pydata(verts, [], faces)
     for pl in me.polygons: pl.use_smooth = True
@@ -201,7 +205,7 @@ def trunk(P, rad):
     NS, NT = 90, 112; L = seg[-1]
     ss = np.linspace(-.35, L - .15, NS); th = np.linspace(0, 2 * math.pi, NT, endpoint=False)
     verts = []
-    burls = [(rr.uniform(0, 6.28), rr.uniform(1.2, L - 1.0), rr.uniform(.25, .4)) for _ in range(3)]
+    burls = [(rr.uniform(0, 6.28), rr.uniform(1.2, L - 1.0), rr.uniform(.05, .09)) for _ in range(3)]      # low, broad
     for s_ in ss:
         c = np.array([np.interp(s_, seg, C[:, j]) for j in range(3)]); r = np.interp(s_, seg, R0)
         if s_ < 0: c = C[0] + (C[1] - C[0]) / np.linalg.norm(C[1] - C[0]) * s_
@@ -211,7 +215,7 @@ def trunk(P, rad):
         twist = .12 * s_
         fl = .065 * np.sin(7 * th + twist * 7) + .035 * np.sin(13 * th - 1.3 * s_) + .02 * np.sin(23 * th + 2.1 * s_)
         lump = .05 * _vn(np.cos(th) * 2 + 5, s_ * .8 + np.sin(th) * 2, 3) - .025
-        bur = sum(a * np.exp(-((((th - t0 + math.pi) % (2 * math.pi)) - math.pi) / .35) ** 2 - ((s_ - z0) / .3) ** 2) for t0, z0, a in burls)
+        bur = sum(a * np.exp(-((((th - t0 + math.pi) % (2 * math.pi)) - math.pi) / .7) ** 2 - ((s_ - z0) / .6) ** 2) for t0, z0, a in burls)
         top = np.clip((s_ - (L - .9)) / .75, 0, 1)                        # sinks into the fork, no open end
         rr_ = r * ((1.07 + fl + lump + bur) * (1 - top) + .9 * top)
         for k in range(NT):
@@ -750,6 +754,23 @@ elif MASK:
     SC.render.film_transparent = True; SC.render.image_settings.color_mode = 'RGBA'; SC.cycles.samples = 8; SC.cycles.use_denoising = False
     SC.render.filepath = os.path.join(OUT, f'mask_{SHOT}.png'); bpy.ops.render.render(write_still=True); log('done mask', SHOT)
 else:
+    if os.environ.get('FALSECOL') == '1':                     # (debugging: each part of the tree in its own flat colour)
+        cols = {'Tree': (1, 0, 0), 'Trunk': (0, 1, 0), 'Roots': (0, 0, 1), 'TreeFoot': (1, 1, 0), 'Rock': (.4, .4, .4)}
+        for nm, c in cols.items():
+            mm, nt_, out_ = material('FC' + nm); em = node(nt_, 'ShaderNodeEmission'); em.inputs['Color'].default_value = (*c, 1); link(nt_, em.outputs[0], out_.inputs['Surface'])
+            o_ = bpy.data.objects.get(nm)
+            if o_ is not None: o_.data.materials.clear(); o_.data.materials.append(mm)
+        for o_ in SC.objects:
+            if o_.name.startswith(('leaf', 'Leaf', 'Mist')): o_.hide_render = True
+        SC.cycles.samples = 4; SC.cycles.use_denoising = False
+    if os.environ.get('HIDE'):                                 # (debugging: leave some objects out)
+        for nm in os.environ['HIDE'].split(','):
+            for o in SC.objects:
+                if o.name.startswith(nm): o.hide_render = True
+    if os.environ.get('BORDER'):
+        b = [float(v) for v in os.environ['BORDER'].split(',')]
+        SC.render.use_border = True; SC.render.use_crop_to_border = True
+        SC.render.border_min_x, SC.render.border_max_x, SC.render.border_min_y, SC.render.border_max_y = b
     SC.render.filepath = os.path.join(OUT, f'sea_{SHOT}.png')
     log('rendering', SHOT, SPP, 'spp', PCT, '%')
     bpy.ops.render.render(write_still=True)

@@ -113,5 +113,5 @@ class Flyer:
     def place(self, pos, vel, bank=0.0, scale=1.0):
         v = np.asarray(vel, float); sp = np.linalg.norm(v) + 1e-9
         yaw = math.atan2(-v[0], v[1]); pitch = math.asin(max(-1, min(1, v[2] / sp)))
-        self.body.rotation_mode = 'ZXY'
+        self.body.rotation_mode = 'YXZ'          # yaw, then pitch about the bird's own wing axis, then its roll (ZXY tipped the nose up when flying at us)
         self.body.location = tuple(pos); self.body.rotation_euler = (pitch, bank, yaw); self.body.scale = (scale,) * 3
