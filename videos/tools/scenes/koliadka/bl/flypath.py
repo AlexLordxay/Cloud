@@ -25,8 +25,9 @@ def state(k, t):
     s0, s1 = START[k], DIVE[k]
     if t < s0:
         return SPOTS[k] + np.array([0, 0, .097]), np.array([.3, -1, 0.]), 0.0, 0.0, 0.0, 1.0, True
-    if t > s1 + .05:
-        return ENTRY[k] + np.array([0, 0, -.5]), np.array([0, 0, -1.]), 0.0, 0.0, 0.0, 1.0, False
+    if t > s1:                                     # through the surface without stopping (the sea hides it), then gone
+        P = ctrl(k); du = .003; ve = (bez(P, 1.0) - bez(P, 1 - du)) / du * (1.6 / (s1 - s0))
+        return ENTRY[k] + ve * (t - s1), ve, 0.0, 0.0, .5, 1.0, t < s1 + .35
     # progress along the path: a quick start, a long glide, accelerating into the dive
     x = (t - s0) / (s1 - s0)
     u = min(1.0, x ** 1.6)                                       # (speeding up into the plunge)

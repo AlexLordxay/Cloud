@@ -175,6 +175,11 @@ def roots():
     cu.resolution_u = 3; cu.use_fill_caps = True
     def walk(x, y, a, r0, L, depth):
         pts = []; s_ = 0.0; da = 0.0
+        if depth == 0:                                             # a big root grows out of the foot itself, no open end
+            ux, uy = math.cos(a), math.sin(a); h0 = float(rock_field(np.array(0.), np.array(0.)))
+            for f_, dz, kr in ((.35, 1.1, 1.5), (.62, .7, 1.35), (.9, .35, 1.15)):
+                hz0 = float(rock_field(np.array(ux * f_ * 1.15), np.array(uy * f_ * 1.15)))
+                pts.append((x * f_, y * f_, max(hz0, h0 - .2) + dz * r0 * 1.6, r0 * kr))
         while s_ < L:
             u = s_ / L; rad_ = r0 * (1 - u) ** 1.25 + .025
             hz = float(rock_field(np.array(x), np.array(y)))

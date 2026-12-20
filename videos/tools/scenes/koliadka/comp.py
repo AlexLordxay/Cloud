@@ -332,7 +332,7 @@ def splash_layer(t, o, f, r, u, fov, FP):
     return cv2.GaussianBlur(lay, (0, 0), 1.1) + cv2.GaussianBlur(lay, (0, 0), 6) * .4
 
 def fly_frame(i):
-    fn = os.path.join(BL, 'fly_anim', f'f_{max(0, min(250, i)):04d}.png')
+    fn = os.path.join(BL, 'fly_anim', f'f_{max(0, min(251, i)):04d}.png')
     if not os.path.exists(fn): return None
     return cv2.imread(fn, cv2.IMREAD_UNCHANGED).astype(np.float32) / 255.0
 
@@ -351,9 +351,9 @@ def shot_fly(t):
     P = plate('fly'); mx, my, lat = pano_view(P, info, o, f, r, u, fov)
     img = cv2.remap(P, mx, my, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
     # the doves (16 px/deg, the same panorama): two neighbouring frames for a little motion blur
-    x = round(lt * FPS, 4); D = None                                     # (rendered every other frame: blend the two nearest)
-    f0 = int(x // 2) * 2; kf = (x - f0) / 2.0
-    for fi, w in ((f0, 1 - kf), (f0 + 2, kf)):
+    x = round(lt * FPS, 4); D = None                                     # every frame rendered (fractional times blend two)
+    f0 = int(x); kf = x - f0
+    for fi, w in ((f0, 1 - kf), (f0 + 1, kf)):
         Fr = fly_frame(fi)
         if Fr is None: continue
         D = Fr * w if D is None else D + Fr * w
