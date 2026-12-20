@@ -557,9 +557,16 @@ if DOVES:
         return 0 < h < 1.6 and np.linalg.norm(q - (a + e * h)) < .45 + .35 * h and not any(np.linalg.norm(q - s) < .25 for s in spots)
 MASK = os.environ.get('MASK') == '1'                    # only the water's outline (for the moving water in the comp)
 if SHOT != 'flyanim' and not MASK:
-    tree, foot = tree_objects(P, par, kids, rad, block)
-    bm = bark_material(); tree.data.materials.append(bm); foot.data.materials.append(bm); bpy.data.objects['Roots'].data.materials.append(bm)
-    proto = leaf_proto(); leaves(P, par, kids, rad, proto, skip)
+    if SHOT == 'dovesanim':
+        # the doves alone: of the tree only their limb (it catches their shadows and hides the far toes)
+        cu = bpy.data.curves.new('limb', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = 1.0; cu.bevel_resolution = 4; cu.use_fill_caps = True
+        sp = cu.splines.new('POLY'); chain = [par[LIMB[0]]] + LIMB; sp.points.add(len(chain) - 1)
+        for p_, k in zip(sp.points, chain): p_.co = (*P[k], 1.0); p_.radius = rad[k]
+        tree = add_obj('Tree', cu)
+    else:
+        tree, foot = tree_objects(P, par, kids, rad, block)
+        bm = bark_material(); tree.data.materials.append(bm); foot.data.materials.append(bm); bpy.data.objects['Roots'].data.materials.append(bm)
+        proto = leaf_proto(); leaves(P, par, kids, rad, proto, skip)
 rock(); sea()
 if os.environ.get('NOMIST') != '1' and SHOT != 'flyanim' and not MASK: mist()
 FLY = SHOT.startswith('fly')
@@ -590,23 +597,51 @@ if FLY:
     SC.render.resolution_percentage = 100
 
 def sm(a, b, x): x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x)
-def dove_pose(k, t):
-    """small life for the three doves over the 8 s of «на тім яворі три голубоньки»: breathing, a turn of the body,
-    a bow; returns (yaw offset, pitch, scale z)"""
-    if k == 0: yaw = -.65 * sm(2.0, 3.1, t) + .55 * sm(6.0, 7.1, t)
-    elif k == 1: yaw = .12 * math.sin(t * .7)
-    else: yaw = -.6 * sm(3.4, 4.6, t)
-    pitch = (-.2 * (sm(4.0, 4.5, t) - sm(4.9, 5.5, t))) if k == 1 else 0.0
-    return yaw, pitch, 1 + .013 * math.sin(2 * math.pi * .55 * t + k * 2.1)
+HEADKEYS = [   # (t, yaw, pitch, roll) of each dove's head: held still, then a quick pigeon jerk to the next
+    [(0, 0, 0, 0), (.6, .35, .05, .05), (1.5, .1, -.05, 0), (2.3, -.4, 0, -.1), (3.4, -.15, .1, 0), (4.6, .3, -.1, .15),
+     (5.6, .05, .25, 0), (6.6, -.15, .4, .05), (7.5, 0, .32, 0)],
+    [(0, 0, 0, 0), (1.0, -.3, 0, 0), (2.2, -.1, -.32, .4), (3.4, .2, -.18, .2), (4.2, 0, .05, 0), (5.4, .4, .1, -.1),
+     (6.4, .15, .35, 0), (7.3, -.1, .42, .05)],
+    [(0, 0, 0, 0), (.9, .45, .2, .25), (1.7, .55, .3, .3), (2.5, .2, 0, 0), (3.2, -.25, -.1, -.1), (4.4, .1, .05, .1),
+     (5.8, -.3, .3, 0), (6.8, 0, .42, 0)]]
+BLINKS = [(1.9, 5.2), (.8, 3.9, 6.9), (2.7, 6.1, 7.8)]
+FLICKS = [(4.0,), (), (2.0, 7.0)]
+
+def dove_life(k, t):
+    """the three doves alive over the 8 s of «на тім яворі три голубоньки»: breathing, quick head turns and cocks of
+    the head, blinks, a tail flick, one fluffs its feathers; at the end all look down at the sea and crouch to fly.
+    Returns (body yaw, body pitch, body z, breath scale, head (yaw, pitch, roll), blink, tail, fluff)"""
+    ks = HEADKEYS[k]; hv = np.array(ks[0][1:], float)
+    for (ta, *va), (tb, *vb) in zip(ks, ks[1:]):                   # the jerk: ~0.13 s, a touch of overshoot
+        if t < tb: break
+        u = (t - tb) / .13
+        e = 1.0 if u >= 1 else (u * u * (3 - 2 * u)) * (1 + .12 * math.sin(math.pi * u))
+        hv = np.array(va, float) + (np.array(vb, float) - np.array(va, float)) * min(e, 1.12)
+    hv = hv + .012 * np.array([math.sin(t * 1.7 + k), math.sin(t * 2.3 + 2 * k), math.sin(t * 1.1 + k)])
+    blink = max([max(0.0, 1 - abs(t - b) / .07) for b in BLINKS[k]] + [0.0])
+    tail = sum(.22 * max(0.0, 1 - (t - f) / .35) * min(1.0, (t - f) / .05) for f in FLICKS[k] if t > f)
+    fluff = (sm(4.3, 4.6, t) * (1 - sm(4.9, 5.7, t))) if k == 1 else 0.0
+    if k == 0: by = -.35 * sm(2.0, 3.1, t) + .3 * sm(6.0, 7.1, t)
+    elif k == 1: by = .08 * math.sin(t * .7)
+    else: by = -.35 * sm(3.4, 4.6, t)
+    crouch = sm(7.4, 8.3, t)
+    return by, .14 * crouch, -.012 * crouch, 1 + .016 * math.sin(2 * math.pi * .6 * t + k * 2.1), tuple(hv), blink, tail, fluff
 
 if SHOT == 'dovesanim':
     # the doves alone: everything else is a holdout (it still lights and shades them), the film transparent
     for o in SC.objects:
         if o.type in ('MESH', 'CURVE') and not o.name.startswith('Dove') and o.parent is None: o.is_holdout = True
+    for o in SC.objects:                              # the limb catches the doves' shadows (no leaves, so nothing else)
+        if o.name == 'Tree': o.is_holdout = False; o.is_shadow_catcher = True
     for o in SC.objects:
         if o.name == 'Mist': o.hide_render = True
     SC.render.film_transparent = True; SC.render.image_settings.color_mode = 'RGBA'
     SC.render.use_persistent_data = True
+    SC.cycles.max_bounces = 4; SC.cycles.adaptive_threshold = .04          # (quicker: only the doves, 240 frames)
+    for m in bpy.data.materials:
+        if m.use_nodes:
+            for n in m.node_tree.nodes:
+                if n.type == 'BSDF_PRINCIPLED': n.subsurface_method = 'BURLEY'
     if os.environ.get('BORDER'):                     # only the band where the doves are (the rest stays transparent)
         b = [float(v) for v in os.environ['BORDER'].split(',')]
         SC.render.use_border = True; SC.render.use_crop_to_border = False
@@ -618,9 +653,10 @@ if SHOT == 'dovesanim':
         if os.path.exists(fn): continue
         t = f / 30
         for k, (o, s0, yaw0) in enumerate(DOVE_OBJ):
-            dy, dp, sz = dove_pose(k, t)
-            DV.place(o, s0, bdir, yaw0 + dy, 1.0)
-            o.rotation_euler = (dp, 0, o.rotation_euler[2]); o.scale = (1, 1, sz)
+            by, bp_, bz, sz, hv, bl, tl, fl = dove_life(k, t)
+            DV.place(o, s0 + np.array([0, 0, bz]), bdir, yaw0 + by, 1.0)
+            o.rotation_euler = (bp_, 0, o.rotation_euler[2]); o.scale = (1 + .4 * (sz - 1), 1 + .4 * (sz - 1), sz)
+            DV.pose(o, head=hv, blink=bl, tail=tl, fluff=fl)
         SC.render.filepath = fn; bpy.ops.render.render(write_still=True); log('frame', f)
 elif SHOT == 'flyanim':
     import flight as FL

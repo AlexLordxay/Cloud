@@ -242,12 +242,16 @@ def shot_doves(t):
     D = doves_layer(t)
     if D is not None:
         D = cv2.remap(D, mx, my, cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT)
-        a = np.clip(D[..., 3:4], 0, 1); bg = bg * (1 - a) + D[..., [2, 1, 0]] * np.array([.82, .87, .96]) * a   # straight alpha; into the night
+        a = np.clip(D[..., 3:4], 0, 1)
+        # a soft contact shadow under each dove on the limb (the key light is in front, a little above)
+        sh = cv2.GaussianBlur(np.roll(np.roll(a[..., 0], 14, 0), 6, 1), (0, 0), 9) * .5
+        bg = bg * (1 - sh[..., None])
+        bg = bg * (1 - a) + D[..., [2, 1, 0]] * np.array([.84, .88, .96]) * a   # straight alpha; into the night
     return bg
 
 def doves_layer(t):
-    """the animated doves (rendered every third frame, 0–237 from 26.7 s): the two nearest frames blended"""
-    x = min(237.0, max(0.0, (t - 26.7) * FPS)); f0 = int(x // 3) * 3; f1 = min(237, f0 + 3); k = (x - f0) / 3.0
+    """the animated doves (rendered every other frame, 0–238 from 26.7 s): the two nearest frames blended"""
+    x = min(238.0, max(0.0, round((t - 26.7) * FPS, 4))); f0 = int(x // 2) * 2; f1 = min(238, f0 + 2); k = (x - f0) / 2.0
     out = None
     for f, w in ((f0, 1 - k), (f1, k)):
         fn = os.path.join(BL, 'doves_anim', f'f_{f:04d}.png')
@@ -503,8 +507,8 @@ def shot_under(t):
             return x, lerp(yv, yb, sm(3.4, 5.6, tau))
         x, y = pos(u)
         if x is None: continue
-        size = lerp(150, 330, sm(0, 3.6, a)) * lerp(1, .62, tilt)
-        ang = lerp(-70 + 25 * k, -15 + 10 * k, sm(3.5, 6.0, u))
+        size = lerp(200, 430, sm(0, 3.6, a)) * lerp(1, .62, tilt)
+        ang = lerp((-55, 55, -50)[k], (15, -15, 5)[k], sm(3.5, 6.0, u))       # head first down, then gliding to the sand
         spr = sprite(1 if k != 1 else 2)
         hz = lerp(1.0, .75, sm(0, 3.6, a))
         img = put_sprite(img, spr, x, y, size, ang, (.7 * hz, .9 * hz, 1.0 * hz), alpha=.92 * (1 - sm(50.2, 51.2, t)))

@@ -19,19 +19,36 @@ def _cap(X, Y, Z, a, b, r):
 def _smin(a, b, k):
     h = np.maximum(k - np.abs(a - b), 0) / k; return np.minimum(a, b) - h * h * k * .25
 
-def sdf(X, Y, Z):
+PIVOT = np.array([0, .07, .094])                          # the neck joint (dove space): the head turns about it
+
+def sdf_head(X, Y, Z):
+    """the head with the upper neck and the beak (it moves on its own)"""
+    d = _ell(X, Y, Z, (0, .1, .117), (.026, .028, .032))
+    d = _smin(d, _cap(X, Y, Z, (0, .052, .085), (0, .09, .107), .0285), .02)
+    d = _smin(d, _cap(X, Y, Z, (0, .096, .14), (0, .092, .162), .0055), .006)
+    d = _smin(d, _ell(X, Y, Z, (0, .101, .141), (.0062, .0045, .006)), .004)         # the cere: a soft swelling over the beak's base
+    return d
+
+def sdf_body(X, Y, Z):
+    return sdf(X, Y, Z, head=False)
+
+def sdf(X, Y, Z, head=True):
     d = _ell(X, Y, Z, (0, 0, -.012), (.064, .07, .142))
     d = _smin(d, _ell(X, Y, Z, (0, -.004, .052), (.063, .066, .074)), .03)          # breast
     d = _smin(d, _ell(X, Y, Z, (0, .014, -.1), (.04, .038, .09)), .03)              # rump
-    d = _smin(d, _cap(X, Y, Z, (0, .03, .074), (0, .088, .106), .029), .026)        # neck
-    d = _smin(d, _ell(X, Y, Z, (0, .1, .117), (.026, .028, .032)), .018)            # head
-    d = _smin(d, _cap(X, Y, Z, (0, .096, .14), (0, .092, .162), .0055), .006)       # beak
+    if head:
+        d = _smin(d, _cap(X, Y, Z, (0, .03, .074), (0, .088, .106), .029), .026)    # neck
+        d = _smin(d, _ell(X, Y, Z, (0, .1, .117), (.026, .028, .032)), .018)        # head
+        d = _smin(d, _cap(X, Y, Z, (0, .096, .14), (0, .092, .162), .0055), .006)   # beak
+    else:
+        d = _smin(d, _cap(X, Y, Z, (0, .03, .074), (0, .074, .097), .0295), .026)   # the neck up to the joint
     for s in (-1, 1):
         d = _smin(d, _ell(X, Y, Z, (s * .046, .04, -.035), (.018, .046, .116)), .028)     # folded wing (a soft join, no crease)
         d = _smin(d, _ell(X, Y, Z, (s * .029, .041, -.165), (.015, .011, .075)), .018)    # primaries over the tail
         d = _smin(d, _cap(X, Y, Z, (s * .02, -.055, .018), (s * .021, -.094, .026), .0048), .006)   # leg
-        for t in (-.4, 0, .4):
-            d = _smin(d, _cap(X, Y, Z, (s * .021, -.095, .026), (s * .021 + math.sin(t) * .022, -.097, .026 + math.cos(t) * .022), .0032), .003)
+        for t in (-.45, 0, .45):
+            d = _smin(d, _cap(X, Y, Z, (s * .021, -.095, .026), (s * .021 + math.sin(t) * .023, -.098, .026 + math.cos(t) * .023), .0031), .003)
+        d = _smin(d, _cap(X, Y, Z, (s * .021, -.095, .026), (s * .02, -.098, .011), .0028), .003)           # the hind toe
     d = _smin(d, _ell(X, Y, Z, (0, .02, -.205), (.031, .0085, .088)), .02)              # tail
     return d
 
@@ -82,36 +99,110 @@ def _simple(name, col, rough, coat=0.0):
     if coat: bs.inputs['Coat Weight'].default_value = coat; bs.inputs['Coat Roughness'].default_value = .02
     return m
 
-def build(name='Dove', h=.0025):
-    xs = np.arange(-.1, .1 + h, h); ys = np.arange(-.12, .16 + h, h); zs = np.arange(-.32, .2 + h, h)
+def _mesh_sdf(name, fn, box, h, offset=np.zeros(3)):
+    (x0, x1), (y0, y1), (z0, z1) = box
+    xs = np.arange(x0, x1 + h, h); ys = np.arange(y0, y1 + h, h); zs = np.arange(z0, z1 + h, h)
     X, Y, Z = np.meshgrid(xs, ys, zs, indexing='ij')
-    D = sdf(X, Y, Z)
-    v, f, nrm, _ = marching_cubes(D, 0.0, spacing=(h, h, h), gradient_direction='ascent')
+    v, f, _, _ = marching_cubes(fn(X, Y, Z), 0.0, spacing=(h, h, h), gradient_direction='ascent')
     v += np.array([xs[0], ys[0], zs[0]])
     # dove space (x right, y up, z forward) -> Blender (x right, y forward, z up), keeping the handedness: (-x, z, y)
-    vb = np.stack([-v[:, 0], v[:, 2], v[:, 1]], 1)
+    vb = np.stack([-v[:, 0], v[:, 2], v[:, 1]], 1) - offset
     me = bpy.data.meshes.new(name); me.from_pydata(vb.tolist(), [], f.tolist()); me.update()
     import bmesh
     bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bm.to_mesh(me); bm.free()
     for p in me.polygons: p.use_smooth = True
-    me.materials.append(_mat_plumage()); me.materials.append(_simple('BeakFeet', (.55, .27, .27, 1), .45)); me.materials.append(_simple('Cere', (.85, .82, .8, 1), .6))
-    # material per face: beak, feet (and the cere at the base of the beak)
+    return me
+
+PARTS = {}
+def build(name='Dove', h=.0018):
+    """the dove: the body (with its plumage, wings, tail) and the head on its own, turning about the neck joint;
+    eyes with a lens and a ring of bare skin, which can blink"""
+    plum = bpy.data.materials.get('Plumage') or _mat_plumage()
+    beakm = bpy.data.materials.get('BeakFeet') or _simple('BeakFeet', (.55, .27, .27, 1), .45)
+    cerem = bpy.data.materials.get('Cere') or _simple('Cere', (.85, .82, .8, 1), .6)
+    me = _mesh_sdf(name, sdf_body, ((-.1, .1), (-.12, .13), (-.32, .14)), h)
+    me.materials.append(plum); me.materials.append(beakm); me.materials.append(cerem)
     cen = np.zeros((len(me.polygons), 3)); me.polygons.foreach_get('center', cen.ravel())
-    idx = np.zeros(len(cen), int)
-    beak = (cen[:, 1] > .147) & (cen[:, 2] > .084) & (cen[:, 2] < .105)
-    cere = (cen[:, 1] > .139) & (cen[:, 1] <= .147) & (cen[:, 2] > .093) & (cen[:, 2] < .106)
-    feet = cen[:, 2] < -.074
-    idx[beak | feet] = 1; idx[cere] = 2
+    idx = np.zeros(len(cen), int); idx[cen[:, 2] < -.074] = 1                     # the feet
     me.polygons.foreach_set('material_index', idx)
     o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
-    sub = o.modifiers.new('sub', 'SUBSURF'); sub.levels = 1; sub.render_levels = 1
-    # eyes: dark, wet
-    em = _simple('Eye', (.012, .008, .006, 1), .05, coat=1.0)
-    for s in (-1, 1):
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=.0058, segments=20, ring_count=12, location=(-s * .0228, .127, .104))
-        e = bpy.context.active_object; e.data.materials.append(em); bpy.ops.object.shade_smooth(); e.parent = o
+    # (no subdivision modifier: in Cycles it cost ~4 GB a dove; the marching-cubes grid is fine enough instead)
+    # the head, finer, about the neck joint
+    pv = np.array([-PIVOT[0], PIVOT[2], PIVOT[1]])
+    hm = _mesh_sdf(name + 'Head', sdf_head, ((-.04, .04), (.045, .135), (.06, .175)), .0011, offset=pv)
+    hm.materials.append(plum); hm.materials.append(beakm); hm.materials.append(cerem)
+    cen = np.zeros((len(hm.polygons), 3)); hm.polygons.foreach_get('center', cen.ravel()); cen += pv
+    idx = np.zeros(len(cen), int)
+    beak = (cen[:, 1] > .149) & (cen[:, 2] > .084) & (cen[:, 2] < .1)
+    cere = (cen[:, 1] > .134) & (cen[:, 1] <= .149) & (cen[:, 2] > .095) & (cen[:, 2] < .109)
+    idx[beak] = 1; idx[cere] = 2; hm.polygons.foreach_set('material_index', idx)
+    ho = bpy.data.objects.new(name + 'Head', hm); bpy.context.scene.collection.objects.link(ho)
+    ho.parent = o; ho.location = tuple(pv)
+    # eyes: a dark iris under a clear wet lens, in a ring of pale bare skin
+    em = bpy.data.materials.get('Eye') or _mat_eye()
+    rm = bpy.data.materials.get('EyeRing') or _simple('EyeRing', (.62, .55, .52, 1), .5)
+    eyes = []
+    for sd in (-1, 1):
+        c = np.array([-sd * .0232, .127, .104]) - pv
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=.0064, segments=24, ring_count=16, location=tuple(c))
+        e = bpy.context.active_object; e.name = f'{name}Eye{sd}'; e.data.materials.append(em); bpy.ops.object.shade_smooth()
+        e.parent = ho; e.location = tuple(c)
+        e.rotation_euler = (0, 0, 0)
+        bpy.ops.mesh.primitive_torus_add(major_radius=.0068, minor_radius=.0013, major_segments=28, minor_segments=8, location=tuple(c))
+        r = bpy.context.active_object; r.name = f'{name}Ring{sd}'; r.data.materials.append(rm); bpy.ops.object.shade_smooth()
+        r.rotation_euler = (0, math.pi / 2, 0); r.parent = ho; r.location = tuple(c + np.array([-sd * .0012, 0, 0]))
+        eyes.append(e)
+    PARTS[name] = dict(head=ho, eyes=eyes)
     plumage(o, seed=hash(name) % 1000)
     return o
+
+def _mat_eye():
+    """a dark brown iris, almost black, under a clear lens that shows the light"""
+    m = bpy.data.materials.new('Eye'); m.use_nodes = True
+    bs = m.node_tree.nodes['Principled BSDF']; bs.inputs['Base Color'].default_value = (.03, .014, .007, 1); bs.inputs['Roughness'].default_value = .35
+    bs.inputs['Coat Weight'].default_value = 1.0; bs.inputs['Coat Roughness'].default_value = .01; bs.inputs['Coat IOR'].default_value = 1.4
+    return m
+
+def pose(o, head=(0.0, 0.0, 0.0), blink=0.0, tail=0.0, fluff=0.0):
+    """head: (yaw, pitch, roll) radians about the neck joint; blink 0..1; tail lift (radians); fluff 0..1 (feathers up)"""
+    P = PARTS[o.name]
+    P['head'].rotation_euler = (head[1], head[2], head[0])
+    for e in P['eyes']: e.scale = (1, 1, max(.04, 1 - blink))
+    if 'tail' in P: P['tail'].rotation_euler = (tail, 0, 0)
+    if 'feathers' in P: P['feathers'].scale = (1 + .05 * fluff,) * 3
+
+def _uv(me, fn):
+    uvl = me.uv_layers.new(name='UVMap')
+    co = np.zeros((len(me.vertices), 3)); me.vertices.foreach_get('co', co.ravel())
+    li = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', li)
+    uv = np.array([fn(co[i]) for i in li], np.float32); uvl.data.foreach_set('uv', uv.ravel())
+
+def _mat_feather():
+    """a feather card: white vane with fine barbs running out from the shaft at an angle, the shaft a fine ridge,
+    light coming through it from behind"""
+    m = bpy.data.materials.new('FeatherCard'); m.use_nodes = True; nt = m.node_tree
+    for n in list(nt.nodes): nt.nodes.remove(n)
+    N = lambda t, **k: _n(nt, t, **k); L = nt.links.new
+    out = N('ShaderNodeOutputMaterial'); bs = N('ShaderNodeBsdfPrincipled')
+    bs.inputs['Roughness'].default_value = .62; bs.inputs['Subsurface Weight'].default_value = .4
+    bs.inputs['Subsurface Radius'].default_value = (.01, .009, .007); bs.inputs['Sheen Weight'].default_value = .6; bs.inputs['Sheen Roughness'].default_value = .35
+    uv = N('ShaderNodeUVMap'); sep = N('ShaderNodeSeparateXYZ'); L(uv.outputs['UV'], sep.inputs['Vector'])
+    du = N('ShaderNodeMath', operation='SUBTRACT'); L(sep.outputs['X'], du.inputs[0]); du.inputs[1].default_value = .5
+    au = N('ShaderNodeMath', operation='ABSOLUTE'); L(du.outputs[0], au.inputs[0])
+    # barbs: lines at ~40° to the shaft, mirrored on the two vanes
+    bar = N('ShaderNodeMath', operation='MULTIPLY_ADD'); L(au.outputs[0], bar.inputs[0]); bar.inputs[1].default_value = 1.2; L(sep.outputs['Y'], bar.inputs[2])
+    sc = N('ShaderNodeMath', operation='MULTIPLY'); L(bar.outputs[0], sc.inputs[0]); sc.inputs[1].default_value = 95.0
+    sn = N('ShaderNodeMath', operation='SINE'); L(sc.outputs[0], sn.inputs[0])
+    shaft = N('ShaderNodeMapRange'); shaft.inputs['From Min'].default_value = .035; shaft.inputs['From Max'].default_value = .0; L(au.outputs[0], shaft.inputs['Value'])
+    hgt = N('ShaderNodeMath', operation='MULTIPLY_ADD'); L(sn.outputs[0], hgt.inputs[0]); hgt.inputs[1].default_value = .12; L(shaft.outputs['Result'], hgt.inputs[2])
+    # the outer edge a little thinner (lighter where the light comes through)
+    edge = N('ShaderNodeMapRange'); edge.inputs['From Min'].default_value = .3; edge.inputs['From Max'].default_value = .5; L(au.outputs[0], edge.inputs['Value'])
+    col = N('ShaderNodeMix', data_type='RGBA'); L(edge.outputs['Result'], col.inputs['Factor']); col.inputs[6].default_value = (.86, .86, .84, 1); col.inputs[7].default_value = (.93, .93, .92, 1)
+    L(col.outputs[2], bs.inputs['Base Color'])
+    bump = N('ShaderNodeBump'); bump.inputs['Strength'].default_value = .35; bump.inputs['Distance'].default_value = .0006
+    L(hgt.outputs[0], bump.inputs['Height']); L(bump.outputs['Normal'], bs.inputs['Normal'])
+    L(bs.outputs['BSDF'], out.inputs['Surface'])
+    return m
 
 def _feather_proto():
     """a small contour feather: a cupped, rounded blade, its base at the origin, pointing along +y"""
@@ -128,6 +219,7 @@ def _feather_proto():
     bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True)
     me = bpy.data.meshes.new('feather'); bm.to_mesh(me); bm.free()
     for p in me.polygons: p.use_smooth = False
+    _uv(me, lambda c: (c[0] / .55 + .5, c[1]))
     o = bpy.data.objects.new('FeatherProto', me); bpy.context.scene.collection.objects.link(o)
     o.hide_render = True; o.hide_viewport = True
     return o
@@ -143,6 +235,7 @@ def _blade_proto():
     for i in range(12): bm.faces.new((vs[i][0], vs[i][1], vs[i + 1][1], vs[i + 1][0]))
     me = bpy.data.meshes.new('blade'); bm.to_mesh(me); bm.free()
     for p in me.polygons: p.use_smooth = False
+    _uv(me, lambda c: (c[0] / .3 + .5, c[1]))
     o = bpy.data.objects.new('BladeProto', me); bpy.context.scene.collection.objects.link(o)
     o.hide_render = True; o.hide_viewport = True
     return o
@@ -187,12 +280,13 @@ def plumage(o, seed=0):
     def normal_b(Pb, e=.0008):
         g = np.stack([(sdf_b(Pb + d) - sdf_b(Pb - d)) / (2 * e) for d in (np.array([e, 0, 0]), np.array([0, e, 0]), np.array([0, 0, e]))], 1)
         return g / (np.linalg.norm(g, axis=1, keepdims=True) + 1e-9)
-    N = 9500
+    N = 6500
     fi = rng.choice(len(F), N, p=area / area.sum()); u = rng.random((N, 2)); m = u.sum(1) > 1; u[m] = 1 - u[m]
     Pp = A[fi, 0] + (A[fi, 1] - A[fi, 0]) * u[:, :1] + (A[fi, 2] - A[fi, 0]) * u[:, 1:]
     Nn = normal_b(Pp)
     x, y, z = -Pp[:, 0], Pp[:, 2], Pp[:, 1]                                   # dove coordinates
-    keep = (y > -.07) & (y < .062) & ~((z > .06) & (y > .015)) & ~((np.abs(x) > .028) & (np.abs(x) < .06) & (z > .015) & (y > .01))   # head, neck, breast top and shoulders smooth                                             # head and neck stay smooth (their feathers are tiny)
+    neck = (z > .06) & (y > .015) & (y < .07)                                  # small feathers on the neck, over the joint
+    keep = (y > -.07) & ((y < .062) | neck) & (~((z > .06) & (y > .015)) | neck) & ~((np.abs(x) > .028) & (np.abs(x) < .06) & (z > .015) & (y > .01) & ~neck)
     wing = (np.abs(x) > .033) & (y > .005) & (z < .08)
     pts, rots, scls = [], [], []
     back = np.array([0, -1., 0])
@@ -200,23 +294,54 @@ def plumage(o, seed=0):
         t = back - n * (back @ n)
         if np.linalg.norm(t) < .2: t = np.array([0, 0, -1.]) - n * n[2]
         t /= np.linalg.norm(t)
-        L = rng.uniform(.026, .04) if w else rng.uniform(.02, .03) * (.7 if p[2] > .085 else 1)      # small on the head
-        lift = math.radians(rng.uniform(.5, 3) if w else rng.uniform(1.5, 5))
+        L = rng.uniform(.032, .046) if w else rng.uniform(.026, .036) * (.55 if p[2] > .06 else 1)    # smaller up the neck
+        lift = math.radians(rng.uniform(.2, 1.0) if w else rng.uniform(.3, 1.4))
         Y = t * math.cos(lift) + n * math.sin(lift)
         pts.append(p - t * L * .45 + n * .0009); rots.append(_frame_euler(Y, n)); scls.append((L * rng.uniform(.9, 1.15), L, L))
-    _instancer(o.name + 'Feathers', pts, rots, scls, _PROTO['f'], o, o.data.materials[0])
-    # primaries (7 a side) over the tail, and the tail (12)
+    fm = bpy.data.materials.get('FeatherCard') or _mat_feather()
+    if os.environ.get('NOFEATHERS') != '1': PARTS.setdefault(o.name, {})['feathers'] = _instancer(o.name + 'Feathers', pts, rots, scls, _PROTO['f'], o, fm)
+    # the folded wing's flight feathers: secondaries along its lower edge, tertials over the back; primaries (7 a side)
+    # over the tail; the tail (12) on its own pivot so it can flick
     bp, br, bs = [], [], []
+    def on_surface(sd, yd, zd):
+        """the point on the dove's side (sd = ±1) at height yd, forward zd (dove space), and its normal (Blender)"""
+        lo, hi = 0.0, .12
+        for _ in range(30):
+            mid = (lo + hi) / 2
+            if sdf(np.array([sd * mid]), np.array([yd]), np.array([zd]))[0] < 0: lo = mid
+            else: hi = mid
+        Pb = np.array([[-sd * hi, zd, yd]]); return Pb[0], normal_b(Pb)[0]
+    cp_, cr_, cs_ = [], [], []
+    for s in (-1, 1):
+        # the folded wing in rows, laid on its surface like shingles: median and greater coverts, then the secondaries
+        for (yd, z0, z1, n_, L0, wd) in ((.050, .062, -.035, 8, .042, .028), (.034, .058, -.05, 8, .056, .03), (.017, .05, -.075, 7, .09, .031)):
+            for i in range(n_):
+                zd = z0 + (z1 - z0) * i / (n_ - 1)
+                root, nn = on_surface(s, yd + rng.normal(0, .0015), zd)
+                t = np.array([0, -1., -.22]); t = t - nn * (t @ nn); t /= np.linalg.norm(t)
+                lift = math.radians(1.2); Y = t * math.cos(lift) + nn * math.sin(lift)
+                if L0 < .08: cp_.append(root + nn * .0012 - t * L0 * .3); cr_.append(_frame_euler(Y, nn)); cs_.append((wd * 1.2, L0 * rng.uniform(.95, 1.05), L0))
+                else: bp.append(root + nn * .0012 - t * .006); br.append(_frame_euler(Y, nn)); bs.append((wd, L0 * rng.uniform(.95, 1.05), .02))
+        for i in range(3):
+            root = np.array([-s * (.036 + i * .006), -.005 - i * .017, .066 - i * .004])
+            Y = np.array([-s * .02, -1, -.16]); n = np.array([-s * .45, 0, .9])
+            bp.append(root); br.append(_frame_euler(Y, n)); bs.append((.03, .075, .02))
     for s in (-1, 1):
         for i in range(7):
             root = np.array([-(s * (.05 - i * .0025)), -.025 - i * .014, .05 - i * .003])    # Blender coords (x mirrored)
             Y = np.array([s * .05 + i * s * .006, -1, -.12 - i * .01]); n = np.array([-s * .6, 0, .8])
             bp.append(root); br.append(_frame_euler(Y, n)); bs.append((.018, .13 - i * .008, .02))
+    tp, tr, ts = [], [], []; troot = np.array([0, -.125, .022])
     for i in range(12):
         a = (i - 5.5) * .07
         root = np.array([math.sin(a) * .012, -.125, .022 + abs(i - 5.5) * .0006])
-        Y = np.array([math.sin(a) * .55, -1, -.18]); bp.append(root); br.append(_frame_euler(Y, np.array([0, 0, 1.]))); bs.append((.03, .11 + .01 * math.cos(a * 4), .02))
-    if os.environ.get('NOBLADES') != '1': _instancer(o.name + 'Blades', bp, br, bs, _PROTO['b'], o, o.data.materials[0])
+        Y = np.array([math.sin(a) * .55, -1, -.18]); tp.append(root - troot); tr.append(_frame_euler(Y, np.array([0, 0, 1.]))); ts.append((.03, .11 + .01 * math.cos(a * 4), .02))
+    if os.environ.get('NOBLADES') != '1':
+        _instancer(o.name + 'Blades', bp, br, bs, _PROTO['b'], o, fm)
+        _instancer(o.name + 'Coverts', cp_, cr_, cs_, _PROTO['f'], o, fm)
+        piv = bpy.data.objects.new(o.name + 'TailPivot', None); bpy.context.scene.collection.objects.link(piv); piv.parent = o; piv.location = tuple(troot)
+        _instancer(o.name + 'Tail', tp, tr, ts, _PROTO['b'], piv, fm)
+        PARTS[o.name]['tail'] = piv
 
 def place(o, pos, forward, yaw=0.0, scale=1.0):
     """put the dove (built facing +y) at pos (its feet), facing along `forward` (projected flat) turned by yaw"""
