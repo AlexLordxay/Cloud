@@ -88,7 +88,7 @@ if __name__ == '__main__':
     name = sys.argv[3] if len(sys.argv) > 3 else 'koliadka_preview'
     ff = imageio_ffmpeg.get_ffmpeg_exe(); out = os.path.join(VID, f'{name}.mp4'); tmp = out + '.v.mp4'
     p = subprocess.Popen([ff, '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-',
-                          '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', tmp], stdin=subprocess.PIPE)
+                          '-c:v', 'libx264', '-preset', 'slow', '-crf', '19', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', tmp], stdin=subprocess.PIPE)
     for i in range(int(round(t0 * FPS)), int(round(t1 * FPS))):
         fn = os.path.join(FR, f'f_{i:05d}.jpg')
         img = np.asarray(Image.open(fn).convert('RGB')) if os.path.exists(fn) else np.zeros((H, W, 3), np.uint8)
