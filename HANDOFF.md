@@ -55,6 +55,8 @@
   не знімає): + сплеск (splash_stone), підводний гул (underwater), мерехтіння (shimmer). Обкладинка `videos/koliadka_cover.jpg`
   (`cover.py 27.7`, STILL=1), описи `scenes/koliadka/posts.md` (IG 477 знаків). Для Землі треба `work/sun_imagine/*.npy`
   (`scenes/sun_imagine/textures.py`, 10 с). Кадри comp пропускаються, якщо вже є — після змін видаляти потрібний діапазон.
+  **ГОТОВО (20.12, 01:50): `videos/koliadka.mp4`** (89 с, 1080×1920, −14,8 LUFS, 98 МБ) + `videos/koliadka_cover.jpg` + `posts.md`.
+  Збирання: `comp.py frames 0 89 3` → `sound.py` → `titles.py 0 89 koliadka`. Чекає відгуку автора (і «так» на публікацію).
 
 ## Хто і як працюємо
 - Автор: **lord-xay**. Спілкування **українською**, асистента звати **«Джарвіс»**.
