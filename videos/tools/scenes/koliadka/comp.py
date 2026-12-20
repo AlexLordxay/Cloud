@@ -131,8 +131,8 @@ def shot_sea(t):
     """18–26.7 s «Лиш синє море, зелений явір»: out of the dark the sea, then the tree; a slow push in; the water
     moves (its reflections sway, glints come and go), veils of mist drift low over it"""
     P = plate('wide'); ph, pw = P.shape[:2]
-    z = lerp(1.09, 1.22, sm(16.5, 27.5, t))
-    mx, my = crop_zoom(P, z, .49, .475 - .015 * sm(16.5, 27.5, t))
+    z = lerp(1.24, 1.36, sm(16.5, 27.5, t))
+    mx, my = crop_zoom(P, z, .49, .452 - .012 * sm(16.5, 27.5, t))
     hz = .635 * ph                                                   # the horizon row in the plate
     below = np.clip((my - hz) / (ph - hz), 0, 1)
     n1 = flow_noise((H, W), t, 22, (9, 4), 1); n2 = flow_noise((H, W), t, 7, (-14, 6), 2)
@@ -164,8 +164,8 @@ def shot_doves(t):
     return bg
 
 def doves_layer(t):
-    """the animated doves (rendered every other frame, 0–239 from 26.7 s): the two nearest frames blended"""
-    x = min(239.0, max(0.0, (t - 26.7) * FPS)); f0 = int(x // 2) * 2; f1 = min(238, f0 + 2); k = (x - f0) / 2.0
+    """the animated doves (rendered every third frame, 0–237 from 26.7 s): the two nearest frames blended"""
+    x = min(237.0, max(0.0, (t - 26.7) * FPS)); f0 = int(x // 3) * 3; f1 = min(237, f0 + 3); k = (x - f0) / 3.0
     out = None
     for f, w in ((f0, 1 - k), (f1, k)):
         fn = os.path.join(BL, 'doves_anim', f'f_{f:04d}.png')
@@ -228,16 +228,18 @@ def splash_layer(t, o, f, r, u, fov, FP):
         # the white flash of broken water, then the rings
         px, py, z = project(E[None] + np.array([[0, 0, .15]]), o, f, r, u, fov)
         if z[0] > 0:
-            g = np.exp(-a * 3.0) * 1.4
-            cv2.circle(lay, (int(px[0]), int(py[0])), int(26 * 6 / z[0]), (.8 * g, .88 * g, 1.0 * g), -1, cv2.LINE_AA)
-        for i in range(3):
-            rr = .35 + 1.15 * max(0.0, a - .18 * i) ** .8
+            g = np.exp(-a * 5.0) * .45
+            cv2.circle(lay, (int(px[0]), int(py[0])), int(12 * 6 / z[0]), (.8 * g, .88 * g, 1.0 * g), -1, cv2.LINE_AA)
+        rings = np.zeros((H, W, 3), np.float32)
+        for i in range(2):
+            rr = .12 + .55 * max(0.0, a - .22 * i) ** .85
             th = np.linspace(0, 2 * math.pi, 160); ring = E + np.stack([np.cos(th) * rr, np.sin(th) * rr, np.zeros_like(th) + .01], 1)
             px, py, z = project(ring, o, f, r, u, fov)
             if (z <= .2).any(): continue
-            al = math.exp(-a / 1.6) * (.55 - .13 * i)
-            cv2.polylines(lay, [np.stack([px, py], 1).astype(np.int32)], True, (.7 * al, .8 * al, .95 * al), 2, cv2.LINE_AA)
-    return cv2.GaussianBlur(lay, (0, 0), 1.3) + cv2.GaussianBlur(lay, (0, 0), 6) * .5
+            al = math.exp(-a / 1.1) * (.2 - .07 * i)
+            cv2.polylines(rings, [np.stack([px, py], 1).astype(np.int32)], True, (.7 * al, .8 * al, .95 * al), 3, cv2.LINE_AA)
+        lay += cv2.GaussianBlur(rings, (0, 0), 2.2)
+    return cv2.GaussianBlur(lay, (0, 0), 1.1) + cv2.GaussianBlur(lay, (0, 0), 6) * .4
 
 def fly_frame(i):
     fn = os.path.join(BL, 'fly_anim', f'f_{max(0, min(251, i)):04d}.png')
@@ -251,7 +253,8 @@ def shot_fly(t):
     o = np.array(info['cam'])
     a = aim[int(np.clip(lt * FPS, 0, len(aim) - 1))]
     d = nrm(a - o); yaw = math.atan2(d[0], d[1]); pitch = math.asin(d[2])
-    pitch = lerp(pitch, math.radians(-14), sm(6.6, 8.6, lt))            # after the last dive: down onto the rings
+    pitch = lerp(pitch, math.radians(-14), sm(6.6, 7.6, lt))            # after the last dive: down onto the rings,
+    pitch = lerp(pitch, math.radians(-38), sm(7.4, 8.8, lt) ** 1.5)     # and down, as if following them in
     fov = lerp(27, 60, sm(.8, 6.0, lt))
     f, r, u = cam_basis(yaw, pitch)
     P = plate('fly'); mx, my, lat = pano_view(P, info, o, f, r, u, fov)
@@ -377,11 +380,11 @@ def shot_under(t):
     up = up + (god_rays(t, (W * .5, -300), 1.0, 33) * (1 - yy[..., 0]) ** .8)[..., None] * np.array([.12, .3, .34])
     # the bottom (Blender plate) with moving caustic light
     B = under_plate()
-    shift = int(lerp(-H * .55, 0, tilt))
-    bot = np.roll(B, shift, axis=0) if shift else B
+    shift = lerp(H * .55, 0, tilt)                                     # tilting down: the bottom rises into the frame
+    bot = cv2.warpAffine(B, np.float32([[1, 0, 0], [0, 1, shift]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) if shift > .5 else B
     cb = cv2.GaussianBlur(np.clip(1 - np.abs(flow_noise((H, W), t * 1.3, 24, (16, -7), 34) * 2.0), 0, 1) ** 7, (0, 0), 1.5)
     rows = np.clip((yy[..., 0] - .45) / .5, 0, 1)
-    bot = bot * (1 + (cb * rows * .42)[..., None] * np.array([.6, .85, .8])) + (god_rays(t, (W * .45, -900), .8, 35) * .5)[..., None] * np.array([.05, .13, .15])
+    bot = bot * (1 + (cb * rows * .25)[..., None] * np.array([.6, .85, .8])) + (god_rays(t, (W * .45, -900), .8, 35) * .5)[..., None] * np.array([.05, .13, .15])
     img = up * (1 - tilt) + bot * tilt
     # the doves: down through the water, then gliding to the sand
     lay = np.zeros((H, W, 3), np.float32)
@@ -403,6 +406,13 @@ def shot_under(t):
         hz = lerp(1.0, .75, sm(0, 3.6, a))
         img = put_sprite(img, spr, x, y, size, ang, (.7 * hz, .9 * hz, 1.0 * hz), alpha=.92 * (1 - sm(50.2, 51.2, t)))
         bubbles(lay, u, pos, 55, 50 + k, rise=170, spread=35)
+    if u < 1.6:                                                       # going in: a rush of bubbles past the lens
+        rngb = np.random.default_rng(77); nb = 260
+        bx = rngb.uniform(0, W, nb); by0 = rngb.uniform(H * .3, H * 1.3, nb); bs = rngb.uniform(3, 22, nb); bv = rngb.uniform(700, 1700, nb)
+        for i in range(nb):
+            y = by0[i] - bv[i] * u; g = (1 - u / 1.6) * .8
+            if -30 < y < H + 30:
+                cv2.circle(lay, (int(bx[i] + 14 * math.sin(u * 9 + i)), int(y)), int(bs[i]), (.5 * g, .7 * g, .8 * g), 2, cv2.LINE_AA)
     img = img + cv2.GaussianBlur(lay, (0, 0), .8)
     # sand stirred up and the golden grains
     puff = sm(5.4, 6.2, u) * (1 - sm(7.5, 9.0, u))

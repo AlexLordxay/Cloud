@@ -476,6 +476,10 @@ if SHOT == 'dovesanim':
         if o.name == 'Mist': o.hide_render = True
     SC.render.film_transparent = True; SC.render.image_settings.color_mode = 'RGBA'
     SC.render.use_persistent_data = True
+    if os.environ.get('BORDER'):                     # only the band where the doves are (the rest stays transparent)
+        b = [float(v) for v in os.environ['BORDER'].split(',')]
+        SC.render.use_border = True; SC.render.use_crop_to_border = False
+        SC.render.border_min_x, SC.render.border_max_x, SC.render.border_min_y, SC.render.border_max_y = b
     f0, f1 = (int(x) for x in os.environ.get('FRAMES', '0:240').split(':')); stp = int(os.environ.get('STEP', '1'))
     od = os.path.join(OUT, 'doves_anim'); os.makedirs(od, exist_ok=True)
     for f in range(f0, f1, stp):
