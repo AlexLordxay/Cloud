@@ -180,8 +180,8 @@ def build():
     k = np.round(s / step); side = np.where(k % 2 == 0, 1.0, -1.0)
     ds = s - k * step; dl = lat - side * 0.14 - 0.25 * np.sin(s * 0.06)
     foot = ((ds / 0.17) ** 2 + (dl / 0.065) ** 2) < 1.0
-    foot &= (s > 1.5) & (s < 400) & (KIND == 1)
-    rim = (((ds / 0.22) ** 2 + (dl / 0.09) ** 2) < 1.0) & ~foot & (s > 1.5) & (s < 400) & (KIND == 1)
+    foot &= (s > 1.5) & (s < 400) & (KIND == 1) & False                 # no trail (author, 21.12)
+    rim = (((ds / 0.22) ** 2 + (dl / 0.09) ** 2) < 1.0) & ~foot & (s > 1.5) & (s < 400) & (KIND == 1) & False
     near_ = np.exp(-gd / 90.0)
     nx = np.where(foot, nx - 0.35 * np.sign(ds) * near_, nx)
     AO = np.where(foot, 1 - 0.45 * near_ - 0.15, 1.0) * np.where(rim, 1 + 0.08 * near_, 1.0)
