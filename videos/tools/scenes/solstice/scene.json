@@ -1,0 +1,14 @@
+{
+  "title": "Найдовша ніч року",
+  "duration": 56.5,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "times": {"polar": 8.8, "ukraine": 21.2, "kyiv": 26.9, "crimea": 29.15, "dusk": 32.2, "dawn": 43.3},
+  "audio": {"music": "cinematic"},
+  "narration": {
+    "file": "voice_raw.mp3",
+    "level": 1.0,
+    "parts": [[0.0, 52.43, 0.6]]
+  }
+}
