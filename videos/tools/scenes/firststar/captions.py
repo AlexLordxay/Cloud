@@ -30,6 +30,7 @@ CUTS = []
 FADE_IN = 0
 CAP_FADE = 0.3
 SUBSCRIBE_AT = 12.0
+SUBSCRIBE_Y = 500
 END_CARD = 64.2
 END_TITLE = 'Перша зоря\nна Святвечір'
 NEXT_TEASE = 'Не проґав наступне відео'
@@ -40,7 +41,7 @@ NAME = {'luhansk': 'Луганськ', 'kharkiv': 'Харків', 'donetsk': 'Д
 SPOKEN = {'luhansk', 'kharkiv', 'dnipro', 'kyiv', 'odesa', 'lviv', 'uzhhorod'}
 # where the label sits round the dot in the MAP shot (dx, dy, anchor), and in the overview (smaller)
 SIDE = {'luhansk': 'l', 'donetsk': 'b', 'zaporizhzhia': 'b', 'dnipro': 'l', 'sumy': 't', 'chernihiv': 't', 'kyiv': 'l',
-        'simferopol': 'b', 'kherson': 'r', 'odesa': 'l', 'vinnytsia': 'b', 'rivne': 't', 'lviv': 'b', 'uzhhorod': 'r', 'kharkiv': 'r'}
+        'simferopol': 'b', 'kherson': 'r', 'odesa': 'l', 'vinnytsia': 'b', 'rivne': 't', 'lviv': 't', 'uzhhorod': 'b', 'kharkiv': 'r'}
 _LP = os.path.join(HERE, '..', '..', 'work', 'firststar', 'labels.json')
 LAB = json.load(open(_LP)) if os.path.exists(_LP) else {}
 SUN_C = (243, 185, 100)
@@ -136,7 +137,7 @@ def DRAW(img, t, H_):
         _text(img, (p[0], p[1] - 62), 'Капелла', f_mid, (255, 255, 255), alpha=al)
     p = L.get('vega'); al = _fade(t, 31.4, 32.6)
     if al > 0 and p:
-        _text(img, (p[0], p[1] - 62), 'Вега', f_mid, (255, 255, 255), alpha=al)
+        _text(img, (p[0], p[1] + 62), 'Вега', f_mid, (255, 255, 255), alpha=al)
     # the map: the clock and the cities as their first star comes out
     if T['map'] - 0.3 < t < DURATION:
         mclk = clock(t)
@@ -144,18 +145,29 @@ def DRAW(img, t, H_):
         if al > 0:
             _text(img, (540, 330), hhmm(mclk), f_clk, SUN_C, alpha=al)
             _text(img, (540, 410), '24 грудня · перша зоря', f_sub, (205, 212, 228), alpha=al)
-        small = t > T['all']
-        k_small = min(1.0, max(0.0, (t - T['all']) / 1.2))
+        out_k = _fade(t, T['map'] - 1.0, T['all'] + 0.6)
         for key, (la, lo, mn) in CITIES.items():
             p = L.get('c_' + key)
             if not p: continue
             tp = pop_time(mn)
             if t < tp: continue
-            al = min(1.0, (t - tp) / 0.35) * (1.0 if t < T['all'] else _fade(t, T['all'] - 1, END_CARD + 0.2))
-            if small and k_small > 0.5:
-                _label(img, p[0], p[1], NAME[key], hhmm(mn), SIDE[key], f_n2, f_t2, al, key in SPOKEN, r=5)
-            else:
-                _label(img, p[0], p[1], NAME[key], hhmm(mn), SIDE[key], f_n, f_t, al * (1 - k_small * 2 if small else 1), key in SPOKEN)
+            al = min(1.0, (t - tp) / 0.35) * out_k
+            if al > 0: _label(img, p[0], p[1], NAME[key], hhmm(mn), SIDE[key], f_n, f_t, al, key in SPOKEN)
+        # the overview: a table of all 15 (easy to screenshot)
+        tk = _fade(t, T['all'] + 0.3, END_CARD + 0.2, 0.6)
+        if tk > 0:
+            lay = Image.new('RGBA', img.size, (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+            d.rounded_rectangle((60, 560, 1020, 1330), radius=36, fill=(8, 12, 24, int(185 * tk)), outline=(255, 255, 255, int(40 * tk)), width=2)
+            img.alpha_composite(lay)
+            _text(img, (540, 625), 'Перша зоря · 24 грудня', H_['font']('Unbounded.ttf', 40, 600), SUN_C, alpha=tk)
+            rows = sorted(CITIES.items(), key=lambda kv: kv[1][2])
+            f_rn = H_['font']('Commissioner.ttf', 36, 600); f_rt = H_['font']('Unbounded.ttf', 34, 600)
+            for i, (key, (la, lo, mn)) in enumerate(rows):
+                col, row = i // 8, i % 8
+                x0 = 110 if col == 0 else 580; y = 712 + row * 76
+                ld = ImageDraw.Draw(img)
+                _text(img, (x0, y), NAME[key], f_rn, (235, 240, 250), anchor='lm', alpha=tk)
+                _text(img, (x0 + 370, y), hhmm(mn), f_rt, SUN_C if key in SPOKEN else (255, 255, 255), anchor='rm', alpha=tk)
     # the call to comment
     al = _fade(t, T['all'] + 0.4, END_CARD)
     if al > 0:
