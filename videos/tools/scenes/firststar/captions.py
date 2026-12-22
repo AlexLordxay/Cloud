@@ -37,11 +37,11 @@ NEXT_TEASE = 'Не проґав наступне відео'
 
 NAME = {'luhansk': 'Луганськ', 'kharkiv': 'Харків', 'donetsk': 'Донецьк', 'sumy': 'Суми', 'dnipro': 'Дніпро',
         'zaporizhzhia': 'Запоріжжя', 'chernihiv': 'Чернігів', 'kyiv': 'Київ', 'simferopol': 'Сімферополь',
-        'kherson': 'Херсон', 'odesa': 'Одеса', 'vinnytsia': 'Вінниця', 'rivne': 'Рівне', 'lviv': 'Львів', 'uzhhorod': 'Ужгород'}
+        'kherson': 'Херсон', 'odesa': 'Одеса', 'vinnytsia': 'Вінниця', 'rivne': 'Рівне', 'lviv': 'Львів', 'vyzhnytsia': 'Вижниця', 'uzhhorod': 'Ужгород'}
 SPOKEN = {'luhansk', 'kharkiv', 'dnipro', 'kyiv', 'odesa', 'lviv', 'uzhhorod'}
 # where the label sits round the dot in the MAP shot (dx, dy, anchor), and in the overview (smaller)
 SIDE = {'luhansk': 'l', 'donetsk': 'b', 'zaporizhzhia': 'b', 'dnipro': 'l', 'sumy': 't', 'chernihiv': 't', 'kyiv': 'l',
-        'simferopol': 'b', 'kherson': 'r', 'odesa': 'l', 'vinnytsia': 'b', 'rivne': 't', 'lviv': 't', 'uzhhorod': 'b', 'kharkiv': 'r'}
+        'simferopol': 'b', 'kherson': 'r', 'odesa': 'l', 'vinnytsia': 'b', 'rivne': 't', 'lviv': 't', 'vyzhnytsia': 'r', 'uzhhorod': 'b', 'kharkiv': 'r'}
 _LP = os.path.join(HERE, '..', '..', 'work', 'firststar', 'labels.json')
 LAB = json.load(open(_LP)) if os.path.exists(_LP) else {}
 SUN_C = (243, 185, 100)
