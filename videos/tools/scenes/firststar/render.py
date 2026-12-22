@@ -25,6 +25,10 @@ S = _load('sol', os.path.join(TOOLS, 'scenes', 'solstice', 'render.py'))       #
 K = _load('comp', os.path.join(TOOLS, 'scenes', 'christmas', 'comp.py'))        # the twilight sky
 from common import sm, ramp, lerp, lerpv, nrm, ease, ll, cam, cam_dir, W, H, FPS, to_u8
 E = S.E; RE = E.RE
+# city lights pre-filtered (in linear light, energy kept) so sub-pixel lights don't shimmer as the camera moves (author, 22.12)
+_NAA = os.path.join(TOOLS, 'work', 'firststar', 'night_aa.npy')
+if os.path.exists(_NAA):
+    E.maps(); E._M['night'] = np.load(_NAA, mmap_mode='r')
 
 WORK = os.path.join(TOOLS, 'work', 'firststar'); OUT = os.path.join(WORK, 'frames')
 CFG = json.load(open(os.path.join(HERE, 'scene.json'))); DUR = CFG['duration']; T = CFG['times']
@@ -86,7 +90,7 @@ def shot_wide(t):
     return earth_frame(c, m), lab
 
 # ---------------------------------------------------------------- SKY: a snowy field near Kyiv
-T_C0, T_C1 = T['sky'] - 0.8, T['map']
+T_C0, T_C1 = T['sky'] - 0.8, T['map'] + 1.2
 def fbm1(x, seed, o=5):
     s = 0.0; a = 0.5; tot = 0.0
     for i in range(o):
@@ -221,31 +225,32 @@ def star_glow(img, p, k, col=(1.0, 0.92, 0.75)):
     """a soft glow and four fine rays round a star that has just come out"""
     if p is None or k <= 0: return img
     yy, xx = np.ogrid[0:H, 0:W]; dx = xx - p[0]; dy = yy - p[1]; r2 = dx * dx + dy * dy
-    g = np.exp(-r2 / (2 * 6.0 ** 2)) * 0.30 + np.exp(-r2 / (2 * 40.0 ** 2)) * 0.035
+    g = np.exp(-r2 / (2 * 7.0 ** 2)) * 0.38 + np.exp(-r2 / (2 * 46.0 ** 2)) * 0.045
     ray = (np.exp(-np.abs(dx) / 1.2) * np.exp(-np.abs(dy) / 70.0) + np.exp(-np.abs(dy) / 1.2) * np.exp(-np.abs(dx) / 70.0)) * 0.05
     return np.clip(img + ((g + ray) * k)[..., None] * np.array(col, np.float32), 0, 1)
 
 def sky_minute(t):
-    # 15:55 at the start, Capella out (16:30) as the voice says «це Капелла», 16:36 at the end
-    a, b = T['capella'], T_C1
-    if t < a: return lerp(15 * 60 + 55, 16 * 60 + 30, sm((t - T_C0) / (a - T_C0)) * 0.6 + (t - T_C0) / (a - T_C0) * 0.4)
-    return lerp(16 * 60 + 30, 16 * 60 + 36, (t - a) / (b - a))
+    # 15:55 at the start; Capella faintly out (16:28) while the voice says «шукайте її…», 16:30:30 at «це Капелла», 16:36 at the end
+    a, c = T['capella'] - 3.0, T['capella']
+    if t < a: return lerp(15 * 60 + 55, 16 * 60 + 28, sm((t - T_C0) / (a - T_C0)) * 0.5 + (t - T_C0) / (a - T_C0) * 0.5)
+    if t < c: return lerp(16 * 60 + 28, 16 * 60 + 30.5, (t - a) / (c - a))
+    return lerp(16 * 60 + 30.5, 16 * 60 + 36, (t - c) / (T_C1 - c))
 
 def shot_sky(t):
     m = sky_minute(t)
     # north-east (the Moon and Capella), then a turn through the north to the west (Vega)
-    tw0, tw1 = T['vega'] - 1.8, T['vega'] + 0.4
+    tw0, tw1 = T['vega'] - 1.3, T['vega'] + 0.5
     k = ease(min(1.0, max(0.0, (t - tw0) / (tw1 - tw0))))
     az = lerp(50.0, 50.0 - 131.0, k) % 360
-    pitch = lerp(lerp(13.0, 15.0, min(1.0, (t - T_C0) / 10.0)), 27.0, k)
+    pitch = lerp(lerp(13.0, 15.0, min(1.0, (t - T_C0) / 10.0)), 30.5, k)
     out, lab = sky_view(t, m, az, pitch)
-    if 'capella' in lab: out = star_glow(out, lab['capella'], ramp(t, T['capella'] - 0.3, T['capella'] + 0.6) * (1 - 0.5 * k))
-    if 'vega' in lab: out = star_glow(out, lab['vega'], ramp(t, T['vega'] - 0.2, T['vega'] + 0.6), (0.85, 0.92, 1.0))
+    if 'capella' in lab: out = star_glow(out, lab['capella'], (0.35 * ramp(t, T['capella'] - 3.0, T['capella'] - 0.4) + 0.95 * ramp(t, T['capella'] - 0.4, T['capella'] + 0.5)) * (1 - 0.6 * k))
+    if 'vega' in lab: out = star_glow(out, lab['vega'], 1.2 * ramp(t, T['vega'] - 0.2, T['vega'] + 0.6) * (1 - ramp(t, T['map'] + 0.3, T['map'] + 0.7)), (0.85, 0.92, 1.0))
     lab['turn'] = k
     return out, lab
 
 # ---------------------------------------------------------------- MAP: east -> west with the clock
-T_D0, T_D1 = T['map'] - 0.8, T['all']
+T_D0, T_D1 = T['map'] + 0.6, T['all']
 def cam_map(t):
     m = clock(t)
     # the camera's target: the longitude where the first star is coming out now (≈ where the Sun is at -5° at 48.5° N)

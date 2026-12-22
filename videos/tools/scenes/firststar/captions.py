@@ -14,12 +14,12 @@ CAPTIONS = [
     (1.57, 6.25, 1560, 'У Луганську — на годину\nраніше, ніж в Ужгороді'),
     (6.73, 8.75, 'cap', 'Ніч приходить зі сходу'),
     (9.10, 14.55, 'cap', 'Межа дня й ночі мчить Україною —\nпонад 1000 км/год'),
-    (15.32, 19.53, 'cap', 'Першу зорю видно, коли Сонце\nна 5° під обрієм'),
-    (19.79, 22.35, 'cap', '≈ пів години після заходу'),
-    (22.86, 27.21, 'cap', 'Шукайте на північному сході,\nвисоко над повним Місяцем'),
-    (27.84, 29.00, 'cap', 'Це Капелла'),
-    (29.31, 32.21, 'cap', 'А на заході — Вега'),
-    (32.73, 35.59, 'cap', 'О котрій перша зоря\nу вашому місті?'),
+    (15.32, 19.53, 1520, 'Першу зорю видно, коли Сонце\nна 5° під обрієм'),
+    (19.79, 22.35, 1520, '≈ пів години після заходу'),
+    (22.86, 27.21, 1520, 'Шукайте на північному сході,\nвисоко над повним Місяцем'),
+    (27.84, 29.9, 1520, 'Це Капелла'),
+    (30.10, 33.0, 1520, 'А на заході — Вега'),
+    (33.3, 35.9, 'cap', 'О котрій перша зоря\nу вашому місті?'),
 ]
 NAMES = []
 SUBS = []
@@ -125,23 +125,23 @@ def DRAW(img, t, H_):
         _text(img, (540, 330), hhmm(L['clock']), f_clk, SUN_C, alpha=al)
         _text(img, (540, 410), '24 грудня · за Києвом', f_sub, (205, 212, 228), alpha=al)
     # the sky: the clock (Kyiv), the Moon, Capella, Vega
-    al = _fade(t, 15.4, 32.5)
-    if al > 0 and 'clock' in L:
+    al = _fade(t, 15.4, 30.4)
+    if al > 0 and 'clock' in L and 'sun_alt' in L:
         _text(img, (540, 330), hhmm(L['clock']), f_clk, SUN_C, alpha=al)
         _text(img, (540, 410), 'Київ · Сонце ' + f"{L.get('sun_alt', 0):.0f}°".replace('-', '−'), f_sub, (205, 212, 228), alpha=al)
     p = L.get('moon'); al = _fade(t, 22.9, 29.2)
     if al > 0 and p:
         _text(img, (p[0], p[1] - 58), 'повний Місяць', f_n, (255, 226, 190), alpha=al)
-    p = L.get('capella'); al = _fade(t, 27.9, 30.2)
+    p = L.get('capella'); al = _fade(t, 27.7, 31.0)
     if al > 0 and p:
-        _text(img, (p[0], p[1] - 62), 'Капелла', f_mid, (255, 255, 255), alpha=al)
-    p = L.get('vega'); al = _fade(t, 31.4, 32.6)
+        _text(img, (p[0] + 48, p[1]), 'Капелла', f_mid, (255, 255, 255), anchor='lm', alpha=al)
+    p = L.get('vega'); al = _fade(t, 31.4, 33.2)
     if al > 0 and p:
-        _text(img, (p[0], p[1] + 62), 'Вега', f_mid, (255, 255, 255), alpha=al)
+        _text(img, (p[0] + 48, p[1]), 'Вега', f_mid, (255, 255, 255), anchor='lm', alpha=al)
     # the map: the clock and the cities as their first star comes out
     if T['map'] - 0.3 < t < DURATION:
         mclk = clock(t)
-        al = _fade(t, T['map'] - 0.2, T['all'] + 0.3)
+        al = _fade(t, T['map'] + 0.9, T['all'] + 0.3)
         if al > 0:
             _text(img, (540, 330), hhmm(mclk), f_clk, SUN_C, alpha=al)
             _text(img, (540, 410), '24 грудня · перша зоря', f_sub, (205, 212, 228), alpha=al)
