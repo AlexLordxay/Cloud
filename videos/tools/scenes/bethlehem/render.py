@@ -190,7 +190,7 @@ def frame_sky_land(t, tt, P, mlim=None, planets=True, moon=True, comet=None, sun
     hz = cv2.resize(sky_radiance(Dz, salt, saz), (W, H), interpolation=cv2.INTER_LINEAR)
     KIND, NZ, CAP = L['KIND'], L['NZ'], L['CAP']
     soil = np.array([0.55, 0.46, 0.38], np.float32)
-    ground = (top[None, None, :] * (0.30 + 0.45 * NZ[..., None]) + hz * 0.16) * soil * np.where(L['DIST'] > 500, 0.72, 1.0)[..., None] + (wg[None, None, :] * CAP[..., None] * 0.6)
+    ground = (top[None, None, :] * (0.30 + 0.45 * NZ[..., None]) + hz * 0.16) * soil * np.where(L['DIST'] > 500, 0.72, 1.0)[..., None]
     tree = top[None, None, :] * 0.10 * np.array([0.55, 0.65, 0.55], np.float32) + (top + wg * 0.6)[None, None, :] * CAP[..., None] * 0.07
     stone = np.array([0.80, 0.72, 0.60], np.float32)
     house = top[None, None, :] * (0.30 + 0.9 * CAP[..., None]) * stone + wg[None, None, :] * CAP[..., None] * 0.35
@@ -202,7 +202,7 @@ def frame_sky_land(t, tt, P, mlim=None, planets=True, moon=True, comet=None, sun
     # the shepherds' fire lights the ground, the stones and the sheep round it
     fl = 0.85 + 0.15 * math.sin(t * 13.1) * math.sin(t * 7.7 + 1.0)
     alb = np.where((KIND == 6)[..., None], 0.8, np.where((KIND == 2)[..., None], 0.25, 0.55))
-    land = land + (L['FL'] * fl)[..., None] * alb * np.array([0.55, 0.26, 0.08], np.float32) * 0.5
+    land = land + (L['FL'] * fl)[..., None] * alb * np.array([0.55, 0.26, 0.08], np.float32) * 0.22
     # a thin mist in the valley under the town
     Dd = L['DIST']; vm = (np.clip((Dd - 90) / 250, 0, 1) * np.clip((1500 - Dd) / 500, 0, 1) * (L['KIND'] != 0)).astype(np.float32)[..., None]
     land = land * (1 - 0.06 * vm) + hz * 0.06 * vm
@@ -239,7 +239,7 @@ def fire_draw(img, P, t, salt):
     dx = (xx - x) / max(1.0, s); dy = (yy - y) / max(1.0, s)
     flame = np.exp(-(dx / 0.35) ** 2 - ((dy + 0.35) / 0.55) ** 2) * (dy < 0.3)
     glow = np.exp(-(dx ** 2 + dy ** 2) / (2 * 2.5 ** 2))
-    img += (flame * 3.0 * fl)[..., None] * np.array([1.0, 0.62, 0.22], np.float32) + (glow * 0.10 * fl)[..., None] * np.array([1.0, 0.5, 0.15], np.float32)
+    img += (flame * 1.1 * fl)[..., None] * np.array([1.0, 0.60, 0.22], np.float32) + (glow * 0.035 * fl)[..., None] * np.array([1.0, 0.5, 0.15], np.float32)
     # smoke: puffs rising, widening, drifting with a light wind to the left
     for j in range(14):
         ph = ((t * 0.18 + j / 14.0) % 1.0)

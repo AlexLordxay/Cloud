@@ -171,7 +171,7 @@ def build():
     wmask = np.cos(azr - math.radians(278))
     ridge_d = np.where(wmask > 0.55, 900 + 250 * np.sin(azr * 5 + 0.3), 1800.0)
     ridge_h = np.where(wmask > 0.55, 38 + 9 * wave(4, 4, 3.0, 0.9) + 12 * np.clip((wmask - 0.55) / 0.45, 0, 1), 20 + 10 * wave(4, 3, 3.7, 0.1))
-    layer(h2alt(ridge_h, ridge_d), ridge_d, 1, 0.85, cap_band=0.08)
+    layer(h2alt(ridge_h, ridge_d), ridge_d, 1, 0.85)
     # the near slope: the ground in front falls away (the valley between us and the town); terraces as bands
     near_d = np.where(wmask > 0.3, 160.0, 260.0)
     near_h = np.where(wmask > 0.3, -14 + 3 * wave(3, 5, 4.0, 0.4), -6 + 4 * wave(3, 4, 4.4, 1.3))
@@ -187,7 +187,7 @@ def build():
     big = cv2.resize(cv2.GaussianBlur(r.random((PH // 16, PW // 16)).astype(np.float32), (0, 0), 1.5), (PW, PH))
     NZ[:] = np.where(KIND == 1, np.clip(0.78 + 0.35 * (tex - 0.5) * np.exp(-DIST / 60) + 0.25 * (big - 0.5), 0.4, 1.1), NZ)
     # terrace walls on the near slope: thin lighter lines of stone (horizontal bands of the slope)
-    for k in range(9):
+    for k in range(0):                                               # (terrace lines dropped: they read as a stripe)
         dk = 40 + k * 22
         alt_k = -math.degrees(math.atan(EYE / dk)) + 0.25 * np.sin(azr * (3 + k) + k)
         rr_ = np.clip(row_of(alt_k).astype(int), 0, PH - 3)
@@ -292,11 +292,12 @@ def build():
             a, c = cypr[r.integers(0, len(cypr))]
             paste(a, c, None, az, foot, top, d, 2, r.uniform(0.8, 1.2))
     fa, fd = FIRE
-    dd = DIST; daz = np.radians((az_cols[None, :] - fa))
-    rr = np.sqrt(np.maximum(0, dd * dd + fd * fd - 2 * dd * fd * np.cos(daz)))
-    FL = (1 / (1 + (rr / 7.0) ** 2)) * ((KIND > 0) & (dd < 400)) * np.exp(-np.maximum(0, fd - dd) / 30) * np.clip((40 - rr) / 18, 0, 1)
     fh = -fd * 0.06
     fire_alt = math.degrees(math.atan((fh + 0.3 - EYE) / fd))
+    # the fire's light on what stands round it: by angle from the fire as we see it (the land model is a set of layers,
+    # so a 3D distance would light the wrong row), wider sideways than up and down, a little more below than above
+    daz = ((az_cols[None, :] - fa + 180) % 360 - 180); dal = alt_rows[:, None] - fire_alt
+    FL = np.exp(-(daz / 2.6) ** 2 - (dal / np.where(dal > 0, 0.8, 1.3)) ** 2) * (KIND > 0) * (KIND != 4)
     np.save(os.path.join(WK, 'fire.npy'), np.array([fa, fire_alt, fd]))
     np.savez_compressed(os.path.join(WK, 'pano.npz'), FL=FL.astype(np.float16), A=A.astype(np.float16), KIND=KIND, DIST=DIST.astype(np.float32),
                         NZ=NZ.astype(np.float16), CAP=CAP.astype(np.float16), LIT=LIT.astype(np.float16),
