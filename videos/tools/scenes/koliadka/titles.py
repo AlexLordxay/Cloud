@@ -75,7 +75,7 @@ def overlay(img, t):
     k = fade(t, CARD[0], CARD[1], 1.0)
     if k > 0:
         put(text_layer('Небозвід', F_BIG, (240, 214, 156, 255), glow=14), k, 860)
-        put(text_layer('Христос народився!', F_XM, (255, 250, 240, 255), glow=12), sm_(k), 1030)
+        put(text_layer('Христос рождається!', F_XM, (255, 250, 240, 255), glow=12), sm_(k), 1030)
     for a, b, s in CREDITS:
         k = fade(t, a, b, .4)
         if k <= 0: continue

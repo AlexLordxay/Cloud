@@ -34,7 +34,7 @@ def block(text, size, cy, fill, w=700, f=None):
 
 block('КОЛЯДКА', 118, 380, (255, 214, 130, 255), 800)
 block('ПРО СТВОРЕННЯ\nСВІТУ', 70, 545, (255, 255, 255, 255))
-block('Христос народився!', 50, 1560, (240, 236, 226, 255),
+block('Христос рождається!', 50, 1560, (240, 236, 226, 255),
       f=ImageFont.truetype(os.path.join(TOOLS, 'fonts', 'CormorantItalic.ttf'), 64))
 out = os.path.join(VID, 'koliadka_cover.jpg')
 im.convert('RGB').save(out, quality=93)
