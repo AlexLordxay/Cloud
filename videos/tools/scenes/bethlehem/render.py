@@ -252,13 +252,225 @@ def fire_draw(img, P, t, salt):
         img += sm_[..., None] * np.array([0.05, 0.05, 0.06], np.float32) * (1 + 3 * math.exp(-ph * 6))
 
 # ---------------------------------------------------------------- shots
+HOOK_VIEW = (278.0, 12.0, 46.0)
+def hook_tt(t): return t_2bc(lerp(50.0, 55.0, ease(min(1.0, max(0.0, t / 8.0)))))
+
 def shot_hook(t):
-    # 60 min after sunset: the Sun ~11° down, the «star» at ~24° in the west over the town
     k = ease(t / (T['spin'] + 0.6))
-    tt = t_2bc(lerp(50.0, 55.0, k))
-    P = view(lerp(278.0, 279.0, k), lerp(12.0, 12.5, k), lerp(46.0, 42.0, k))
-    out, lab = frame_sky_land(t, tt, P)
+    P = view(lerp(278.0, 278.6, k), lerp(12.0, 12.4, k), lerp(46.0, 44.0, k))
+    return frame_sky_land(t, hook_tt(t), P)
+
+# SPIN: the sky wheels round the pole (the centuries running back), star trails; the planets hidden meanwhile
+POLE = None
+def rot_about(axis, ang):
+    a = np.asarray(axis, float); a = a / np.linalg.norm(a); c, s_ = math.cos(ang), math.sin(ang)
+    Kx = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]])
+    return np.eye(3) + s_ * Kx + (1 - c) * Kx @ Kx
+def shot_spin(t):
+    a0, a1 = T['spin'] - 0.4, T['js'] + 0.2
+    k = (t - a0) / (a1 - a0)
+    sp = ease(min(1.0, max(0.0, k)))
+    P = view(lerp(278.6, 300.0, sp), lerp(12.4, 22.0, sp), 46.0)
+    tt = hook_tt(a0)
+    # angular speed: up then down; trails from 6 sub-steps
+    pole = np.array([math.cos(math.radians(31.705)), 0.0, math.sin(math.radians(31.705))])   # horizon frame: x north, z up
+    total = 2 * math.pi * 1.25
+    ang = lambda q: total * (3 * q * q - 2 * q ** 3)
+    saz, salt = body_altaz(AE.Body.Sun, tt)
+    Dh = K.pixel_dirs(P, W // 2, H // 2)
+    sky = cv2.resize(sky_radiance(Dh, salt - 7.0 * math.sin(math.pi * min(1.0, k)), saz), (W, H), interpolation=cv2.INTER_LINEAR)
+    D = K.pixel_dirs(P, W, H); L = land_layers(P, D); skym = np.clip(1 - L['A'], 0, 1)
+    img = sky.copy()
+    M = hor_matrix(tt)
+    q0 = min(1.0, max(0.0, k)); dq = 0.045
+    for j in range(10):
+        q = max(0.0, q0 - dq * j / 9.0)
+        R = rot_about(pole, -ang(q))
+        tmp = np.zeros_like(img)
+        draw_stars(tmp, P, tt, 5.2, skym, M=M, extra_rot=R)
+        img += tmp * (3.0 if j == 0 else 1.3)
+    out, lab = finish_land(t, img, P, L, tt, salt - 7.0 * math.sin(math.pi * min(1.0, k)), saz)
+    lab['year'] = lerp(2026.0, -6.0, ease(min(1.0, max(0.0, (t - T['spin']) / (T['js'] - T['spin'] - 0.6)))))
     return out, lab
+
+# JS: 7 BC, a telephoto field (equatorial, east up): Jupiter and Saturn, months in seconds
+JS_T0 = AE.Time.Make(-6, 4, 10, 0, 0, 0); JS_DAYS = 255
+def eqd_vec(ra_h, dec):
+    a, d = math.radians(ra_h * 15), math.radians(dec)
+    return np.array([math.cos(d) * math.cos(a), math.cos(d) * math.sin(a), math.sin(d)])
+def shot_js(t):
+    a0, a1 = T['js'] - 0.5, T['comet'] + 0.5
+    k = (t - a0) / (a1 - a0)
+    run = sm(min(1.0, max(0.0, (t - T['js'] - 0.3) / (T['comet'] - T['js'] - 1.4))))
+    tt = JS_T0.AddDays(JS_DAYS * run)
+    ra0, de0 = 349.0 / 15, -6.2
+    c = eqd_vec(ra0, de0); e = np.array([-math.sin(math.radians(ra0 * 15)), math.cos(math.radians(ra0 * 15)), 0.0])
+    n = np.cross(c, e)
+    fov = lerp(21.0, 19.0, ease(k))
+    P = dict(fw=c, rt=n, up=e, fov=fov)
+    img = np.zeros((H, W, 3), np.float32) + np.array([0.0015, 0.0025, 0.006], np.float32)
+    # the stars, precessed to the date (EQJ -> EQD)
+    C = catalog_vecs(); Rq = np.array(AE.Rotation_EQJ_EQD(tt).rot, float).T
+    v = C['v'] @ Rq.T
+    x, y, z = K.project(P, W, H, v)
+    ok = (z > 0) & (x > -5) & (x < W + 5) & (y > -5) & (y < H + 5) & (C['mag'] < 7.0)
+    lay = np.zeros((H, W, 3), np.float32)
+    for xi, yi, mi, ci in zip(x[ok], y[ok], C['mag'][ok], C['rgb'][ok]):
+        b = 10 ** (-0.4 * (mi - 1.0)) * 0.34
+        r = 1.2 + 1.3 * min(b * 8, 1.6) ** 0.5
+        cv2.circle(lay, (int(xi * 16), int(yi * 16)), max(1, int(r * 16)), tuple(float(q) for q in ci * b), -1, cv2.LINE_AA, 4)
+    img += cv2.GaussianBlur(lay, (0, 0), 0.7) + K.soft_blur(lay, 5, 2) * 0.5
+    # the trails (a stacked time-lapse: faint), then the planets now
+    lab = {}
+    trail = np.zeros((H, W), np.float32); trail2 = np.zeros((H, W), np.float32)
+    for body, tr in ((AE.Body.Jupiter, trail), (AE.Body.Saturn, trail2)):
+        pts = []
+        for q in np.linspace(0.0, run, max(2, int(run * 400))):
+            eq = AE.Equator(body, JS_T0.AddDays(JS_DAYS * q), OBS, True, True); vv = eqd_vec(eq.ra, eq.dec)
+            xx, yy, zz = K.project(P, W, H, vv[None]); pts.append((int(xx[0] * 4), int(yy[0] * 4)))
+        if len(pts) > 1: cv2.polylines(tr, [np.array(pts, np.int32)], False, 1.0, 7, cv2.LINE_AA, 2)
+    img += cv2.GaussianBlur(trail, (0, 0), 3.0)[..., None] * np.array([0.0035, 0.0030, 0.0022], np.float32)
+    img += cv2.GaussianBlur(trail2, (0, 0), 3.0)[..., None] * np.array([0.0035, 0.0028, 0.0018], np.float32)
+    for body, nm, col in ((AE.Body.Jupiter, 'jupiter', (1.0, 0.95, 0.85)), (AE.Body.Saturn, 'saturn', (1.0, 0.88, 0.66))):
+        eq = AE.Equator(body, tt, OBS, True, True); vv = eqd_vec(eq.ra, eq.dec)
+        xx, yy, zz = K.project(P, W, H, vv[None]); pp = (float(xx[0]), float(yy[0]))
+        glow_point(img, pp, AE.Illumination(body, tt).mag, col, scale=1.3, ray=0.6)
+        lab[nm] = list(pp)
+    sep = AE.AngleBetween(AE.GeoVector(AE.Body.Jupiter, tt, True), AE.GeoVector(AE.Body.Saturn, tt, True))
+    lab['sep'] = sep; lab['day'] = JS_DAYS * run
+    out = K.tone(img + K.soft_blur(np.clip(img - 0.1, 0, None), 6, 2) * 0.3, 6.5)
+    return np.clip(out, 0, 1), lab
+
+# COMET: spring 5 BC, before dawn, east: a «broom star» rising (an artist's view; Han shu: Qianniu = Capricornus)
+CM_TT = AE.SearchRiseSet(AE.Body.Sun, OBS, AE.Direction.Rise, AE.Time.Make(-4, 3, 25, 0, 0, 0), 1).AddDays(-56 / 1440)
+COMET_J2000 = (20.45, -15.5)            # RA h, Dec — the head, in Capricornus
+def comet_draw_factory(tt, k):
+    def draw(img, P, skym, lab):
+        M = hor_matrix(tt)
+        hv = M @ eqd_vec(*COMET_J2000)
+        alt, az = to_altaz(hv[None]); alt, az = float(alt[0]), float(az[0])
+        ph = px(P, az, alt)
+        saz, salt = body_altaz(AE.Body.Sun, tt)
+        ps = px(P, saz, salt)
+        if ph is None: return
+        if ps is None: dirv = np.array([0.35, -1.0])
+        else: dirv = np.array([ph[0] - ps[0], ph[1] - ps[1]])
+        dirv = dirv / (np.linalg.norm(dirv) + 1e-9)
+        nrm_ = np.array([-dirv[1], dirv[0]])
+        kpx = (H / 2) / math.tan(math.radians(P['fov']) / 2)
+        Lp = kpx * math.radians(17.0)                      # the tail, ~17° long
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        dx, dy = xx - ph[0], yy - ph[1]
+        u = dx * dirv[0] + dy * dirv[1]; v = dx * nrm_[0] + dy * nrm_[1]
+        uu = np.clip(u / Lp, 0, None)
+        # the dust tail: broad, curved a little, yellowish; the ion tail: narrow, straight, bluish
+        curve = 0.10 * Lp * uu ** 2
+        wd = 6 + 90 * uu ** 0.9
+        dust = np.exp(-((v - curve) / wd) ** 2) * np.exp(-uu * 2.4) * (u > 0)
+        ion = np.exp(-(v / (3 + 18 * uu)) ** 2) * np.exp(-uu * 1.6) * (u > 0) * (0.6 + 0.4 * np.sin(uu * 40 + v * 0.05) ** 2)
+        r2 = dx * dx + dy * dy
+        coma = np.exp(-r2 / (2 * 7.0 ** 2)) * 1.6 + np.exp(-r2 / (2 * 22.0 ** 2)) * 0.25
+        b = 0.12 * k
+        img += ((dust * 0.55)[..., None] * np.array([1.0, 0.92, 0.74], np.float32) + (ion * 0.35)[..., None] * np.array([0.62, 0.80, 1.0], np.float32)
+                + coma[..., None] * np.array([0.95, 1.0, 0.95], np.float32)) * b * skym[..., None]
+        lab['comet'] = list(ph)
+    return draw
+
+def shot_comet(t):
+    a0, a1 = T['comet'] - 0.5, T['zoom'] + 0.5
+    k = ease((t - a0) / (a1 - a0))
+    tt = CM_TT.AddDays(lerp(0.0, 14.0, k) / 1440)
+    hv = hor_matrix(tt) @ eqd_vec(*COMET_J2000); hal, haz = to_altaz(hv[None]); hal, haz = float(hal[0]), float(haz[0])
+    P = view(haz + lerp(6.0, 4.0, k), hal - lerp(11.0, 9.5, k), lerp(60.0, 56.0, k))
+    return frame_sky_land(t, tt, P, comet=comet_draw_factory(tt, ramp(t, a0, a0 + 1.5)), lamp=0.25)
+
+# ZOOM: the «star» in a telescope — Venus (gibbous) and Jupiter with its moons 2′ apart — then out to the town
+def disc(img, p, rpx, col, frac=1.0, lit_dir=(1.0, 0.0), bands=False, gain=1.0):
+    if p is None: return
+    x, y = p; R = int(rpx * 9 + 12)
+    x0, x1 = max(0, int(x - R)), min(W, int(x + R)); y0, y1 = max(0, int(y - R)), min(H, int(y + R))
+    if x1 <= x0 or y1 <= y0: return
+    yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+    dx, dy = (xx - x) / rpx, (yy - y) / rpx
+    r2 = dx * dx + dy * dy
+    inside = np.clip((1 - np.sqrt(r2)) * rpx + 0.5, 0, 1)
+    mu = np.sqrt(np.clip(1 - r2, 0, 1))
+    shade = 0.45 + 0.55 * mu
+    if frac < 0.999:
+        lx, ly = lit_dir; a = dx * lx + dy * ly
+        perp = -dx * ly + dy * lx
+        term = (2 * frac - 1) * np.sqrt(np.clip(1 - perp * perp, 0, 1))
+        shade = shade * np.clip((a - (-term)) * rpx * 0.5 + 0.5, 0, 1)
+    if bands: shade = shade * (0.85 + 0.15 * np.cos(dy * 9.0)) * (1 - 0.18 * np.exp(-((dy - 0.25) / 0.1) ** 2))
+    img[y0:y1, x0:x1] += (inside * shade * gain)[..., None] * np.asarray(col, np.float32)
+    halo = np.exp(-r2 / 3.0) * 0.025 * gain
+    img[y0:y1, x0:x1] += halo[..., None] * np.asarray(col, np.float32)
+
+def shot_zoom(t):
+    a0, a1 = T['zoom'] - 0.5, T['end'] + 0.5
+    tt = hook_tt(8.0)
+    zk = ease(min(1.0, max(0.0, (t - T['reveal']) / 4.4)))
+    fov = math.exp(lerp(math.log(0.30), math.log(46.0), zk))
+    vaz, val = body_altaz(AE.Body.Venus, tt); jaz, jal = body_altaz(AE.Body.Jupiter, tt)
+    caz, cal = (vaz + jaz) / 2, (val + jal) / 2
+    off = min(cal - 12.4, 0.33 * fov)
+    P = view(caz + (278.6 - caz) * min(1.0, off / max(1e-6, cal - 12.4)), cal - off, fov)
+    if fov < 20.0:
+        # the telescope view: a dark-blue field, the two discs, Jupiter's moons, faint stars
+        saz, salt = body_altaz(AE.Body.Sun, tt)
+        Dh = K.pixel_dirs(P, W // 4, H // 4)
+        img = cv2.resize(sky_radiance(Dh, salt, saz), (W, H), interpolation=cv2.INTER_LINEAR)
+        draw_stars(img, P, tt, 7.5, np.ones((H, W), np.float32))
+        kpx = (H / 2) / math.tan(math.radians(fov) / 2)
+        pv = px(P, vaz, val); pj = px(P, jaz, jal)
+        ps = px(P, saz, salt)
+        ld = (1.0, 0.0)
+        if ps is not None and pv is not None:
+            dv = np.array([ps[0] - pv[0], ps[1] - pv[1]]); dv = dv / (np.linalg.norm(dv) + 1e-9); ld = (float(dv[0]), float(dv[1]))
+        rv = max(1.0, kpx * math.radians(26.0 / 3600) / 2); rj = max(1.0, kpx * math.radians(34.0 / 3600) / 2)
+        g = min(1.0, (20.0 - fov) / 6.0)
+        disc(img, pv, rv, (1.6, 1.55, 1.45), frac=0.46, lit_dir=ld, gain=g * 0.75)
+        disc(img, pj, rj, (1.15, 1.02, 0.85), bands=True, gain=g * 0.26)
+        jm = AE.JupiterMoons(tt); gj = AE.GeoVector(AE.Body.Jupiter, tt, True)
+        M = hor_matrix(tt)
+        for mname in ('io', 'europa', 'ganymede', 'callisto'):
+            sv = getattr(jm, mname)
+            vv = np.array([gj.x + sv.x, gj.y + sv.y, gj.z + sv.z]); vv = vv / np.linalg.norm(vv)
+            al, az = to_altaz((M @ vv)[None])
+            glow_point(img, px(P, float(az[0]), float(al[0])), 5.3, (1.0, 0.97, 0.9), scale=1.0, k=g)
+        # crossfade into the wide landscape as the field opens
+        lab = {'venus': list(pv) if pv else None, 'jupiter': list(pj) if pj else None, 'fov': fov}
+        out = K.tone(img + K.soft_blur(np.clip(img - 0.4, 0, None), 4, 2) * 0.12, 6.5)
+        if fov > 8.0:
+            wide, lb = frame_sky_land(t, tt, P)
+            q = sm((fov - 8.0) / 12.0); out = out * (1 - q) + wide * q
+        return np.clip(out, 0, 1), lab
+    out, lab = frame_sky_land(t, tt, P)
+    lab['fov'] = fov
+    return out, lab
+
+def shot_end(t):
+    P = view(278.6, 12.4, 44.0)
+    return frame_sky_land(t, hook_tt(8.0 + (t - T['end']) * 0.2), P)
+
+def finish_land(t, img, P, L, tt, salt, saz):
+    """the land part of frame_sky_land for a sky image drawn elsewhere (SPIN)"""
+    top = sky_radiance(K.altaz_vec(np.linspace(0, 360, 24, endpoint=False), np.full(24, 45.0)), salt, saz).mean(axis=0)
+    Dz = K.altaz_vec(L['az'][::4, ::4], np.full_like(L['az'][::4, ::4], 1.0))
+    hz = cv2.resize(sky_radiance(Dz, salt, saz), (W, H), interpolation=cv2.INTER_LINEAR)
+    KIND, NZ, CAP = L['KIND'], L['NZ'], L['CAP']
+    soil = np.array([0.55, 0.46, 0.38], np.float32)
+    ground = (top[None, None, :] * (0.30 + 0.45 * NZ[..., None]) + hz * 0.16) * soil * np.where(L['DIST'] > 500, 0.72, 1.0)[..., None]
+    tree = top[None, None, :] * 0.10 * np.array([0.55, 0.65, 0.55], np.float32)
+    house = top[None, None, :] * (0.30 + 0.9 * CAP[..., None]) * np.array([0.80, 0.72, 0.60], np.float32)
+    land = np.where((KIND == 2)[..., None], tree, np.where((KIND == 3)[..., None], house, ground))
+    land = land + L['LIT'][..., None] * np.array([1.0, 0.58, 0.22], np.float32) * 0.9
+    skym = np.clip(1 - L['A'], 0, 1)
+    img = img * skym[..., None] + land * (1 - skym[..., None])
+    out = K.tone(img + K.soft_blur(np.clip(img - 0.12, 0, None), 4, 2) * 0.22, 6.5)
+    bl = cv2.GaussianBlur(out, (0, 0), 3.0)
+    out = np.clip(out + (out - bl) * 0.55, 0, 1)
+    return np.clip((out - 0.035) / 0.965, 0, 1) ** 1.08, {}
 
 def frame(t):
     act = [(a, b, f) for a, b, f in SHOTS if a <= t <= b]
@@ -274,7 +486,8 @@ def frame(t):
     if out is None: out = np.zeros((H, W, 3), np.float32)
     return Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8)), lab
 
-SHOTS = [(0.0, DUR + 1, shot_hook)]
+SHOTS = [(0.0, T['spin'] + 0.2, shot_hook), (T['spin'] - 0.4, T['js'] + 0.2, shot_spin), (T['js'] - 0.5, T['comet'] + 0.5, shot_js),
+         (T['comet'] - 0.5, T['zoom'] + 0.5, shot_comet), (T['zoom'] - 0.5, T['end'] + 0.5, shot_zoom), (T['end'] - 0.1, DUR + 1, shot_end)]
 
 def job(i):
     p = os.path.join(OUT, f'f_{i:05d}.jpg')
