@@ -294,7 +294,7 @@ def build():
     fa, fd = FIRE
     dd = DIST; daz = np.radians((az_cols[None, :] - fa))
     rr = np.sqrt(np.maximum(0, dd * dd + fd * fd - 2 * dd * fd * np.cos(daz)))
-    FL = (1 / (1 + (rr / 7.0) ** 2)) * ((KIND > 0) & (dd < 400)) * np.exp(-np.maximum(0, fd - dd) / 30)
+    FL = (1 / (1 + (rr / 7.0) ** 2)) * ((KIND > 0) & (dd < 400)) * np.exp(-np.maximum(0, fd - dd) / 30) * np.clip((40 - rr) / 18, 0, 1)
     fh = -fd * 0.06
     fire_alt = math.degrees(math.atan((fh + 0.3 - EYE) / fd))
     np.save(os.path.join(WK, 'fire.npy'), np.array([fa, fire_alt, fd]))

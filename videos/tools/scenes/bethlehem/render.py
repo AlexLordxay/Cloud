@@ -205,16 +205,20 @@ def frame_sky_land(t, tt, P, mlim=None, planets=True, moon=True, comet=None, sun
     land = land + (L['FL'] * fl)[..., None] * alb * np.array([0.55, 0.26, 0.08], np.float32) * 0.5
     # a thin mist in the valley under the town
     Dd = L['DIST']; vm = (np.clip((Dd - 90) / 250, 0, 1) * np.clip((1500 - Dd) / 500, 0, 1) * (L['KIND'] != 0)).astype(np.float32)[..., None]
-    land = land * (1 - 0.18 * vm) + hz * 0.18 * vm
-    fz = (1 - np.exp(-L['DIST'] / 9000.0))[..., None]
+    land = land * (1 - 0.06 * vm) + hz * 0.06 * vm
+    fz = (1 - np.exp(-L['DIST'] / 22000.0))[..., None]
     land = land * (1 - fz) + hz * 0.9 * fz
     lamp_c = np.array([1.0, 0.58, 0.22], np.float32)
     land = land + (L['LIT'] * lamp * (0.92 + 0.08 * math.sin(t * 5.3)))[..., None] * lamp_c * 0.9
     img = img * skym[..., None] + land * (1 - skym[..., None])
     fire_draw(img, P, t, salt)
-    lum = np.clip(img - 0.05, 0, None)
-    img = img + K.soft_blur(lum, 6, 2) * 0.35 + K.soft_blur(lum, 28, 4) * 0.25
+    lum = np.clip(img - 0.12, 0, None)
+    img = img + K.soft_blur(lum, 4, 2) * 0.22 + K.soft_blur(lum, 20, 4) * 0.06
     out = K.tone(img, expo)
+    # crisper: a little local contrast (unsharp mask) and a firmer black point
+    bl = cv2.GaussianBlur(out, (0, 0), 3.0)
+    out = np.clip(out + (out - bl) * 0.55, 0, 1)
+    out = np.clip((out - 0.035) / 0.965, 0, 1) ** 1.08
     yy, xx = np.ogrid[0:H, 0:W]
     v = 1 - 0.22 * (((xx - W / 2) / (W / 2)) ** 2 + ((yy - H * 0.55) / (H * 0.6)) ** 2)
     return np.clip(out * np.clip(v, 0.6, 1)[..., None], 0, 1), lab
@@ -251,7 +255,7 @@ def fire_draw(img, P, t, salt):
 def shot_hook(t):
     # 60 min after sunset: the Sun ~11° down, the «star» at ~24° in the west over the town
     k = ease(t / (T['spin'] + 0.6))
-    tt = t_2bc(lerp(40.0, 46.0, k))
+    tt = t_2bc(lerp(50.0, 55.0, k))
     P = view(lerp(278.0, 279.0, k), lerp(12.0, 12.5, k), lerp(46.0, 42.0, k))
     out, lab = frame_sky_land(t, tt, P)
     return out, lab
