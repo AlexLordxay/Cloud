@@ -104,13 +104,38 @@ def draw_stars(img, P, t, mlim, skymask, M=None, extra_rot=None):
     img += lay * skymask[..., None]
 
 def sky_radiance(D, salt, saz):
-    sky, alt_h, az_h = K.sky_radiance(D, salt, saz)
-    dz = np.abs((az_h - saz + 180) % 360 - 180)
-    dimw = math.exp(-max(0.0, -salt - 2.0) / 5.5)
-    glow = np.exp(-np.maximum(alt_h, 0) / 5.0) * np.exp(-(dz / 50.0) ** 2) * dimw
-    sky = sky * (0.55 + 0.45 * np.clip(1 - np.maximum(alt_h, 0) / 70, 0, 1))[..., None]      # a deeper blue overhead
-    return (sky + glow[..., None] * np.array([0.30, 0.12, 0.03], np.float32)
-            + (np.exp(-np.maximum(alt_h, 0) / 22.0) * np.exp(-(dz / 80.0) ** 2) * dimw)[..., None] * np.array([0.05, 0.045, 0.05], np.float32)).astype(np.float32)
+    """a twilight sky built for every direction (christmas/comp.py only painted the east): a deep blue overhead, a pale
+    glow over the set Sun — warm orange right at the horizon, yellowish above, a hint of turquoise where it meets the
+    blue — and the Earth's shadow with the Belt of Venus only on the side away from the Sun"""
+    alt = np.degrees(np.arcsin(np.clip(D[..., 2], -1, 1)))
+    az = np.degrees(np.arctan2(D[..., 0], D[..., 1])) % 360
+    dz = np.abs((az - saz + 180) % 360 - 180)
+    dep = max(0.0, -salt)
+    a = np.maximum(alt, 0.0)
+    f1 = math.exp(-max(0.0, dep - 3.0) / 5.2) + 0.03          # the whole sky dims as the Sun sinks
+    zen = np.array([0.0065, 0.0125, 0.034], np.float32)
+    low = np.array([0.016, 0.022, 0.040], np.float32)
+    kz = np.clip(a / 60.0, 0, 1)[..., None] ** 0.7
+    sky = (low * (1 - kz) + zen * kz) * f1
+    # the glow over the set Sun
+    f2 = math.exp(-max(0.0, dep - 1.0) / 4.8)
+    hgt = 3.0 + dep * 0.45                                     # the band lies lower as it fades
+    wid = 38.0 + dep * 2.0
+    g = np.exp(-a / hgt) * np.exp(-(dz / wid) ** 2) * f2
+    warm = np.exp(-a / (hgt * 0.45))[..., None]
+    col = np.array([0.30, 0.135, 0.040], np.float32) * warm + np.array([0.15, 0.13, 0.075], np.float32) * (1 - warm)
+    sky = sky + g[..., None] * col
+    halo = np.exp(-a / (hgt * 3.2)) * np.exp(-(dz / (wid * 1.8)) ** 2) * f2 * 0.45
+    sky = sky + halo[..., None] * np.array([0.030, 0.045, 0.048], np.float32)          # the turquoise transition
+    # the side away from the Sun: the Earth's shadow and a faint Belt of Venus
+    anti = np.clip((dz - 95.0) / 60.0, 0, 1)
+    if dep < 8.0:
+        sh_top = 0.9 * dep
+        belt = np.exp(-((a - (sh_top + 4.5)) / 4.0) ** 2) * anti * math.exp(-max(0.0, dep - 3.0) / 2.5)
+        sky = sky + belt[..., None] * np.array([0.040, 0.022, 0.030], np.float32)
+        shd = (1 / (1 + np.exp((a - sh_top) / 1.2)) * anti)[..., None]
+        sky = sky * (1 - 0.35 * shd) + np.array([0.010, 0.014, 0.030], np.float32) * 0.35 * shd * f1
+    return sky.astype(np.float32)
 
 # ---------------------------------------------------------------- the land (panorama)
 _PANO = None
@@ -128,7 +153,7 @@ def land_layers(P, D):
     def rm(k, inter=cv2.INTER_LINEAR, border=0.0):
         return cv2.remap(Pn[k], mx, my, inter, borderMode=cv2.BORDER_REPLICATE if k in ('KIND', 'DIST', 'NZ') else cv2.BORDER_CONSTANT, borderValue=border)
     A = np.where(alt < ALT0_, 1.0, rm('A'))
-    return dict(A=A, KIND=rm('KIND', cv2.INTER_NEAREST), DIST=rm('DIST', cv2.INTER_NEAREST), NZ=rm('NZ'), CAP=rm('CAP'), LIT=rm('LIT'), alt=alt, az=azp)
+    return dict(A=A, KIND=rm('KIND', cv2.INTER_NEAREST), DIST=rm('DIST', cv2.INTER_NEAREST), NZ=rm('NZ'), CAP=rm('CAP'), LIT=rm('LIT'), FL=rm('FL'), alt=alt, az=azp)
 
 def frame_sky_land(t, tt, P, mlim=None, planets=True, moon=True, comet=None, sun_override=None, star_rot=None, lamp=1.0, expo=6.5, zoom_points=None):
     """one landscape frame: the sky of Astronomy-Engine time tt seen through view P"""
@@ -165,18 +190,28 @@ def frame_sky_land(t, tt, P, mlim=None, planets=True, moon=True, comet=None, sun
     hz = cv2.resize(sky_radiance(Dz, salt, saz), (W, H), interpolation=cv2.INTER_LINEAR)
     KIND, NZ, CAP = L['KIND'], L['NZ'], L['CAP']
     soil = np.array([0.55, 0.46, 0.38], np.float32)
-    ground = (top[None, None, :] * (0.30 + 0.45 * NZ[..., None]) + hz * 0.16) * soil + (wg[None, None, :] * CAP[..., None] * 0.6)
-    tree = top[None, None, :] * 0.10 * np.array([0.55, 0.65, 0.55], np.float32) + (top + wg * 0.6)[None, None, :] * CAP[..., None] * 0.22
+    ground = (top[None, None, :] * (0.30 + 0.45 * NZ[..., None]) + hz * 0.16) * soil * np.where(L['DIST'] > 500, 0.72, 1.0)[..., None] + (wg[None, None, :] * CAP[..., None] * 0.6)
+    tree = top[None, None, :] * 0.10 * np.array([0.55, 0.65, 0.55], np.float32) + (top + wg * 0.6)[None, None, :] * CAP[..., None] * 0.07
     stone = np.array([0.80, 0.72, 0.60], np.float32)
     house = top[None, None, :] * (0.30 + 0.9 * CAP[..., None]) * stone + wg[None, None, :] * CAP[..., None] * 0.35
     far = top[None, None, :] * 0.25 * np.array([0.6, 0.6, 0.65], np.float32)
-    rock = top[None, None, :] * (0.22 + 0.5 * CAP[..., None]) * np.array([0.7, 0.65, 0.6], np.float32)
-    land = np.where((KIND == 2)[..., None], tree, np.where((KIND == 3)[..., None], house, np.where((KIND == 4)[..., None], far, np.where((KIND == 5)[..., None], rock, ground))))
+    rock = top[None, None, :] * (0.34 + 0.45 * CAP[..., None]) * np.array([0.70, 0.67, 0.62], np.float32)
+    wool = top[None, None, :] * (0.32 + 0.4 * CAP[..., None]) * np.array([0.82, 0.78, 0.72], np.float32)
+    land = np.where((KIND == 2)[..., None], tree, np.where((KIND == 3)[..., None], house, np.where((KIND == 4)[..., None], far,
+           np.where((KIND == 5)[..., None], rock, np.where((KIND == 6)[..., None], wool, ground)))))
+    # the shepherds' fire lights the ground, the stones and the sheep round it
+    fl = 0.85 + 0.15 * math.sin(t * 13.1) * math.sin(t * 7.7 + 1.0)
+    alb = np.where((KIND == 6)[..., None], 0.8, np.where((KIND == 2)[..., None], 0.25, 0.55))
+    land = land + (L['FL'] * fl)[..., None] * alb * np.array([0.55, 0.26, 0.08], np.float32) * 0.5
+    # a thin mist in the valley under the town
+    Dd = L['DIST']; vm = (np.clip((Dd - 90) / 250, 0, 1) * np.clip((1500 - Dd) / 500, 0, 1) * (L['KIND'] != 0)).astype(np.float32)[..., None]
+    land = land * (1 - 0.18 * vm) + hz * 0.18 * vm
     fz = (1 - np.exp(-L['DIST'] / 9000.0))[..., None]
     land = land * (1 - fz) + hz * 0.9 * fz
     lamp_c = np.array([1.0, 0.58, 0.22], np.float32)
     land = land + (L['LIT'] * lamp * (0.92 + 0.08 * math.sin(t * 5.3)))[..., None] * lamp_c * 0.9
     img = img * skym[..., None] + land * (1 - skym[..., None])
+    fire_draw(img, P, t, salt)
     lum = np.clip(img - 0.05, 0, None)
     img = img + K.soft_blur(lum, 6, 2) * 0.35 + K.soft_blur(lum, 28, 4) * 0.25
     out = K.tone(img, expo)
@@ -184,11 +219,39 @@ def frame_sky_land(t, tt, P, mlim=None, planets=True, moon=True, comet=None, sun
     v = 1 - 0.22 * (((xx - W / 2) / (W / 2)) ** 2 + ((yy - H * 0.55) / (H * 0.6)) ** 2)
     return np.clip(out * np.clip(v, 0.6, 1)[..., None], 0, 1), lab
 
+_FIRE = None
+def fire_draw(img, P, t, salt):
+    """the shepherds' fire: a small flickering flame, its glow, and a thin smoke rising and drifting (screen space)"""
+    global _FIRE
+    if _FIRE is None: _FIRE = np.load(os.path.join(WORK, 'fire.npy'))
+    az, alt, d = _FIRE
+    p = px(P, az, alt)
+    if p is None or not (-100 < p[0] < W + 100 and -100 < p[1] < H + 100): return
+    k = (H / 2) / math.tan(math.radians(P['fov']) / 2)
+    s = k * 0.8 / d                                   # pixels per metre at the fire
+    x, y = p
+    fl = 0.8 + 0.2 * math.sin(t * 17.0) * math.sin(t * 9.3 + 0.5)
+    yy, xx = np.ogrid[0:H, 0:W]
+    dx = (xx - x) / max(1.0, s); dy = (yy - y) / max(1.0, s)
+    flame = np.exp(-(dx / 0.35) ** 2 - ((dy + 0.35) / 0.55) ** 2) * (dy < 0.3)
+    glow = np.exp(-(dx ** 2 + dy ** 2) / (2 * 2.5 ** 2))
+    img += (flame * 3.0 * fl)[..., None] * np.array([1.0, 0.62, 0.22], np.float32) + (glow * 0.10 * fl)[..., None] * np.array([1.0, 0.5, 0.15], np.float32)
+    # smoke: puffs rising, widening, drifting with a light wind to the left
+    for j in range(14):
+        ph = ((t * 0.18 + j / 14.0) % 1.0)
+        hm = 0.6 + ph * 9.0
+        cx = x - s * (ph ** 1.4) * 3.5 + s * 0.3 * math.sin(t * 0.7 + j)
+        cy = y - s * hm
+        rad = s * (0.35 + ph * 1.6)
+        a = 0.05 * (1 - ph) ** 1.5
+        sm_ = np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * rad * rad)) * a
+        img += sm_[..., None] * np.array([0.05, 0.05, 0.06], np.float32) * (1 + 3 * math.exp(-ph * 6))
+
 # ---------------------------------------------------------------- shots
 def shot_hook(t):
     # 60 min after sunset: the Sun ~11° down, the «star» at ~24° in the west over the town
     k = ease(t / (T['spin'] + 0.6))
-    tt = t_2bc(lerp(52.0, 58.0, k))
+    tt = t_2bc(lerp(40.0, 46.0, k))
     P = view(lerp(278.0, 279.0, k), lerp(12.0, 12.5, k), lerp(46.0, 42.0, k))
     out, lab = frame_sky_land(t, tt, P)
     return out, lab

@@ -78,6 +78,31 @@ def shrub_sprite(seed, Hs=200):
     t = a * np.clip(h / np.maximum(prof, 1e-3) - 0.6, 0, 1) * 0.5
     return cv2.GaussianBlur(a, (0, 0), 1.0), cv2.GaussianBlur(t, (0, 0), 1.0)
 
+def sheep_sprite(seed, Hs=120):
+    """a sheep side-on: a woolly oval body, a small head, thin legs"""
+    r = np.random.default_rng(seed + 90)
+    Ws = int(Hs * 1.7)
+    A = Image.new('L', (Ws, Hs), 0); d = ImageDraw.Draw(A)
+    bw, bh = Ws * 0.62, Hs * 0.48; bx, by = Ws * 0.18, Hs * 0.18
+    for k in range(40):
+        x = bx + r.uniform(0, bw); y = by + r.uniform(0, bh); rr = Hs * r.uniform(0.08, 0.14)
+        d.ellipse([x - rr, y - rr, x + rr, y + rr], fill=255)
+    hx = Ws * (0.86 if r.random() < 0.5 else 0.10); d.ellipse([hx - Hs * 0.1, Hs * 0.22, hx + Hs * 0.1, Hs * 0.44], fill=200)
+    for lx in (0.28, 0.4, 0.62, 0.74):
+        d.line([(Ws * lx, by + bh), (Ws * lx, Hs * 0.98)], fill=180, width=max(1, int(Hs * 0.04)))
+    a = np.asarray(A, np.float32) / 255
+    return a, a * 0.6
+
+def stone_sprite(seed, Hs=160):
+    r = np.random.default_rng(seed + 130)
+    Ws = int(Hs * r.uniform(1.2, 1.9))
+    yy, xx = np.mgrid[0:Hs, 0:Ws].astype(np.float32)
+    x = (xx - Ws / 2) / (Ws / 2); h = 1 - yy / Hs
+    prof = np.clip(1 - np.abs(x) ** r.uniform(1.6, 3.0), 0, 1) ** 0.5 * (1 + 0.08 * np.sin(xx * 0.4 + seed))
+    a = (h < prof).astype(np.float32)
+    t = a * np.clip(h / np.maximum(prof, 1e-3) - 0.55, 0, 1) * 0.9
+    return cv2.GaussianBlur(a, (0, 0), 0.8), cv2.GaussianBlur(t, (0, 0), 0.8)
+
 def house_sprite(seed, Hs=500):
     """a flat-roofed stone house seen from the east: the face towards us, a darker side, a parapet, small openings;
     returns alpha, tops (lighter stone), lamp light (doors/windows lit in some)"""
@@ -193,6 +218,8 @@ def build():
     cypr = [cypress_sprite(s) for s in range(4)]
     houses = [house_sprite(s) for s in range(24)]
     shrubs = [shrub_sprite(s) for s in range(8)]
+    sheep = [sheep_sprite(s) for s in range(6)]
+    stones = [stone_sprite(s) for s in range(10)]
     items = []
     # the town on the ridge (west): houses packed along the crest, climbing the slope, a few cypresses between
     rid = lambda az: (float(np.interp(az, az_cols, ridge_d)), float(np.interp(az, az_cols, ridge_h)))
@@ -230,6 +257,17 @@ def build():
         f = r.uniform(0.12, 0.92); d = lerp_(170, d0 * 0.95, f)
         hb = lerp_(-14, h0 - 4, f ** 0.8)
         items.append(('olive', az, d, hb, r.uniform(3.5, 6.0)))
+    FIRE = (286.5, 118.0)                                             # the shepherds' fire (az, distance) on the slope
+    # the shepherds' flock round the fire
+    for k in range(22):
+        items.append(('sheep', FIRE[0] + r.uniform(-4.5, 2.5), FIRE[1] + r.uniform(-10, 22), None, r.uniform(0.6, 0.8)))
+    # a dry-stone terrace wall across the foreground
+    path = [(232.0, 36.0), (248.0, 26.0), (262.0, 21.0), (276.0, 20.0), (290.0, 23.0), (306.0, 30.0), (322.0, 42.0)]
+    for (a0, d0), (a1, d1) in zip(path, path[1:]):
+        for q in np.linspace(0, 1, 60, endpoint=False):
+            items.append(('stone', a0 + (a1 - a0) * q + r.normal(0, 0.15), d0 + (d1 - d0) * q + r.normal(0, 0.3), None, r.uniform(0.35, 0.8)))
+    for k in range(260):                                             # loose stones close by
+        items.append(('stone', r.uniform(0, 360), 6 + r.random() ** 1.3 * 60, None, r.uniform(0.12, 0.45)))
     items.sort(key=lambda q: -q[2])
     for kind, az, d, base_h, size in items:
         if base_h is None:
@@ -241,13 +279,26 @@ def build():
         elif kind == 'olive':
             a, c = olives[r.integers(0, len(olives))]
             paste(a, c, None, az, foot, top, d, 2, r.uniform(0.85, 1.2))
+        elif kind == 'sheep':
+            a, c = sheep[r.integers(0, len(sheep))]
+            paste(a, c, None, az, foot, top, d, 6, r.uniform(0.9, 1.1))
+        elif kind == 'stone':
+            a, c = stones[r.integers(0, len(stones))]
+            paste(a, c, None, az, foot, top, d, 5, r.uniform(0.8, 1.4))
         elif kind == 'shrub':
             a, c = shrubs[r.integers(0, len(shrubs))]
-            paste(a, c, None, az, foot, top, d, 2 if r.random() < 0.7 else 5, r.uniform(0.8, 1.6))
+            paste(a, c * 0.35, None, az, foot, top, d, 2 if r.random() < 0.8 else 5, r.uniform(0.8, 1.6))
         else:
             a, c = cypr[r.integers(0, len(cypr))]
             paste(a, c, None, az, foot, top, d, 2, r.uniform(0.8, 1.2))
-    np.savez_compressed(os.path.join(WK, 'pano.npz'), A=A.astype(np.float16), KIND=KIND, DIST=DIST.astype(np.float32),
+    fa, fd = FIRE
+    dd = DIST; daz = np.radians((az_cols[None, :] - fa))
+    rr = np.sqrt(np.maximum(0, dd * dd + fd * fd - 2 * dd * fd * np.cos(daz)))
+    FL = (1 / (1 + (rr / 7.0) ** 2)) * ((KIND > 0) & (dd < 400)) * np.exp(-np.maximum(0, fd - dd) / 30)
+    fh = -fd * 0.06
+    fire_alt = math.degrees(math.atan((fh + 0.3 - EYE) / fd))
+    np.save(os.path.join(WK, 'fire.npy'), np.array([fa, fire_alt, fd]))
+    np.savez_compressed(os.path.join(WK, 'pano.npz'), FL=FL.astype(np.float16), A=A.astype(np.float16), KIND=KIND, DIST=DIST.astype(np.float32),
                         NZ=NZ.astype(np.float16), CAP=CAP.astype(np.float16), LIT=LIT.astype(np.float16),
                         meta=np.array([AZ0, AZSPAN, ALT0, ALT1, RES]))
     prev = np.clip(A * (0.15 + 0.25 * (KIND == 1) * NZ + 0.5 * CAP + 0.1 * (KIND == 4)) + LIT, 0, 1)
