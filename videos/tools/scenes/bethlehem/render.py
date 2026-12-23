@@ -202,7 +202,7 @@ def frame_sky_land(t, tt, P, mlim=None, planets=True, moon=True, comet=None, sun
     # the shepherds' fire lights the ground, the stones and the sheep round it
     fl = 0.85 + 0.15 * math.sin(t * 13.1) * math.sin(t * 7.7 + 1.0)
     alb = np.where((KIND == 6)[..., None], 0.8, np.where((KIND == 2)[..., None], 0.25, 0.55))
-    land = land + (L['FL'] * fl)[..., None] * alb * np.array([0.55, 0.26, 0.08], np.float32) * 0.22
+    land = land + (L['FL'] * fl)[..., None] * alb * np.array([0.55, 0.26, 0.08], np.float32) * 0.11
     # a thin mist in the valley under the town
     Dd = L['DIST']; vm = (np.clip((Dd - 90) / 250, 0, 1) * np.clip((1500 - Dd) / 500, 0, 1) * (L['KIND'] != 0)).astype(np.float32)[..., None]
     land = land * (1 - 0.06 * vm) + hz * 0.06 * vm
@@ -239,7 +239,7 @@ def fire_draw(img, P, t, salt):
     dx = (xx - x) / max(1.0, s); dy = (yy - y) / max(1.0, s)
     flame = np.exp(-(dx / 0.35) ** 2 - ((dy + 0.35) / 0.55) ** 2) * (dy < 0.3)
     glow = np.exp(-(dx ** 2 + dy ** 2) / (2 * 2.5 ** 2))
-    img += (flame * 1.1 * fl)[..., None] * np.array([1.0, 0.60, 0.22], np.float32) + (glow * 0.035 * fl)[..., None] * np.array([1.0, 0.5, 0.15], np.float32)
+    img += (flame * 0.55 * fl)[..., None] * np.array([1.0, 0.60, 0.22], np.float32) + (glow * 0.0175 * fl)[..., None] * np.array([1.0, 0.5, 0.15], np.float32)
     # smoke: puffs rising, widening, drifting with a light wind to the left
     for j in range(14):
         ph = ((t * 0.18 + j / 14.0) % 1.0)
