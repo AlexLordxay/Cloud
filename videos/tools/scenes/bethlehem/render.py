@@ -282,13 +282,34 @@ def shot_spin(t):
     D = K.pixel_dirs(P, W, H); L = land_layers(P, D); skym = np.clip(1 - L['A'], 0, 1)
     img = sky.copy()
     M = hor_matrix(tt)
-    q0 = min(1.0, max(0.0, k)); dq = 0.045
-    for j in range(10):
-        q = max(0.0, q0 - dq * j / 9.0)
+    q0 = min(1.0, max(0.0, k)); dq = 0.03
+    # continuous star trails: each star's path over the last dq of the spin, drawn as an anti-aliased polyline,
+    # brightest at its head (as a long exposure that keeps going)
+    C = catalog_vecs(); hv0 = C['v'] @ M.T
+    sel = C['mag'] < 5.0
+    hv0 = hv0[sel]; mags = C['mag'][sel]; cols = C['rgb'][sel]
+    NS = 14
+    pts = []
+    for j in range(NS):
+        q = max(0.0, q0 - dq * j / (NS - 1))
         R = rot_about(pole, -ang(q))
-        tmp = np.zeros_like(img)
-        draw_stars(tmp, P, tt, 5.2, skym, M=M, extra_rot=R)
-        img += tmp * (3.0 if j == 0 else 1.3)
+        hv = hv0 @ R.T
+        alt, az = to_altaz(hv)
+        V = K.altaz_vec(az, alt); x, y, z = K.project(P, W, H, V)
+        pts.append((x, y, z, alt))
+    lay = np.zeros((H, W, 3), np.float32)
+    for i in range(len(mags)):
+        b = 10 ** (-0.4 * (mags[i] - 1.0)) * 0.09 * 1.4
+        if b < 0.002: continue
+        for j in range(NS - 1):
+            x0, y0, z0, a0_ = pts[j][0][i], pts[j][1][i], pts[j][2][i], pts[j][3][i]
+            x1, y1, z1, a1_ = pts[j + 1][0][i], pts[j + 1][1][i], pts[j + 1][2][i], pts[j + 1][3][i]
+            if z0 <= 0 or z1 <= 0 or a0_ < 0.3 or a1_ < 0.3: continue
+            if not (-50 < x0 < W + 50 and -50 < y0 < H + 50): continue
+            w_ = (1 - j / (NS - 1)) ** 1.5
+            cv2.line(lay, (int(x0 * 8), int(y0 * 8)), (int(x1 * 8), int(y1 * 8)), tuple(float(v) for v in cols[i] * b * (0.35 + 0.65 * w_)), 2, cv2.LINE_AA, 3)
+    lay = cv2.GaussianBlur(lay, (0, 0), 0.8) * 1.6 + K.soft_blur(lay, 4, 2) * 0.5
+    img += lay * skym[..., None]
     out, lab = finish_land(t, img, P, L, tt, salt - 7.0 * math.sin(math.pi * min(1.0, k)), saz)
     lab['year'] = lerp(2026.0, -6.0, ease(min(1.0, max(0.0, (t - T['spin']) / (T['js'] - T['spin'] - 0.6)))))
     return out, lab
@@ -413,7 +434,7 @@ def shot_zoom(t):
     fov = math.exp(lerp(math.log(0.30), math.log(46.0), zk))
     vaz, val = body_altaz(AE.Body.Venus, tt); jaz, jal = body_altaz(AE.Body.Jupiter, tt)
     caz, cal = (vaz + jaz) / 2, (val + jal) / 2
-    off = min(cal - 12.4, 0.33 * fov)
+    off = min(cal - 12.4, 0.30 * fov * sm(zk * 1.6))
     P = view(caz + (278.6 - caz) * min(1.0, off / max(1e-6, cal - 12.4)), cal - off, fov)
     if fov < 20.0:
         # the telescope view: a dark-blue field, the two discs, Jupiter's moons, faint stars
