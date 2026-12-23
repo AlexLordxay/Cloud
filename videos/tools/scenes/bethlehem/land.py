@@ -150,7 +150,7 @@ def build():
     # the near slope: the ground in front falls away (the valley between us and the town); terraces as bands
     near_d = np.where(wmask > 0.3, 160.0, 260.0)
     near_h = np.where(wmask > 0.3, -14 + 3 * wave(3, 5, 4.0, 0.4), -6 + 4 * wave(3, 4, 4.4, 1.3))
-    layer(h2alt(near_h, near_d), near_d, 1, 0.9, cap_band=0.05)
+    layer(h2alt(near_h, near_d), near_d, 1, 0.9)
     # the ground right round us
     g = alt_rows < -0.3
     gd = EYE / np.tan(np.radians(np.clip(-alt_rows, 0.3, 89)))
@@ -225,9 +225,11 @@ def build():
     for k in range(1400):                                            # low shrubs (thorny burnet, sage) and boulders
         az = r.uniform(0, 360); d = 28 + (r.random() ** 1.5) * 900
         items.append(('shrub', az, d, None, r.uniform(0.35, 0.9)))
-    for k in range(900):                                             # the far slope below the town: scrub and stones
-        az = r.uniform(252, 304); d = r.uniform(280, 880)
-        items.append(('shrub', az, d, None, r.uniform(0.6, 1.4)))
+    for k in range(520):                                             # the far slope below the town: olive groves on terraces
+        az = r.uniform(252, 304); d0, h0 = rid(az % 360)
+        f = r.uniform(0.12, 0.92); d = lerp_(170, d0 * 0.95, f)
+        hb = lerp_(-14, h0 - 4, f ** 0.8)
+        items.append(('olive', az, d, hb, r.uniform(3.5, 6.0)))
     items.sort(key=lambda q: -q[2])
     for kind, az, d, base_h, size in items:
         if base_h is None:
