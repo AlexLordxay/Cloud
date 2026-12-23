@@ -1,4 +1,29 @@
-{"title": "Віфлеємська зоря: що бачили волхви?", "duration": 55.0, "fps": 30, "width": 1080, "height": 1920,
- "times": {"spin": 2.55, "js": 8.5, "comet": 21.45, "zoom": 33.85, "reveal": 41.5, "end": 47.9},
- "audio": {"music": "cinematic"},
- "narration": {"file": "voice_raw.mp3", "level": 1.0, "parts": [[0.0, 51.41, 0.4]]}}
+{
+  "title": "Віфлеємська зоря: що бачили волхви?",
+  "duration": 55.0,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "times": {
+    "spin": 2.55,
+    "js": 8.5,
+    "comet": 21.45,
+    "zoom": 33.85,
+    "reveal": 41.5,
+    "end": 47.9
+  },
+  "audio": {
+    "music": "cinematic"
+  },
+  "narration": {
+    "file": "voice_fixed.mp3",
+    "level": 1.0,
+    "parts": [
+      [
+        0.0,
+        49.6,
+        0.4
+      ]
+    ]
+  }
+}
