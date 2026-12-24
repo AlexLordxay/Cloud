@@ -66,7 +66,7 @@ if __name__ == '__main__':
         with Pool(4) as pool:
             for q, i in enumerate(pool.imap_unordered(job, range(n))):
                 if q % 90 == 0: print(q, '/', n, flush=True)
-        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-framerate', '30', '-i', os.path.join(_out(), 'f_%05d.jpg'), '-i', os.path.join(TOOLS, 'work', 'firststar', 'audio.wav'),
-                        '-filter_complex', f'[1:a]atrim=0:{DUR},loudnorm=I=-16:TP=-1.5,afade=t=in:d=0.6,afade=t=out:st={DUR - 1.6}:d=1.6[a]', '-map', '0:v', '-map', '[a]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18',
+        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-framerate', '30', '-i', os.path.join(_out(), 'f_%05d.jpg'), '-i', os.path.join(HERE, '..', 'christmas_music_draft.mp3'),
+                        '-filter_complex', f'[1:a]atrim=59.97:{59.97 + DUR},asetpts=PTS-STARTPTS,treble=g=8:f=3500,loudnorm=I=-14:TP=-1.5,afade=t=in:d=0.12,afade=t=out:st={DUR - 2.2}:d=2.2[a]', '-map', '0:v', '-map', '[a]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18',
                         '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-movflags', '+faststart', '-t', str(DUR), os.path.join(HERE, 'firststar_today.mp4')], check=True)
         print('mp4')
