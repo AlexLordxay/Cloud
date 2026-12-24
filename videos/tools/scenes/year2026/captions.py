@@ -97,7 +97,7 @@ def odometer(img, v0, v1, cy, H_, size=84, alpha=1.0, digits=None, fill=SUN_C):
             return b + max(0.0, (low - 9.9) * 10)
         a, b = pos(v0), pos(v1)
         m = 8 if b - a > 0.05 else 1
-        if b - a > 0.9: b = math.floor(b); a, m = b - 0.12, 5          # too fast to follow: the digits flicker, still legible
+        if b - a > 0.12: b = math.floor(b) + 0.045; a, m = b - 0.09, 5          # too fast to follow: the digits flicker, still legible
         acc = np.zeros((h, w), np.float32)
         for j in range(m):
             y = ((a + (b - a) * (j + 0.5) / m) % 10) * h; i = int(y); fr = y - i
@@ -147,13 +147,15 @@ def DRAW(img, t, H_):
         odometer(img, turn(t - dt * 0.6), turn(t), 330, H_, 96, al, 3)
         _text(img, (540, 428), 'мільйонів років', small, GREY, alpha=al)
     # the ledger
-    rows = [('обертання Землі', '9,4 млн км'), ('навколо Сонця', '939 млн км'), ('навколо центру Галактики', '7,3 млрд км'), ('рух самої Галактики', '…')]
+    rows = [('обертання Землі', '9,4 млн км'), ('навколо Сонця', '939 млн км'), ('навколо центру Галактики', '7,3 млрд км')]
     fl, fv = f('Commissioner.ttf', 38, 500), f('Commissioner.ttf', 40, 700)
     for i, (a, b) in enumerate(rows):
         al = _fade(t, 41.45 + i * 0.42, 44.55, 0.3)
         if al > 0:
             y = 318 + i * 68; dx = int(26 * (1 - _sm((t - 41.45 - i * 0.42) / 0.4)))
             _text(img, (150 - dx, y), a, fl, (232, 236, 245), 'lm', al, blur=6); _text(img, (930 + dx, y), b, fv, SUN_C, 'rm', al, blur=6)
+    al = _fade(t, 42.9, 44.55, 0.3)
+    if al > 0: _text(img, (540, 318 + 3 * 68 + 8), '+ рух самої Галактики', fv, SUN_C, alpha=al, blur=6)
     # all the motions together
     al = _fade(t, 44.75, 47.2)
     if al > 0:
@@ -163,12 +165,12 @@ def DRAW(img, t, H_):
     odo(lambda q: KM_ALL * (1 - (1 - min(1.0, max(0.0, (q - 47.3) / 1.35))) ** 3), 47.3, 49.75, 'км за 2026 рік', digits=11)
     # the place
     al = _fade(t, 49.95, 52.85)
-    if al > 0: _text(img, (540, 318), '1 січня 2026', f('Unbounded.ttf', 54, 600), SUN_C, alpha=al); _text(img, (540, 392), '00:00', f('Unbounded.ttf', 40, 500), GREY, alpha=al)
+    if al > 0: _text(img, (540, 590), '1 січня 2026', f('Unbounded.ttf', 58, 600), SUN_C, alpha=al); _text(img, (540, 668), '00:00', f('Unbounded.ttf', 42, 500), GREY, alpha=al)
     x = max(0.0, _lab(t).get('x', 0.0)); x0 = max(0.0, _lab(t - dt).get('x', 0.0))
     al = _fade(t, 53.25, 57.55)
     if al > 0:
-        odometer(img, min(KM_ALL, x0 * 6371), min(KM_ALL, x * 6371), 330, H_, 84, al, 11)
-        _text(img, (540, 422), 'км звідси до Землі', small, GREY, alpha=al)
+        odometer(img, min(KM_ALL, x0 * 6371), min(KM_ALL, x * 6371), 600, H_, 84, al)
+        _text(img, (540, 692), 'км звідси до Землі', small, GREY, alpha=al)
         P = _lab(t).get('place')
         if P:
             a2 = _fade(t, 53.7, 57.4, 0.6); lay = Image.new('RGBA', img.size, (0, 0, 0, 0)); d = ImageDraw.Draw(lay)

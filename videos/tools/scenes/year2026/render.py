@@ -146,7 +146,9 @@ def shot_a(t):
     E_ = lambda: earth(img, c, E, A_G, A_S, km=RE, night_k=4.2, ml=0.024, det=0.0 if W < 1000 * RES else 0.5, **EARTH)
     if a_x(t) > 0:
         E_()
-        thread(img, c, P, 0.7 * th * np.clip((far - 1.2) / 3.0, 0, 1) * np.exp(-(a_x(t) - xs) / (4 + a_x(t) * 0.9)), sig=1.15, halo=0.10, occ=[(E, 0.999)])
+        z = np.maximum(P @ c[1], 0.05); off = c[4] / PX * A_B * (1 / z - 1 / max(0.2, float(E @ c[1])))        # px from the globe's centre: fade before the title
+        cut = 1 - np.clip((off - 180) / 260, 0, 1); cut = cut * cut * (3 - 2 * cut)
+        thread(img, c, P, 0.8 * th * cut * np.clip((far - 1.2) / 3.0, 0, 1) * np.exp(-(a_x(t) - xs) / (4 + a_x(t) * 0.9)), sig=1.15, halo=0.10, occ=[(E, 0.999)])
     else: E_()
     M_ = E + A_M
     x, y, z = project(c, M_)
@@ -320,7 +322,7 @@ def shot_c(t):
     sun_at(img, c, pos=np.zeros(3), ang=0.00465 / d, gain=lerp(1.5, 0.62, k), disc=60, occ=(E, RE / KMAU), size=lerp(1.25, 0.8, k))
     if L < 0.02:
         # the globe turns too: a day is 1/40 s here, so it is shown turning slowly
-        earth(img, c, E, 0.4 + (t - C_0) * 0.35, lit, km=KMAU, **EARTH)
+        earth(img, c, E, 0.4 + (t - C_0) * 0.35, lit, km=KMAU, night_k=4.2, ml=0.034, **EARTH)
     g = ramp(L, 0.0015, 0.012)
     if g > 0:
         x, y, z = project(c, E); points(img, x, y, 2.6 * PX, np.array([[0.50, 0.72, 1.0]]) * 5 * g); points(img, x, y, 10 * PX, np.array([[0.40, 0.62, 1.0]]) * 0.35 * g)
@@ -394,7 +396,7 @@ def shot_d(t):
     psi = 2 * math.pi * d_turn(t)                                         # clockwise from the north
     R = rz(psi); cr = (R @ c[0], R @ c[1], R @ c[2], R @ c[3], c[4])        # the camera in the turning disc
     vg = ramp(l, -1.6, -0.8)
-    if vg > 0: G.volume(img, cr, gal_gain(L) * vg, 2.2, scale=0.6, soft=float(np.interp(l, [-0.4, 0.5, 1.0], [2.4, 1.2, 0.0])))
+    if vg > 0: G.volume(img, cr, gal_gain(L) * vg, 2.2, scale=0.6, soft=float(np.interp(l, [-0.4, 0.5, 1.0], [2.4, 1.2, 0.0])), hide=16.0 * fg)
     G.stars(img, cr, gain=ramp(l, -1.6, -0.5) * float(np.interp(l, [-1, 0, 1.0, 1.55], [0.02, 0.05, 0.35, 0.9])), local=0.16 * ramp(l, -6.4, -4.4) * (1 - ramp(l, -0.6, 0.7)))
     sun = rz(-psi) @ G.SUNG
     # the Solar System shrinking to a spark
@@ -434,7 +436,7 @@ def shot_e(t):
     draw_field(img, c, 0.55, shift=fl)
     # its road
     x = np.linspace(0, 1, 260); P = -GV[None] * (x[:, None] * min(420.0, 5 + 70.0 * s * s))
-    G.volume(img, c, 1.05, 2.2, scale=0.6)
+    G.volume(img, c, 1.05, 2.2, scale=0.6, hide=16.0)
     G.stars(img, c, gain=float(np.interp(D, [36, 104], [0.9, 2.2])), local=0)
     thread(img, c, P, 0.75 * ramp(t, E_0 + 0.3, E_0 + 1.2) * (1 - x) ** 1.3 * np.clip(x * 30, 0, 1), sig=1.6, halo=0.16)
     psi = 0; sun = G.SUNG
@@ -573,6 +575,7 @@ def nsub(f, t):
                 P = d * (b_ - math.sqrt(D)) - E
                 x0, y0, _ = project(c0, P + E0); x1, y1, _ = project(c1, P + E1); mv = max(mv, float(np.hypot(x1 - x0, y1 - y0)[0]) / PX)
         return int(min(26, max(1, mv / 2.6)))
+    if f is shot_m and M_0 + 0.32 < t < M_0 + 0.8: return 14
     if f is shot_m: return 6 if M_0 + 0.8 < t < M_0 + 2.2 else 1
     if f is shot_f:
         if f_x(t) > 9: return 1

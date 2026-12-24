@@ -136,7 +136,7 @@ def k_gal(out, o, f, r, u, k, arms, armsb, smo, dust, env, N3, RD, gain, tau, ji
                 if T0 < 0.01: break
             out[j, i, 0] = out[j, i, 0] * T0 + c0 * gain; out[j, i, 1] = out[j, i, 1] * T1 + c1 * gain; out[j, i, 2] = out[j, i, 2] * T2 + c2 * gain
 
-def volume(img, c, gain=1.0, tau=1.0, scale=0.5, jit=0, soft=0.0):
+def volume(img, c, gain=1.0, tau=1.0, scale=0.5, jit=0, soft=0.0, hide=0.0):
     """adds the galaxy (camera in the map frame, kpc); marched at scale of the frame"""
     o, f, r, u, k = c
     w, h = int(W * scale), int(H * scale)
@@ -145,7 +145,9 @@ def volume(img, c, gain=1.0, tau=1.0, scale=0.5, jit=0, soft=0.0):
     k_gal(a, g[0], g[1], g[2], g[3], k * scale, M('gal_arms'), M('gal_armsb'), M('gal_smooth'), M('gal_dust'), M('gal_env'), _nmips('noise3'), _nmips('ridge3'), gain, tau, jit)
     if soft > 0.2: a = cv2.GaussianBlur(a, (0, 0), soft * PX)
     if scale != 1: a = cv2.resize(a, (W, H), interpolation=cv2.INTER_CUBIC)
-    img += np.maximum(a, 0)
+    a = np.maximum(a, 0)
+    if hide > 0: img *= 1 / (1 + hide * a.mean(-1, keepdims=True))        # the far galaxies do not shine through the disc
+    img += a
 
 _P = {}
 def particles(n=420000, seed=3):

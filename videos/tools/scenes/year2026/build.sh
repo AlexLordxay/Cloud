@@ -10,6 +10,6 @@ MIX="[1:a]volume=2.0,asplit=3[v][sc][sc2];[0:a]volume=0.8[m];[m][sc]sidechaincom
 if [ "$1" = sound ]; then
   "$FF" -y -loglevel error -i $K/music.wav -i $K/voice.wav -i $K/sfx.wav -i ../$S.mp4 -filter_complex "$MIX" -map "[a]" -map 3:v -c:v copy -c:a aac -b:a 192k -ar 48000 -movflags +faststart -t $D $K/new.mp4 && mv -f $K/new.mp4 ../$S.mp4
 else
-  "$FF" -y -loglevel error -i $K/music.wav -i $K/voice.wav -i $K/sfx.wav -framerate 30 -i $K/out/f_%05d.jpg -filter_complex "$MIX" -map "[a]" -map 3:v -c:v libx264 -preset slow -crf 20 -maxrate 14M -bufsize 28M -pix_fmt yuv420p -profile:v high -c:a aac -b:a 192k -ar 48000 -movflags +faststart -t $D ../$S.mp4
+  "$FF" -y -loglevel error -i $K/music.wav -i $K/voice.wav -i $K/sfx.wav -framerate 30 -i $K/out/f_%05d.jpg -filter_complex "$MIX" -map "[a]" -map 3:v -vf hqdn3d=0.8:0.8:3.5:3.5 -c:v libx264 -preset slow -crf 21 -maxrate 8M -bufsize 16M -x264-params aq-mode=3 -pix_fmt yuv420p -profile:v high -c:a aac -b:a 192k -ar 48000 -movflags +faststart -t $D ../$S.mp4
 fi
 echo "done: videos/$S.mp4"

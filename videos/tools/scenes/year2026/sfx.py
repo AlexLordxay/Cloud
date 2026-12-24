@@ -29,7 +29,7 @@ def whoosh(t0, tp, t1, f0, fp, f1, g, p0=-0.5, p1=0.5, low=0.5, k=2.0):
     f = np.where(t < tp, f0 * (fp / f0) ** np.clip((t - t0) / (tp - t0), 0, 1) ** 1.6, fp * (f1 / fp) ** np.clip((t - tp) / (t1 - tp), 0, 1) ** 0.7)
     e = bump(t, t0, tp, t1, k); y = sweep(n, f) * e
     y = y / (np.abs(y).max() + 1e-9); r = filt(noise(n), 90, 'lowpass') * e; r = r / (np.abs(r).max() + 1e-9)
-    put(y + r * low * 1.6, t0, g, np.interp(t, [t0, tp, t1], [p0, 0, p1]))
+    put(y + r * low * 0.7, t0, g * 0.62, np.interp(t, [t0, tp, t1], [p0, 0, p1]))
 def bell(t0, notes, g, d=3.2):
     n = int((d + 1) * SR); t = np.arange(n) / SR; y = np.zeros(n)
     for i, f in enumerate(notes):
@@ -42,22 +42,22 @@ def sub(t0, t1, f0, f1, g):
     put(np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * u) ** 1.5, t0, g)
 
 # the Earth flies past
-whoosh(0.0, 3.0, 6.6, 110, 900, 140, 0.50, -0.7, 0.7, low=0.9, k=1.7); sub(1.4, 4.8, 62, 34, 0.30)
+whoosh(0.0, 3.0, 6.6, 110, 900, 140, 0.50, -0.7, 0.7, low=0.9, k=1.7); sub(1.4, 4.8, 62, 34, 0.075)
 # the thread winds faster and faster: a soft purr that rises
 n = int(4.9 * SR); t = np.arange(n) / SR; ph = np.cumsum(2.0 * np.exp(t * 0.62)) / SR
 y = sweep(n, 500 * np.exp(t * 0.42), 0.4) * (0.55 + 0.45 * np.sin(2 * np.pi * ph)) * (t / 4.9) ** 1.6 * np.clip((4.9 - t) / 0.25, 0, 1)
 put(y / np.abs(y).max(), 10.9, 0.13, 0.5 * np.sin(2 * np.pi * ph * 0.5))
 # to the Moon
-whoosh(15.8, 17.5, 19.0, 180, 2100, 260, 0.34, 0.5, -0.4, low=0.5); sub(17.7, 19.2, 48, 36, 0.22)
+whoosh(15.8, 17.5, 19.0, 180, 2100, 260, 0.34, 0.5, -0.4, low=0.5); sub(17.7, 19.2, 48, 36, 0.09)
 # round the Sun: a low breath, and the circle closes
 whoosh(19.6, 22.6, 27.6, 90, 380, 120, 0.15, -0.6, 0.6, low=0.8, k=1.3); bell(28.28, [523.25, 659.25, 783.99, 1046.5], 0.17)
 # out of the Solar System, out of the disc
-whoosh(28.7, 31.4, 34.4, 80, 1500, 130, 0.36, -0.3, 0.3, low=0.9, k=1.8); sub(30.6, 34.2, 38, 58, 0.30)
+whoosh(28.7, 31.4, 34.4, 80, 1500, 130, 0.36, -0.3, 0.3, low=0.9, k=1.8); sub(30.6, 34.2, 38, 58, 0.075)
 bell(38.62, [392.0, 587.33, 783.99, 1174.66], 0.16)
 # among the galaxies; then the planets fly by
 whoosh(39.2, 41.6, 44.2, 70, 300, 110, 0.13, 0.4, -0.4, low=1.0, k=1.2); whoosh(43.6, 44.6, 47.4, 200, 1500, 200, 0.20, -0.6, 0.5, low=0.5)
 # the Earth leaves; what stays is almost silence
-whoosh(51.9, 53.25, 54.9, 140, 1300, 90, 0.42, -0.2, 0.9, low=1.0, k=2.2); sub(53.2, 57.4, 44, 38, 0.10)
+whoosh(51.9, 53.25, 54.9, 140, 1300, 90, 0.42, -0.2, 0.9, low=1.0, k=2.2); sub(53.2, 57.4, 44, 38, 0.06)
 # the sunrise
 n = int(5.4 * SR); t = np.arange(n) / SR; y = np.zeros(n)
 for f, a in ((130.81, 1), (196.0, 0.8), (261.63, 0.6), (392.0, 0.4), (523.25, 0.3), (659.25, 0.22)): y += a * (np.sin(2 * np.pi * f * t) + np.sin(2 * np.pi * f * 1.003 * t + 1.1) * 0.7)
