@@ -51,7 +51,7 @@ def ring(f):
     if 'st' not in E._M: E._M['st'] = np.ascontiguousarray((cv2.imread(os.path.join(HERE, '../../../../../planetarium/textures/sun.jpg'))[..., ::-1].astype(np.float32) / 255) ** 2.2)
     ang = math.asin(1 / K.RD) / .957
     k_sun(img, np.ascontiguousarray(c[1]), np.ascontiguousarray(c[2]), np.ascontiguousarray(c[3]), c[4], K.RSUN, ang, E._M['st'], t * .01, 2.6)
-    return over(img, exr('ring', f)), dict(expo=1.0, bloom=.95, thr=.8, sat=1.12)
+    return over(img, exr('ring', f)), dict(expo=1.0, bloom=.42, thr=.9, sat=1.10)
 def earth_ring(img, x, y, r, tot, seed=0, t=0.0):
     """нічна Земля проти Сонця: тонке червоне кільце всіх світанків і заходів; tot 0…1 — наскільки Сонце сховане"""
     yy, xx = np.mgrid[:H, :W].astype(np.float32); dx = xx + .5 - x; dy = yy + .5 - y; q = np.hypot(dx, dy) / r; th = np.arctan2(dy, dx); e = np.clip((1 - q) * r + .5, 0, 1)[..., None]

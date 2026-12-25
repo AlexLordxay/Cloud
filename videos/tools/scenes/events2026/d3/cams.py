@@ -28,7 +28,8 @@ def _vp(t):
     u = (t - 52.0) / 7.0; z = VS; x = nrm(np.cross((0, 0, 1), z)); y = np.cross(z, x); B = np.stack([x, y, z], 1); M = np.eye(4); M[:3, :3] = B @ rotz(math.radians(200 + 26 * u)); return M
 VOY = dict(sun=VS, pose=_vp)
 def _cv(t):
-    u = (t - 52.0) / 7.0; a = math.radians(108 + 112 * u); d = 21 - 6.5 * sm(u); return look((d * math.cos(a), d * math.sin(a), -3.0 + 5.0 * u), (.1, 0, 1.2 - .4 * u), (0, 0, 1), 44)
+    x = min(1.0, max(0.0, (t - 52.3) / 5.9)); a = math.radians(121 + 110.5 * (1 - (1 - x) ** 1.5) + 1.6 * (t - 52.3)); d = 21 - 6.0 * sm(x); s_ = 1.0 * sm((x - .45) / .55); o = np.array([d * math.cos(a), d * math.sin(a), -2.6 + 1.7 * x])
+    r = nrm(np.cross(-o, (0, 0, 1))); return look(o, np.array([.1, 0, 1.3]) - r * s_, (0, 0, 1), 44)      # наприкінці в кадр зліва входить Сонце — яскрава зоря
 CAM['voy'] = _cv
 # ---- затемнення 3 березня, вид із Місяця: Земля закриває Сонце. Км, осі Місяця; камера за 150 км над поверхнею, дивиться на схід
 def mll(lat, lon, h=0.0): a, o = math.radians(lat), math.radians(lon); return (1737.4 + h) * np.array([math.cos(a) * math.cos(o), math.cos(a) * math.sin(o), math.sin(a)])
