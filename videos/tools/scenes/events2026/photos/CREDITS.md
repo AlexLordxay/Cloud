@@ -14,3 +14,6 @@
 Вигляд «Вояджера-1» нині сфотографувати нікому: сам апарат — лише 3D-ілюстрація з підписом.
 
 **25.12, пробні кадри:** серпень — узято фото з Іспанії `06_corona_spain.jpg` (Volodymyr Andrienko, CC BY 4.0, Вальядолід) замість Viatour (BY-SA); `06_diamond_ring.jpg` — G. Edward Johnson, CC BY 4.0. 01, 03, 04 — уже оригінали NASA.
+
+**У відео (25.12):** 01 aurora_iss + aurora_purple (NASA iss074e0150285, iss074e0150531); 02 ring_proba2 (ESA/Royal Observatory of Belgium) + ring_concordia; 03 moon_phases (Eric Bordelon) + moon_red (Michael DeMocker); 04 launch (NASA/Bill Ingalls, NHQ202604010259), moon_earth (art002e009287), earthset (art002e009288); 05 venus_jupiter (повернуто на 90°); 06 corona_spain + diamond_ring; 07 golden_record (PIA21740), voyager_launch (PIA21747), pale_blue_dot; 08 full_moon.
+**Сяйво над Україною:** вільного фото нема (Flickr, Commons, NASA перевірено; iss074e0324639 — Поволжя, 22.02, НЕ брати). Кандидат: Максим Кудимець, «Північне сяйво над Києвом» (фіналіст «Найкраще астрофото України 2026», universemagazine.com) — потрібні дозвіл автора і дата. Замінити в render.py знімок кадру 9.75–13.85 с.
