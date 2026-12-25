@@ -35,7 +35,7 @@
 • 24 грудня — найближча повня року: 356 700 км.
 А яка подія запам'яталася вам?
 
-Фото: NASA; NASA/Bill Ingalls; NASA/Eric Bordelon; NASA/Michael DeMocker; NASA/JPL-Caltech; NASA/JPL-Caltech/KSC; ESA/Royal Observatory of Belgium; ESA/IPEV/PNRA–A. Traverso; Kevin M. Gill (CC BY 4.0, кадр повернуто); Volodymyr Andrienko (CC BY 4.0); G. Edward Johnson (CC BY 4.0); Giuseppe Donatiello (CC0). Знімки кадровано й тоновано.
+Фото: NASA; NASA/Bill Ingalls; NASA/Eric Bordelon; NASA/Michael DeMocker; NASA/JPL-Caltech; ESA/Royal Observatory of Belgium; ESA/IPEV/PNRA–A. Traverso; Kevin M. Gill (CC BY 4.0, кадр повернуто); Volodymyr Andrienko (CC BY 4.0); G. Edward Johnson (CC BY 4.0); Giuseppe Donatiello (CC0). Знімки кадровано й тоновано.
 Відстань між планетами, час затемнень і повні — розрахунок (Astronomy Engine). Голос — мій, озвучено за допомогою ШІ.
 #підсумки2026 #космос #астрономія #небозвід
 
