@@ -16,12 +16,16 @@ a = a * (sky * np.array([0.86, 0.95, 1.12], np.float32) + (1 - sky) * np.array([
 # the land goes down to a silhouette (the lamps and the fire stay lit): a quiet dark base for the star
 Y_ = (np.arange(H, dtype=np.float32) / H)[:, None, None]
 lum = a.max(2, keepdims=True); lit = np.clip((lum - 0.42) / 0.30, 0, 1) * np.clip((a[..., :1] - a[..., 2:]) * 4, 0, 1)
-lit = np.maximum(lit, np.clip((lum - 0.80) / 0.12, 0, 1)); lit = np.maximum(lit, cv2.GaussianBlur(lit, (0, 0), 5)[..., None] * 0.8)
+lit = np.maximum(lit, cv2.GaussianBlur(lit, (0, 0), 5)[..., None] * 0.8)
 dk = np.interp(Y_, [0.0, 0.66, 0.76, 0.88, 1.0], [0.62, 0.62, 0.40, 0.26, 0.12]).astype(np.float32)
 cool = np.array([0.80, 0.92, 1.18], np.float32)
 a = a * sky + (1 - sky) * (a * dk * cool * (1 - lit) + a * np.array([1.12, 1.0, 0.86], np.float32) * lit)
 az, al = [], []
 for b in (R.AE.Body.Venus, R.AE.Body.Jupiter): z, h = R.body_altaz(b, tt); az.append(z); al.append(h)
+# the flame: a bright warm heart (the lit mask leaves its white core grey)
+f_ = R.px(P, *np.load(os.path.join(R.WORK, 'fire.npy'))[:2]); yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+fl = np.exp(-((xx - f_[0]) / 9) ** 2 - ((yy - f_[1] + 12) / 20) ** 2)[..., None]
+a = a * (1 - np.clip(fl * 1.6, 0, 1)) + np.clip(fl * 1.6, 0, 1) * np.array([1.0, 0.86, 0.52], np.float32)
 x, y = R.px(P, np.mean(az), np.mean(al)); print('star', x, y, 'sun', lab['sun_alt'])
 # the star: a small white core, a round glow, thin rays, the lower one reaching for the town
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); dx, dy = xx - x, yy - y; d = np.hypot(dx, dy)
