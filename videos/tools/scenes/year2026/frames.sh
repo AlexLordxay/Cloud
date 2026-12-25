@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/../.."
 S=scenes/year2026; K=work/year2026
 [ -f work/sun_imagine/day.npy ] || python3 scenes/sun_imagine/textures.py
-# K/starmap8k.npy: NASA/GSFC SVS 4851 «Deep Star Maps 2020», starmap_2020_8k.exr -> float16 (OpenEXR)
+mkdir -p $K; [ -f $K/starmap8k.npy ] || python3 $S/prep.py starmap      # NASA Deep Star Maps 2020 (~130 MB)
 [ -f $K/noise3.npy ] || python3 $S/prep.py noise3
 [ -f $K/day0.npy ] || python3 $S/prep.py day
 [ -f $K/night0.npy ] || python3 $S/prep.py night

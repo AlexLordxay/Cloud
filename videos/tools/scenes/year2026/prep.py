@@ -80,7 +80,17 @@ def noise3():
     rid = 1 - np.abs(r) / 1.2; rid = np.clip(rid, 0, 1)
     sv('noise3', (np.clip(0.5 + v * 0.17, 0, 1)).astype(np.float32)); sv('ridge3', rid.astype(np.float32))
 
+def starmap():
+    """NASA/GSFC SVS 4851, Deep Star Maps 2020 (8192 x 4096 EXR, ~130 MB) -> starmap8k.npy; needs: pip install OpenEXR"""
+    import subprocess
+    exr = os.path.join(WORK, 'starmap_2020_8k.exr')
+    if not os.path.exists(exr): subprocess.run(['curl', '-sfL', '-m', '280', '-o', exr, 'https://svs.gsfc.nasa.gov/vis/a000000/a004800/a004851/starmap_2020_8k.exr'], check=True)
+    subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'OpenEXR'], check=True)
+    import OpenEXR
+    sv('starmap8k', np.asarray(OpenEXR.File(exr).channels()['RGB'].pixels).astype(np.float16)); os.remove(exr)
+
 def sky():
+    if not os.path.exists(os.path.join(WORK, 'starmap8k.npy')): starmap()
     s = np.load(os.path.join(WORK, 'starmap8k.npy')).astype(np.float32)
     # the brightest stars are drawn crisp from the Yale catalogue: compress them here
     m = s.max(-1, keepdims=True)
