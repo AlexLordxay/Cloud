@@ -8,5 +8,4 @@ im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)[..., ::-1]).convert('RG
 C.draw_logo(im, 72, 300, 1, 0)
 C.draw_block(im, '8 НЕБЕСНИХ\nПОДІЙ', C.font('Unbounded.ttf', 104, 700), 1010, 1)
 C.draw_block(im, '2026 року', C.font('Unbounded.ttf', 78, 700), 1215, 1, fill=(255, 214, 130))
-C.draw_block(im, 'Справжні фото', C.font('Commissioner.ttf', 50, 600), 1345, 1)
 im.convert('RGB').save('../events2026_cover.jpg', quality=92)
