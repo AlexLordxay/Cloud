@@ -136,14 +136,14 @@ def orion(t):
         for i, (a, b) in enumerate(OL): g = np.clip((sm((t - 30.4 - i * .10) / .8) * 1.05 - np.linspace(0, 1, 60)) * 14, 0, 1); belt = i in (3, 4); E.thread(img, s, o0 + arc(a, b, cut=.06), g * q * (.34 + (.9 * sm((t - 32.0) / .5) if belt else 0)), col=(.55, .76, 1), sig=1.3 + .5 * belt, halo=.10)
         g = sm((t - 33.0) / 1.5); P = arc((83.002, -.299), SIR, 240, .012); v = np.linspace(0, 1, 240); w = np.clip((g * 1.03 - v) * 20, 0, 1) * (.38 + .9 * np.exp(-((v - (t * .75 % 1.25)) / .05) ** 2)) * q * (v > .16); E.thread(img, s, o0 + P, w * 1.1, col=(1, .78, .40), sig=1.5, halo=.14)
     if f > 8: g = pano('panoA', 'panoA', c); img = under(img, g)
-    frost(img, t, g=sm((f - 14) / 20)); LAB['neb'] = f; return post(img, t, expo=1.25, sat=1.12 + .04 * u, bloom=.5 - .15 * u)
+    frost(img, t, g=sm((f - 14) / 20)); LAB['neb'] = f; LAB['sir'] = (x, y); return post(img, t, expo=1.25, sat=1.12 + .04 * u, bloom=.5 - .15 * u)
 # ------------------------------------------------------------------ 5. Юпітер і Марс
 AF = 111.0
 def forest(t):
-    R = memo('RF', lambda: N.hor2eq(AF)); T = memo('TF', lambda: A.Time.Make(*UT0)); ob = A.Observer(50.45, 30.52, 170); zf = N.ease((t - 45.7) / 2.0); D = memo('pl', lambda: {b: (lambda e: E.radec(e.ra * 15, e.dec))(A.Equator(getattr(A.Body, b), T, ob, False, True)) for b in ('Jupiter', 'Mars')})
+    R = memo('RF', lambda: N.hor2eq(AF)); T = memo('TF', lambda: A.Time.Make(*UT0)); ob = A.Observer(50.45, 30.52, 170); zf = N.ease((t - 44.9) / 2.0); D = memo('pl', lambda: {b: (lambda e: E.radec(e.ra * 15, e.dec))(A.Equator(getattr(A.Body, b), T, ob, False, True)) for b in ('Jupiter', 'Mars')})
     f = 61 - 4 * sm((t - 42) / 4); f = f * (22 / 57) ** zf; p = lp(23.0 + 2 * sm((t - 42) / 4), 31.6, zf); y = -.3 * zf; c = cam(N.pitch(p, f, (0, 0, 1.7), y)); img, s = night(c, R, gain=1 - .35 * zf); P = {}
     for b, r0, r1, end, col in (('Jupiter', 2.2, 255, (742, 610), (1, .93, .80)), ('Mars', 1.7, 176, (330, 1235), (1, .52, .26))):
-        x, yy, z = E.project(s, s[0] + D[b] * 1e6); x, yy = float(x[0]), float(yy[0]); g = N.ease((t - 45.9) / 2.2); r = r0 * (r1 / r0) ** g * (1 + .012 * (t - 47)); x, yy = lp(x, end[0], g), lp(yy, end[1], g); P[b] = (x, yy, r); q = 1 - sm((r - 14) / 40)
+        x, yy, z = E.project(s, s[0] + D[b] * 1e6); x, yy = float(x[0]), float(yy[0]); g = N.ease((t - 45.1) / 2.1); r = r0 * (r1 / r0) ** g * (1 + .012 * (t - 47)); x, yy = lp(x, end[0], g), lp(yy, end[1], g); P[b] = (x, yy, r); q = 1 - sm((r - 14) / 40)
         if q > 0: C.star(img, x, yy, (2.0 if b == 'Jupiter' else 1.5) * (1 + .6 * sm((r - 3) / 20)), F3(col) * (.9 + .1 * math.sin(t * 2)) * q, .8 * q)
         if r > 5:
             k = c[4]; Dz = 1000.0; Cc = c[0] + c[1] * Dz + c[2] * (x - W / 2) * Dz / k - c[3] * (yy - H / 2) * Dz / k; n = E.nrm(Cc - c[0]); ph = math.radians(7 if b == 'Jupiter' else 31); sd = -n * math.cos(ph) + (-c[2] * .75 - c[3] * .66) * math.sin(ph); q2 = sm((r - 5) / 25)
