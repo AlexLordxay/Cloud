@@ -42,10 +42,11 @@ CREDITS = [(3.7, 5.6, V3 + ' · Земля: NASA'), (5.9, 9.6, 'Фото: NASA, 
            (61.9, 64.4, V3 + ' · карта Місяця: NASA/LRO'), (64.7, 66.9, 'Фото: Giuseppe Donatiello · 23 грудня 2026'),
            (67.2, 71.0, 'Фото: NASA · ESA · A. Traverso · K. Gill · V. Andrienko · G. Donatiello')]
 CUTS = []; FADE_IN = 0; CAP_FADE = 0.3
-SUBSCRIBE_AT = 34.6; SUBSCRIBE_Y = 1180
+SUBSCRIBE_AT = 35.9; SUBSCRIBE_Y = 1230
 END_CARD = 71.2; END_TITLE = 'Щасливого\n2027-го!'; NEXT_TEASE = 'Не проґав наступне відео'
 _LP = os.path.join(HERE, '..', '..', 'work', 'events2026', 'labels.json')
 LAB = json.load(open(_LP)) if os.path.exists(_LP) else {}
+SUNV = json.load(open(os.path.join(HERE, 'sun_voy.json')))
 GOLD = (243, 185, 100); GREY = (214, 220, 232)
 def _f(t, a, b, d=0.35): x = max(0.0, min(1.0, (t - a) / d, (b - t) / d)); return x * x * (3 - 2 * x)
 def DRAW(img, t, C):
@@ -75,6 +76,9 @@ def DRAW(img, t, C):
             d.text((x + 62, y), nm, font=f, fill=(255, 255, 255, int(255 * al)), anchor='lm')
             sh = Image.new('RGBA', img.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).text((x + 62, y + 2), nm, font=f, fill=(0, 0, 0, int(200 * al)), anchor='lm')
             img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(6))); img.alpha_composite(lay)
+    p = SUNV.get(str(int(round(t * 30)))); al = _f(t, 57.45, 58.5, .3)
+    if p and al > 0:   # Сонце очима «Вояджера»
+        lay = Image.new('RGBA', img.size, (0, 0, 0, 0)); ImageDraw.Draw(lay).text((p[0], p[1] - 78), 'Сонце', font=C['f_end2'], fill=(255, 255, 255, int(255 * al)), anchor='mm'); img.alpha_composite(lay)
     if 67.2 < t < 71.6:   # фінал: питання і рамка, що обирає фото по черзі
         global _FQ
         if '_FQ' not in globals(): _FQ = C['font']('Unbounded.ttf', 58, 600)

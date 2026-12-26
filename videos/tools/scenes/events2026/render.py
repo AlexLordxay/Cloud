@@ -71,6 +71,10 @@ def shot(i, t, zoom=1.0):
     if n == 'pbd': e = np.clip(u * 1.12, 0, 1) ** 1.15
     vh = p[2] * (q[2] / p[2]) ** e; m = e if abs(q[2] / p[2] - 1) < .02 else (vh - p[2]) / (q[2] - p[2])   # центр іде разом із масштабом
     x, y = p[0] + (q[0] - p[0]) * m, p[1] + (q[1] - p[1]) * m
+    if n == 'cor':     # фото корони йде точно за наїздом 3D-камери (d3/flat.py: sea), далі росте само
+        z = sm((t - 47.75) / 1.75); fov = 13.0 * (1.545 / 13.0) ** z; r = .267 * H / fov * (1 + .075 * sm((t - 49.3) / 2.2) * 1.0); cy = (2.35 * (1 - z ** .55) + 3.55 * z ** .55) if z > 0 else 2.35; vh = 270.0 * H / r; x, y = 962, 967 + (3.55 - cy) * H / fov * vh / H
+    if n == 'moon':    # і фото повні — за Місяцем, що сходить (d3/flat.py: moonrise)
+        u3 = sm((t - 61.0) / 3.7); my = 1690 - (1690 - 962.0) * u3; r = 444.0 * (1 + .10 * sm((t - 64.2) / 3.4)); vh = 428.0 * H / r; x, y = 518, 510 - (my - H / 2) * vh / H
     return view(n, x, y, vh / zoom, g, k)
 def sm(x): x = min(max(x, 0), 1); return x * x * (3 - 2 * x)
 GX, GY, GW, GH, GG = 42, 452, 490, 268, 16          # сітка фіналу: край, верх, розмір плитки, проміжок (captions.py малює рамку там само)
@@ -111,6 +115,7 @@ def init():
     I['red'] = (r * e + bg * (1 - e)).astype(np.uint8); PAD['red'] = tuple(bg)
     I['moon'] = tile(I['moon'], 518, 510, 428, 1.02, 1.17); m = I['p2']; I['p2'] = tile(m, 512, 512, 512, .78, .9)
     for n in ('moon', 'p2', 'ph0', 'ph1', 'ph2', 'ph3'): PAD[n] = (0, 0, 0)
+    PAD['cor'] = ed(I['cor'])
     P = {k: pyr(v) for k, v in I.items()}
 if __name__ == '__main__':
     os.makedirs(WK + '/' + FR, exist_ok=True); init(); print('dot', DOT, 'venus', VEN, 'jupiter', JUP, flush=True)
