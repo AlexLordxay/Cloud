@@ -24,6 +24,17 @@ def saturn(spp, res):
         V.inst(T[g.integers(5)], (x, y, float(hz(np.float64(x), np.float64(y))) - .2), g.uniform(.55, 1.5), g.uniform(0, 6.28))
     for x, s in ((-24, 1.5), (-20.5, 1.0), (21, 1.35), (17.5, .8), (4.5, .55)): V.inst(T[g.integers(5)], (x, D, float(hz(np.float64(x), np.float64(D))) - .2), s, g.uniform(0, 6.28))
     passes('saturn', lambda: (bl.bg(.10, .18, .40, .34), bl.sun((-.4, -.5, .8), .22, (.55, .72, 1), 20)), lambda: (bl.bg(0, 0, 0, 0), bl.sun((-.1, .93, .22), .55, (1, .74, .46), 6)))
+def west(spp, res):
+    """захід о 23:59: той самий хребет, на схилі хатина з вогником; світить лише зоряне небо"""
+    m = world(spp, res); g = np.random.default_rng(11); D = 420.0; HX, HY = -7.5, 377.0
+    def hz(x, y): u = (y - D) / 60; return 11 + 9 * np.sin(x / 47 + .6) - .055 * x + 13 * (V.fbm(x / 60 + 5, y / 60, 5, 3) - .5) - 12 * np.abs(u) ** 1.5
+    terrain(m, hz, -95, 95, D - 170, D + 60, 900, 700); T = trees(m); h0 = V.height; V.height = lambda x, y: hz(np.float64(x), np.float64(y)); V.house(m, HX, HY, .22, 1.0, (1, 1, 2), 3); V.height = h0
+    for i in range(620):
+        y = D - 120 + 150 * g.random() ** .7; x = g.uniform(-62, 62)
+        if V.fbm(np.float64(x / 25 + 3), np.float64(y / 25), 3, 9) < .43 or (y > D - 25 and -21 < x < 19) or (abs(x - HX) < 9 and HY - 34 < y < HY + 9): continue
+        V.inst(T[g.integers(5)], (x, y, float(hz(np.float64(x), np.float64(y))) - .2), g.uniform(.55, 1.5), g.uniform(0, 6.28))
+    for x, y, s in ((-24, D, 1.5), (-20.5, D, 1.0), (21, D, 1.35), (17.5, D, .8), (-15.5, HY + 6, .75), (.8, HY + 9, .5)): V.inst(T[g.integers(5)], (x, y, float(hz(np.float64(x), np.float64(y))) - .2), s, g.uniform(0, 6.28))
+    bl.bg(.10, .18, .40, .34); bl.sun((-.4, -.5, .8), .22, (.55, .72, 1), 20); print('CH', HX, HY, float(hz(np.float64(HX), np.float64(HY)))); go('west')
 def moon(spp, res):
     """телеоб'єктив: хребет за 1,5 км, Місяць у справжньому кутовому розмірі"""
     m = world(spp, res); g = np.random.default_rng(23); D = 1500.0

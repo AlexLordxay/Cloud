@@ -10,7 +10,7 @@ def cam_vil(t):
     return (-1.6 + 1.6 * u, 25.0 - 27.0 * u, -1.4 + 9.9 * u + 1.6 * math.sin(math.pi * u)), (0, math.cos(p), math.sin(p)), (0, 0, 1), 60.0
 def pitch(p, fov, o=(0, 0, 0), yaw=0.0): p, y = math.radians(p), math.radians(yaw); return tuple(o), (math.sin(y) * math.cos(p), math.cos(y) * math.cos(p), math.sin(p)), (0, 0, 1), fov
 # нерухомі краєвиди (EXR, 1350×2400): камера й азимут осі +y
-STILL = dict(panoA=pitch(14, 78, cam_vil(HOOK)[0]), panoB=pitch(22, 88, cam_vil(0)[0]), saturn=pitch(4.6, 15.0), moon=pitch(1.62, 2.9), forest=pitch(25, 66, (0, 0, 1.7)), church=pitch(12.5, 60, (0, 0, 2.0)))
+STILL = dict(panoA=pitch(14, 78, cam_vil(HOOK)[0]), panoB=pitch(22, 88, cam_vil(0)[0]), saturn=pitch(4.6, 15.0), west=pitch(4.6, 15.0), moon=pitch(1.62, 2.9), forest=pitch(25, 66, (0, 0, 1.7)), church=pitch(12.5, 60, (0, 0, 2.0)))
 def hor2eq(a0=A0, ut=(2026, 12, 31, 22, 0, 0), lat=50.45, lon=30.52):
     """матриця: місцеві осі (праворуч, уперед, угору) -> J2000"""
     import astronomy as A

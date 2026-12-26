@@ -157,15 +157,14 @@ def forest(t):
                     if -40 < mx < W + 40 and -40 < my < H + 40 and (mz < 0 or math.hypot(mx - x, my - yy) > r): rr = r * .026 * sz; E.points(img, [mx], [my], max(.9, rr * .62), F3(cl) * 1.25 * q2)
     if zf < .999: a = pano('forest', 'forest', c); img = under(img, a, 1.1)
     frost(img, t, g=1 - zf); LAB['jup'] = P['Jupiter']; LAB['mars'] = P['Mars']; return post(img, t, bloom=.5)
-# ------------------------------------------------------------------ 6. Сатурн сідає
-def sat_sprite():
-    p = os.path.join(WK, 'saturn_sprite.npy')
-    if os.path.exists(p): return np.load(p)
-    ax, sun, los = SA.axes(); c = E.cam_dir((0, 0, 0), (0, 1, 0), (0, 0, 1), 15.0); a, b = SA.saturn(np.zeros((H, W, 3), F3), c, np.array([0, 100.0, 0]), 2.75, ax, sun, 0); s = np.concatenate([a, b], -1).astype(F3); np.save(p + '.tmp.npy', s); os.replace(p + '.tmp.npy', p); return s
-def saturn(t):
-    v = (t - 49.7) / 7.0; c = cam(SA.cam(2.5)[:3] + (15.0 - .7 * v,)); zk = c[4] / cam(SA.cam(2.5)[:3] + (15.0,))[4]; R = memo('RS', lambda: N.hor2eq(SA.AZ, SA.UT)); img = np.zeros((H, W, 3), F3); E.sky(img, rot(R, c), gain=2.2, band=0); yy = np.linspace(0, 1, H, dtype=F3)[:, None, None]; u = max(0, min(1, (t - 50.0) / 6.0)); u = u * (.55 + .45 * u); X, Y = 330 + 770 * u, 850 + 770 * u * .824; up = 1 - sm((Y - 960) / 330)
-    img = img * (1 - .5 * yy) + F3((.004, .008, .022)) * (1 - yy) + F3((.050, .052, .070)) * yy ** 2 * (.45 + .55 * up); s = cv2.warpAffine(memo('sat', sat_sprite), F3([[zk, 0, X - W / 2 * zk], [0, zk, Y - H / 2 * zk]]), (W, H), flags=cv2.INTER_LINEAR); y2 = np.clip((yy - .30) / .35, 0, 1); tint = F3((1.0, .90, .74)) * (1 - y2) + F3((1.0, .66, .38)) * y2; a = s[..., :3] * tint; img = img * (1 - s[..., 3:]) + a * 1.45
-    g = cv2.GaussianBlur(cv2.resize(a, (W // 4, H // 4), interpolation=cv2.INTER_AREA), (0, 0), 42); img += cv2.resize(g, (W, H)) * .30; A_, B_ = pano('saturn_a', 'saturn', c), pano('saturn_b', 'saturn', c); A_ = A_.copy(); A_[..., :3] += B_[..., :3] * (.10 + .95 * up) * F3((1, 1 - .12 * (1 - up), 1 - .3 * (1 - up))); img = under(img, A_); frost(img, t, 200, 1.3, (1, .9, .8)); LAB['sat'] = (X, Y); return post(img, t, expo=1.2, bloom=.35, thr=.8, sat=1.08, vig=.22)
+# ------------------------------------------------------------------ 6. Сатурн сідає: таким його видно оком — вогник (справжній шлях 23:39 -> 23:59)
+AW = 270.2
+def west(t):
+    v = (t - 49.7) / 7.0; fov = 15.0 - .8 * sm(v); c = cam(N.pitch(4.6, fov)); cs = cam(N.pitch(2.30, fov)); M = 23 * 60 + 39.3 + 20.3 * min(1.0, max(0.0, (t - 50.0) / 5.9)); T = A.Time.Make(2026, 12, 31, 0, 0, 0).AddDays((M - 120) / 1440); q = (M - 120) / 60; R = N.hor2eq(AW, (2026, 12, 31, int(q), int(q * 60 % 60), q * 3600 % 60))      # небо й рельєф: хребет стоїть на рівні очей
+    s = rot(R, cs); img = np.zeros((H, W, 3), F3); E.sky(img, s, gain=2.6, band=0); al = altitude(cs); e = np.exp(-np.clip(al, 0, 90) / 6.0); img = img * np.clip(al / 7, .10, 1) ** .7 + F3((.0045, .0095, .026)) * (1 - e) + F3((.020, .036, .070)) * e
+    ob = A.Observer(50.45, 30.52, 170); eq = A.Equator(A.Body.Saturn, T, ob, True, True); h = A.Horizon(T, ob, eq.ra, eq.dec, A.Refraction.Normal); x, y = at_local(cs, h.azimuth - AW, h.altitude); k = sm((h.altitude + .1) / 3.2); f = 1 + .10 * math.sin(t * 21) * math.sin(t * 13.7) * (1.4 - k)
+    C.star(img, x, y, .74 + .16 * k, F3((1.0, .66 + .20 * k, .30 + .32 * k)) * (.75 + .45 * k) * f, .35); img = under(img, pano('west', 'west', c)); g = memo('wh', lambda: float(json.load(open(os.path.join(HERE, 'west.json')))['z'])); img = C.smoke(img, c, (-7.5 + 1.3 * math.cos(.22) - .5 * math.sin(.22), 377 + 1.3 * math.sin(.22) + .5 * math.cos(.22), g + 7.25), t, 3)
+    frost(img, t, 200, 1.0); LAB['sat'] = (x, y); LAB['clock'] = M; return post(img, t, expo=1.3, bloom=.5, thr=.75)
 # ------------------------------------------------------------------ 7. сходить Місяць
 def moonrise(t):
     v = (t - 56.7) / 4.0; q = N.STILL['moon']; c = cam(q[:3] + (2.9 - .12 * v,)); T = memo('TM', lambda: A.Time.Make(2026, 12, 31, 23, 57, 0)); R = memo('RM', lambda: N.hor2eq(113.8, (2026, 12, 31, 23, 57, 0))); img = np.zeros((H, W, 3), F3); E.sky(img, rot(R, c), gain=3.0, band=0); yy = np.linspace(0, 1, H, dtype=F3)[:, None, None]; img = img + F3((.004, .008, .020)) * (1 - yy) + F3((.030, .034, .050)) * yy; u = max(0, min(1.08, (t - 56.7) / 3.7)); X, Y = lp(395, 690, u), lp(1010, 655, u); up = sm((980 - Y) / 280)
@@ -198,7 +197,7 @@ def final(t):
         if 0 < k < 1.6: n = 200; v = np.linspace(0, 1, n); P = arc(a, b, n); hd = min(1.0, k); w = np.clip((hd - v) * 60, 0, 1) * np.exp(-np.maximum(hd - v, 0) / .22) * (1 - sm((k - .9) / .7)); E.thread(img, s, s[0] + P, 3.4 * w * np.sin(np.pi * np.clip(v * .9 + .1, 0, 1)) ** .5, col=np.stack([.55 + .45 * v, .95 - .15 * v, .85 - .35 * v], 1), sig=1.9, halo=.18)
         if 0 < k < 1: x, y, z = E.project(s, s[0] + arc(a, b, 200)[int(k * 199)]); C.star(img, float(x[0]), float(y[0]), 1.5 * math.sin(math.pi * k) ** .5, (.9, 1, .9), .3)
     img = under(img, pano('panoB', 'panoB', c)); img = smokes(img, c, t + 20); frost(img, t); return post(img, t)
-S = [(0, village), (20.95, prism), (24.75, sirius), (29.6, orion), (42.25, forest), (49.75, saturn), (56.75, moonrise), (60.15, venus), (68.25, final), (78.6, None)]; XF = .38
+S = [(0, village), (20.95, prism), (24.75, sirius), (29.6, orion), (42.25, forest), (49.75, west), (56.75, moonrise), (60.15, venus), (68.25, final), (78.6, None)]; XF = .38
 def frame(t):
     LAB.clear(); i = max(k for k, s in enumerate(S[:-1]) if s[0] <= t)
     for j in (i, i + 1):
