@@ -30,4 +30,4 @@ def house_orb(t):
 def house_fov(t): return 58.0 - 11.0 * ease((t - 50.6) / 11.0)
 def house_look(t): u = ease((t - 50.6) / 11.0); return HL + np.array([0, 0, -.95]) * u
 def win(t): return sm((t - 51.15) / .75)
-def flash(t): return math.exp(-((t - 51.42) / .17) ** 2) + .35 * math.exp(-max(0, t - 51.42) / .9) * (t > 51.42)
+def flash(t): return math.exp(-((t - 51.42) / .17) ** 2) + .35 * math.exp(-max(0, t - 51.42) / .9) * sm((t - 51.18) / .5)

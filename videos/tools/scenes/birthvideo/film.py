@@ -118,8 +118,13 @@ STILLCAM = lambda: E.cam_dir(G.HO, G.HL + np.array([0, 0, -.6]) - G.HO, (0, 0, 1
 def house(t):
     c = hcam(t); H, W = E.H, E.W; u = CFG['utc']; R = memo('RH', lambda: N.hor2eq(185, tuple(u), CFG['lat'], CFG['lon'])); s = (R @ c[0], R @ c[1], R @ c[2], R @ c[3], c[4]); img = np.zeros((H, W, 3), F3); E.sky(img, s, gain=1.0, band=1.3); yy, xx = np.mgrid[:H, :W].astype(F3); vv = (yy / H)[..., None]; img += F3((.005, .010, .028)) * (1 - vv) + F3((.030, .042, .075)) * vv; p, d, r0, g = G.house_orb(t); w = G.win(t); fl = G.flash(t); a = None
     pth = f'{WK}/exr/house/f_{round(t * 30):05d}.exr'
-    if t < T_ST + .4 and os.path.exists(pth): a = load(pth)
+    if t < T_ST + .4 and os.path.exists(pth):
+        a = load(pth); q_ = f'{WK}/exr/horb/f_{round(t * 30):05d}.exr'
+        if os.path.exists(q_): h_ = load(q_); x, y, z = E.project(c, p); dd = np.hypot(xx + .5 - float(x[0]), yy + .5 - float(y[0])) / (c[4] * r0 / float(z[0])); k = (1 - np.clip((dd - .54) / .12, 0, 1))[..., None]; a = a * (1 - k) + h_ * k
     if t > T_ST - .4 and os.path.exists(f'{WK}/house_still.exr'): b = memo('hst', lambda: raw(f'{WK}/house_still.exr')); b = pano(b, STILLCAM(), c); k = sm((t - T_ST + .4) / .8); a = b if a is None else a * (1 - k) + b * k
+    if 51.1 < t < 51.8 and a is not None and g > .005:      # куля розчиняється у світлі вікна: замість темної лінзи — саме вікно, підігнане за кольором
+        x, y, z = E.project(c, p); dd = np.hypot(xx + .5 - float(x[0]), yy + .5 - float(y[0])) / (c[4] * r0 / float(z[0])); b = pano(memo('hst', lambda: raw(f'{WK}/house_still.exr')), STILLCAM(), c).copy(); o_ = (dd > 1.15) & (dd < 1.5) & (np.abs(xx - float(x[0])) < 60)
+        b[..., :3] = np.clip(b[..., :3] * (a[o_][:, :3].mean(0) / np.maximum(b[o_][:, :3].mean(0), 1e-3)), 0, 14); k = ((1 - np.clip((dd - .95) / .35, 0, 1)) * sm((t - 51.12) / .2))[..., None].astype(F3); a = a * (1 - k) + b * k
     if t < T_DK + .4: b = memo('hdk', lambda: raw(f'{WK}/house_dark.exr')); b = pano(b, STILLCAM(), c); k = sm((t - T_DK + .4) / .8); a = b if a is None else b * (1 - k) + a * k
     if a is not None: v_ = np.maximum(a[..., :3], 0); L_ = v_.max(2, keepdims=True); v_ = v_ * (np.where(L_ > .55, .55 + .80 * (1 - np.exp(-(L_ - .55) / 2.6)), L_) / np.maximum(L_, 1e-6)); img = img * (1 - np.clip(a[..., 3:], 0, 1)) + v_
     for q, r, k, col in ((p, r0, .13 * g, (1, .60, .24)), (MX.L[0], .30, .10, (1, .58, .24)), (MX.L[1], .30, .10, (1, .58, .24)), (MX.L[2], .30, .10, (1, .58, .24)), (G.WINP + np.array([0, -.3, 0]), 1.25, (.050 + .010 * math.sin(t * 1.7)) * w + 1.3 * fl, (1, .64, .30))):

@@ -37,14 +37,19 @@ def moon():
     V = D * (R + H_)[..., None]; UV = np.stack([(lon + 180) / 360, (lat + 90) / 180], -1).reshape(-1, 2); mt = bl.moon_mat('color16k.jpg', .92, 5.5); o = bl.mesh('moon', V.reshape(-1, 3), bl.grid_faces(n1, n2), UV, True, mt); bl.sun(nrm((-.90, .28, .31)), 3.4, (1, .97, .92), .53); bl.bg(.3, .45, .9, .010); k = float(np.interp(0, s, H_[:, int((0 - c[0]) / dc)])); ax = Vector(np.cross((0, 0, 1), v))
     def upd(t): th = (t - 37.7) * G.SPEED * .92 / R; o.matrix_world = Matrix.Translation((0, YC, GZ - R)) @ Matrix.Rotation(th, 4, ax)
     return upd
+def roi(S, q, r, fov, vis=True):      # рахувати лише лінзу з фото
+    from bpy_extras.object_utils import world_to_camera_view as W2C; bpy.context.view_layer.update(); x, y, z = W2C(S, S.camera, Vector(tuple(q))); hy = .72 * r / z / (2 * math.tan(math.radians(fov) / 2)); hx = hy * 1920 / 1080; b = (max(0, x - hx), min(1, x + hx), max(0, y - hy), min(1, y + hy))
+    if not vis or z <= 0 or b[1] - b[0] < .01 or b[3] - b[2] < .01: return False
+    R = S.render; R.use_border = True; R.use_crop_to_border = False; R.border_min_x, R.border_max_x, R.border_min_y, R.border_max_y = b; return True
 def main():
     if name in ('still', 'dark'): rng = [G.T_IN + 3.5 if name == 'still' else 46.0]; spp, res = (int(a[2]) if len(a) > 2 else 64), (int(a[3]) if len(a) > 3 else 100)
     else:
-        t0, t1 = (float(a[2]), float(a[3])) if len(a) > 3 else G.span(name); spp, res = int(a[4]) if len(a) > 4 else 12, int(a[5]) if len(a) > 5 else 72; t0, t1 = (47.2, 52.75) if name == 'house' and t1 - t0 > 1 else (t0, t1); d = f'{WK}/exr/{name}'; os.makedirs(d, exist_ok=True); rng = [f for f in range(math.floor(t0 * 30), math.ceil(t1 * 30) + 1) if not os.path.exists(f'{d}/f_{f:05d}.exr')]
+        t0, t1 = (float(a[2]), float(a[3])) if len(a) > 3 else G.span(name); spp, res = int(a[4]) if len(a) > 4 else 12, int(a[5]) if len(a) > 5 else 72; t0, t1 = (47.2, 52.75) if name == 'house' and t1 - t0 > 1 else (47.2, 51.6) if name == 'horb' else (t0, t1); d = f'{WK}/exr/{name}' + ('_roi' if 'roi' in a else ''); os.makedirs(d, exist_ok=True); rng = [f for f in range(math.floor(t0 * 30), math.ceil(t1 * 30) + 1) if not os.path.exists(f'{d}/f_{f:05d}.exr')]
         if 'rev' in a: rng = rng[::-1]
     if not rng: return
-    S = setup(spp, res); upd = None; hs = name in ('house', 'still', 'dark'); p = math.radians(G.PITCH)
-    if hs: import maternity as MT; MT.build((G.HO, None), False); H = MT.H
+    S = setup(spp, res); upd = None; hs = name in ('house', 'horb', 'still', 'dark'); p = math.radians(G.PITCH)
+    if name == 'horb': pass      # лише куля з новим фото, без будинку: швидко міняти людину (film.py вставляє її в house)
+    elif hs: import maternity as MT; MT.build((G.HO, None), False); H = MT.H
     else:
         O.world_img(f'{WK}/env_{name}.exr', 1.0); bl.setcam((0, 0, 0), (0, math.cos(p), math.sin(p)), (0, 0, 1), G.FOV)
         if name == 'saturn': upd = ice()
@@ -55,10 +60,13 @@ def main():
         t = f / 30 if name not in ('still', 'dark') else f; out = f'{WK}/house_{name}.exr' if name in ('still', 'dark') else f'{d}/f_{f:05d}.exr'
         if os.path.exists(out) and name not in ('still', 'dark'): continue
         if hs:
-            fl, w = G.flash(t), G.win(t); H['lit'].default_value = 5.5 * w + 16 * fl; [setattr(q, 'default_value', 1.7 * w + 4 * fl) for q in H['cur']]; H['wl'].energy = 420 * w + 1500 * fl
+            fl, w = G.flash(t), G.win(t)
+            if name != 'horb': H['lit'].default_value = 5.5 * w + 16 * fl; [setattr(q, 'default_value', 1.7 * w + 4 * fl) for q in H['cur']]; H['wl'].energy = 420 * w + 1500 * fl
             if name in ('still', 'dark'): S.render.resolution_x, S.render.resolution_y = 1350, 2400; q = G.HL + np.array([0, 0, -.6]) - G.HO; bl.setcam(tuple(G.HO), tuple(q), (0, 0, 1), 61.5)
             else: bl.setcam(tuple(G.HO), tuple(G.house_look(t) - G.HO), (0, 0, 1), G.house_fov(t)); q, dr, r, g = G.house_orb(t); orb.root.hide_render = False; vis = g > .01; [setattr(c_, 'hide_render', not vis) for c_ in orb.root.children]; orb.update(t, tuple(q), tuple(G.HO), dr, r, max(g, .02), g, 1 - .35 * sm((t - 50.4) / .9))
+            if name == 'horb' and not roi(S, q, r, G.house_fov(t), vis): continue
         else: q, dr = G.orb(t); orb.update(t, tuple(q), (0, 0, 0), dr, 1.0, 1.0, 1.0, 1.0)
+        if 'roi' in a and not roi(S, q, 1.0, G.FOV): continue
         if upd: upd(t)
         S.render.filepath = os.path.abspath(out[:-4] + f'.part{os.getpid()}.exr'); bpy.ops.render.render(write_still=True); os.replace(out[:-4] + f'.part{os.getpid()}.exr', out)
 main()
