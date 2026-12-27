@@ -179,8 +179,8 @@ if __name__ == '__main__':
         for f in range(round(float(a[2]) * 30), round(float(a[3]) * 30)):
             p = f'{WK}/frames/f_{f:05d}.jpg'
             if os.path.exists(p): continue
-            im = frame(f / 30); json.dump(LAB, open(f'{WK}/lab/{f:05d}.json', 'w')); write(p, im, 96)
+            import cut12; im = cut12.frame(sys.modules['__main__'], f / 30); json.dump(LAB, open(f'{WK}/lab/{f:05d}.json', 'w')); write(p, im, 96)
         print('ok', a[2:])
     else:
         import time; os.makedirs(WK + '/test', exist_ok=True)
-        for q in a[2:]: t0 = time.time(); im = frame(round(float(q) * 30) / 30); write(f'{WK}/test/{float(q):05.1f}.jpg', im, 92); print(q, round(time.time() - t0, 1), flush=True)
+        for q in a[2:]: t0 = time.time(); import cut12; im = cut12.frame(sys.modules['__main__'], round(float(q) * 30) / 30); write(f'{WK}/test/{float(q):05.1f}.jpg', im, 92); print(q, round(time.time() - t0, 1), flush=True)

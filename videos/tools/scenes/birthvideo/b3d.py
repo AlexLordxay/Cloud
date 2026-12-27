@@ -38,7 +38,7 @@ def moon():
     def upd(t): th = (t - 37.7) * G.SPEED * .92 / R; o.matrix_world = Matrix.Translation((0, YC, GZ - R)) @ Matrix.Rotation(th, 4, ax)
     return upd
 def roi(S, q, r, fov, vis=True):      # рахувати лише лінзу з фото
-    from bpy_extras.object_utils import world_to_camera_view as W2C; bpy.context.view_layer.update(); x, y, z = W2C(S, S.camera, Vector(tuple(q))); hy = .72 * r / z / (2 * math.tan(math.radians(fov) / 2)); hx = hy * 1920 / 1080; b = (max(0, x - hx), min(1, x + hx), max(0, y - hy), min(1, y + hy))
+    from bpy_extras.object_utils import world_to_camera_view as W2C; bpy.context.view_layer.update(); x, y, z = W2C(S, S.camera, Vector(tuple(q))); hy = (.72 if G.CFG['photo'] else .99) * r / z / (2 * math.tan(math.radians(fov) / 2)); hx = hy * 1920 / 1080; b = (max(0, x - hx), min(1, x + hx), max(0, y - hy), min(1, y + hy))
     if not vis or z <= 0 or b[1] - b[0] < .01 or b[3] - b[2] < .01: return False
     R = S.render; R.use_border = True; R.use_crop_to_border = False; R.border_min_x, R.border_max_x, R.border_min_y, R.border_max_y = b; return True
 def main():
@@ -66,7 +66,7 @@ def main():
             if name != 'horb': H['lit'].default_value = 5.5 * w + 16 * fl; [setattr(q, 'default_value', 1.7 * w + 4 * fl) for q in H['cur']]; H['wl'].energy = 420 * w + 1500 * fl
             if name in ('still', 'dark'): S.render.resolution_x, S.render.resolution_y = 1350, 2400; q = G.HL + np.array([0, 0, -.6]) - G.HO; bl.setcam(tuple(G.HO), tuple(q), (0, 0, 1), 61.5)
             else: bl.setcam(tuple(G.HO), tuple(G.house_look(t) - G.HO), (0, 0, 1), G.house_fov(t)); q, dr, r, g = G.house_orb(t); orb.root.hide_render = False; vis = g > .01; [setattr(c_, 'hide_render', not vis) for c_ in orb.root.children]; orb.update(t, tuple(q), tuple(G.HO), dr, r, max(g, .02), g, 1 - .35 * sm((t - 50.4) / .9))
-            if name == 'horb' and not roi(S, q, r, G.house_fov(t), vis): continue
+            if name == 'horb' and 'full' not in a and not roi(S, q, r, G.house_fov(t), vis): continue
         else: q, dr = G.orb(t); orb.update(t, tuple(q), (0, 0, 0), dr, 1.0, 1.0, 1.0, 1.0)
         if 'roi' in a and not roi(S, q, 1.0, G.FOV): continue
         if upd: upd(t)

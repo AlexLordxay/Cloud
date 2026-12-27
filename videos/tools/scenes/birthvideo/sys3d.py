@@ -1,4 +1,4 @@
-# Планети, Сонце, кільця й пояс астероїдів у Blender: python3 scenes/birthvideo/sys3d.py m0 m1 spp res%  [крок]  -> work/birthvideo/exr/sys/f_%05d.exr (номер = m·30)
+# Планети, Сонце, кільця й пояс астероїдів у Blender: python3 scenes/birthvideo/sys3d.py <a|b> m0 m1 spp res%  [крок]  -> work/birthvideo/exr/sys/<a|b>_%05d.exr (номер = m·30)
 import os, sys, math, numpy as np; HERE = os.path.dirname(os.path.abspath(__file__)); [sys.path.insert(0, os.path.join(HERE, *p)) for p in (('..', 'events2026', 'd3'), ('.',))]
 import bpy, bl, sysrig as Y
 from mathutils import Vector, Matrix
@@ -15,7 +15,7 @@ def mat(n):
     if n == 'Earth':
         c = bl.node(m, 'ShaderNodeTexImage', interpolation='Cubic'); c.image = img('earth_clouds.png', True); mx = bl.node(m, 'ShaderNodeMix', data_type='RGBA'); mx.inputs[7].default_value = (1, 1, 1, 1); bl.link(m, c.outputs[0], mx.inputs[0]); bl.link(m, src, mx.inputs[6]); src = mx.outputs[2]
         nl = bl.node(m, 'ShaderNodeTexImage'); nl.image = img('earth_night.jpg'); bl.link(m, nl.outputs[0], b.inputs['Emission Color']); H = b.inputs['Emission Strength']; H.default_value = 0.0
-    g = bl.node(m, 'ShaderNodeGamma'); g.inputs[1].default_value = dict(Neptune=1.35, Uranus=1.35, Saturn=1.6, Jupiter=1.6, Venus=1.2).get(n, 1.12); bl.link(m, src, g.inputs[0]); bl.link(m, g.outputs[0], b.inputs['Base Color']); return m
+    g = bl.node(m, 'ShaderNodeGamma'); g.inputs[1].default_value = dict(Neptune=1.35, Uranus=1.35, Saturn=2.0, Jupiter=1.7, Venus=1.2).get(n, 1.12); bl.link(m, src, g.inputs[0]); bl.link(m, g.outputs[0], b.inputs['Base Color']); return m
 def shell(n, R):
     """тонке сяйво атмосфери — лише на денному боці"""
     col, k = ATM[n]; o = sphere('a' + n, R * 1.028, 64); m = bpy.data.materials.new('a' + n); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); N = nt.nodes.new; L = nt.links.new; g = N('ShaderNodeNewGeometry'); sv = N('ShaderNodeCombineXYZ'); sv.name = 'SUN'; d = N('ShaderNodeVectorMath'); d.operation = 'DOT_PRODUCT'; L(g.outputs['Normal'], d.inputs[0]); L(sv.outputs[0], d.inputs[1]); mr = N('ShaderNodeMapRange'); mr.inputs[1].default_value = -.25; mr.inputs[2].default_value = .55; L(d.outputs['Value'], mr.inputs[0]); lw = N('ShaderNodeLayerWeight'); lw.inputs[0].default_value = .5; f = lw.outputs['Facing']
@@ -30,25 +30,25 @@ def build():
     # Місяць біля Землі
     mo = sphere('Moon', .062, 48); mm = bl.mat('mm', rough=1); t = bl.node(mm, 'ShaderNodeTexImage'); t.image = img('moon_2k.jpg'); bl.link(mm, t.outputs[0], mm.node_tree.nodes['Principled BSDF'].inputs['Base Color']); mo.data.materials.append(mm); P['Moon'] = mo
     # пояс астероїдів
-    g = np.random.default_rng(4); rock = []
+    g = np.random.default_rng(23); rock = []
     for k in range(5):
         o = sphere('r%d' % k, 1.0, 40); v = np.array([q.co for q in o.data.vertices]); w = np.ones(len(v))
         for j in range(46): d = g.normal(0, 1, 3); d /= np.linalg.norm(d); fq = 1.5 * 1.09 ** j; w += .16 * (1.5 / fq) ** .85 * np.sin(v @ d * fq + g.uniform(0, 6))
-        for _ in range(7): d = g.normal(0, 1, 3); d /= np.linalg.norm(d); w -= .16 * np.exp(-((np.arccos(np.clip(v @ d, -1, 1)) / g.uniform(.18, .5)) ** 4))
+        for _ in range(7): d = g.normal(0, 1, 3); d /= np.linalg.norm(d); w -= .10 * np.exp(-((np.arccos(np.clip(v @ d, -1, 1)) / g.uniform(.18, .5)) ** 4))
         o.data.vertices.foreach_set('co', (v * w[:, None] * g.uniform(.6, 1.2, 3)).astype(np.float32).ravel()); rm = bl.mat('rk%d' % k, (.24, .20, .17), 1.0); rm.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = .1; o.data.materials.append(rm); o.location = (0, 0, -500); rock.append(o)
-    for i in range(2600): r = g.normal(4.32, .17); a = g.uniform(0, 2 * math.pi); q = bpy.data.objects.new('k', rock[i % 5].data); S.collection.objects.link(q); q.location = (r * math.cos(a), r * math.sin(a), g.normal(0, .055)); q.rotation_euler = g.uniform(0, 6, 3); s = 0.0045 * (1 - g.random()) ** -.42; q.scale = (min(s, .026),) * 3
+    for i in range(2600): r = g.normal(4.32, .17); a = g.uniform(0, 2 * math.pi); q = bpy.data.objects.new('k', rock[i % 5].data); S.collection.objects.link(q); q.location = (r * math.cos(a), r * math.sin(a), g.normal(0, .055)); q.rotation_euler = g.uniform(0, 6, 3); s = 0.0045 * (1 - g.random()) ** -.42; q.scale = (min(s, .019),) * 3
     # Сонце: світить усім однаково (щоб далекі планети було видно)
     su = sphere('Sun', Y.RS); sm_ = bpy.data.materials.new('sun'); sm_.use_nodes = True; nt = sm_.node_tree; nt.nodes.clear(); N = nt.nodes.new; t = N('ShaderNodeTexImage'); t.image = img('sun.jpg'); e = N('ShaderNodeEmission'); e.inputs[1].default_value = 1.15; nt.links.new(t.outputs[0], e.inputs[0]); o = N('ShaderNodeOutputMaterial'); nt.links.new(e.outputs[0], o.inputs[0]); su.data.materials.append(sm_); su.visible_shadow = False; su.visible_diffuse = False; P['Sun'] = su
-    l = bpy.data.lights.new('sl', 'POINT'); l.energy = 100; l.shadow_soft_size = Y.RS * .6; l.color = (1, .955, .88); l.use_nodes = True; nt = l.node_tree; em = next(x for x in nt.nodes if x.type == 'EMISSION'); f = nt.nodes.new('ShaderNodeLightFalloff'); f.inputs[0].default_value = 1.0; nt.links.new(f.outputs['Constant'], em.inputs['Strength']); o = bpy.data.objects.new('sl', l); S.collection.objects.link(o); P['L'] = l; bl.bg(.32, .42, .70, .030); return P
+    l = bpy.data.lights.new('sl', 'POINT'); l.energy = 100; l.shadow_soft_size = Y.RS * .6; l.color = (1, .955, .88); l.use_nodes = True; nt = l.node_tree; em = next(x for x in nt.nodes if x.type == 'EMISSION'); f = nt.nodes.new('ShaderNodeLightFalloff'); f.inputs[0].default_value = 1.0; nt.links.new(f.outputs['Constant'], em.inputs['Strength']); o = bpy.data.objects.new('sl', l); S.collection.objects.link(o); P['L'] = l; bl.bg(.42, .47, .62, .085); return P
 def main():
-    a = sys.argv; m0, m1, spp, res = float(a[1]), float(a[2]), int(a[3]), int(a[4]); st = int(a[5]) if len(a) > 5 else 1; d = 'work/birthvideo/exr/sys'; os.makedirs(d, exist_ok=True); fr = [f for f in range(round(m0 * 30), round(m1 * 30) + 1, st) if not os.path.exists(f'{d}/f_{f:05d}.exr') or 'force' in a]
+    a = sys.argv; sg = a[1]; a = a[1:]; m0, m1, spp, res = float(a[1]), float(a[2]), int(a[3]), int(a[4]); st = int(a[5]) if len(a) > 5 else 1; d = 'work/birthvideo/exr/sys'; os.makedirs(d, exist_ok=True); fr = [f for f in range(round(m0 * 30), round(m1 * 30) + 1, st) if not os.path.exists(f'{d}/{sg}_{f:05d}.exr') or 'force' in a]
     if not fr: return
     bl.init(spp, res); c = bl.S.cycles; c.max_bounces = 3; c.transparent_max_bounces = 12; c.denoising_prefilter = 'FAST'; P = build()
     for f in fr:
-        m = f / 30; p = Y.pos(m); o, fw = Y.cam(m); bl.setcam(tuple(o), tuple(fw), (0, 0, 1), Y.FOVM)
+        m = f / 30; p = Y.pos(m); o, fw = Y.cam(m, sg); bl.setcam(tuple(o), tuple(fw), (0, 0, 1), Y.FOVM)
         for n in Y.NM:
             e, b = P[n]; e.location = p[n]; b.rotation_euler = (0, 0, {'Jupiter': 2.1, 'Earth': 2.6, 'Mars': 1.0}.get(n, .5) + m * {'Jupiter': .16, 'Saturn': .14, 'Earth': .10}.get(n, .06))
             if n in SP: v = Y.nrm(-p[n]); [setattr(SP[n].inputs[i], 'default_value', float(v[i])) for i in range(3)]
         an = 2.2 + m * .06; P['Moon'].location = p['Earth'] + np.array([.52 * math.cos(an), .52 * math.sin(an), .05]); P['Sun'].rotation_euler = (0, 0, m * .05)
-        q = f'{d}/f_{f:05d}'; bl.S.render.filepath = os.path.abspath(q + f'.part{os.getpid()}.exr'); bpy.ops.render.render(write_still=True); os.replace(q + f'.part{os.getpid()}.exr', q + '.exr')
+        q = f'{d}/{sg}_{f:05d}'; bl.S.render.filepath = os.path.abspath(q + f'.part{os.getpid()}.exr'); bpy.ops.render.render(write_still=True); os.replace(q + f'.part{os.getpid()}.exr', q + '.exr')
 if __name__ == '__main__': main()
