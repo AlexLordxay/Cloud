@@ -32,12 +32,15 @@ def DRAW(img, t, C):
     al = _f(t, 11.6, 19.2, .7); B(img, CFG['date'], _F['d'], 330, al, fill=GOLD)
     if 4.3 < t < 19.6:      # проліт системою: назви біля планет
         fd = L.get('fade', 1.0) * _f(t, 4.5, 19.3, .5)
-        for n, u in UK.items():
+        for n, u in list(UK.items()) + [('Sun', 'Сонце')]:
             q = L.get('m_' + n)
             if not q: continue
-            x, y, r = q; big = r > 90; ly = y + r + (44 if big else 28); hw = 90 if big else 62; ins = min(max(0, min(1, (x - hw + 10) / 40)), max(0, min(1, (1080 - hw - x + 10) / 40))); k = fd * ins * max(0, min(1, (1610 - ly) / 60)) * max(0, min(1, (r - 7) / 5))
-            if n in ('Mercury', 'Venus') and t > 15: k *= .9
-            tag(img, _F['c' if big else 's'], x, ly, u, k, (170, 215, 255) if n == 'Earth' else (255, 240, 214))
+            x, y, r = q[:3]; fv = q[3] if len(q) > 3 else 1.0
+            if n == 'Sun': fv *= max(0, min(1, (r - 110) / 40))
+            g = _f(r, 45, 1e9, 75); sz = int(round(30 + 16 * g)); ly = y + r + 28 + 16 * g; hw = 62 + 28 * g; _F.setdefault(sz, C['font']('Commissioner.ttf', sz, int(600 + 100 * g))); ins = min(max(0, min(1, (x - hw + 10) / 40)), max(0, min(1, (1080 - hw - x + 10) / 40))); k = fd * fv * ins * max(0, min(1, (1610 - ly) / 60)) * max(0, min(1, (r - 7) / 5))
+            for q2, v2 in L.items():      # підпис не лягає на інше тіло
+                if q2[:2] == 'm_' and q2 != 'm_' + n: k *= max(0, min(1, (math.hypot(x - v2[0], ly - v2[1]) - v2[2] - 6) / 26))
+            tag(img, _F[sz], x, ly, u, k, (170, 215, 255) if n == 'Earth' else (255, 240, 214))
     for a, b, n, u in ST: al = _f(t, a, b); B(img, hm(SEC[n]), C['f_tick'], 330, al, fill=GOLD); B(img, u, _F['n'], 428, al); B(img, f'світлу до Землі — {dur(SEC[n])}', _F['q'], 488, al, fill=GREY)
     if 'city' in L: x, y = L['city']; tag(img, _F['c'], x + 34, y - 36, CFG['city'], _f(t, 48.6, 52.4), (255, 226, 170), 'lm')
     al = _f(t, 50.0, 52.3); B(img, 'Чернівці вже чекають на тебе' if CFG['city'] == 'Чернівці' else CFG['city'], C['f_cap'], 1560, al)

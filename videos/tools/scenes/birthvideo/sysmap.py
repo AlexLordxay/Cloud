@@ -14,8 +14,20 @@ def one(F, m, LAB, seg):
     if float(z[0]) > 0: gl = np.zeros_like(img); E.sun_glare(gl, float(x[0]), float(y[0]), rp, gain=.95 * min(1, 55 / rp) ** .75, disc=0.0, size=max(.6, min(1.0, 60 / rp)), rays=1.2, col=(1, .74, .38)); img += gl
     if m > 11.4 and seg == 'b':      # шлях світла: від Нептуна повз планети до Землі
         k = Y.ease((m - 11.4) / 4.4); N_ = p['Neptune']; up = np.array([0, 0, 1.0]); K = [N_ * 1.5 + up * 1.2, N_ * 1.0 + up * .55, np.array([7.6, -2.0, 1.3]), p['Saturn'] * 1.05 + up * .85, p['Jupiter'] * .92 + up * .95, np.array([2.2, 1.6, .95]), p['Mars'] * .98 + up * .42, p['Earth'] + up * .05]; P = F.path3(K, np.linspace(0, 1, 420)); s = np.linspace(0, 1, 420); w = np.clip((k - s) * 60, 0, 1) * (.45 + 1.1 * np.exp(-np.maximum(k - s, 0) / .10)); E.thread(img, c, P, 1.7 * w, col=(1, .82, .50), sig=1.9, halo=.20, occ=occ); h = P[min(419, int(k * 419))]; X = E.project(c, h); C.star(img, float(X[0][0]), float(X[1][0]), 1.5 + .12 * math.sin(m * 9), (1, .82, .54), 1.0)
-    for n in Y.NM:
-        X = E.project(c, p[n]); r = Y.RP[n] * c[4] / float(np.linalg.norm(p[n] - o))
-        if float(X[2][0]) > 0: LAB['m_' + n] = (float(X[0][0]), float(X[1][0]), r * (1.0 if n != 'Saturn' else 1.15))
-    if float(z[0]) > 0: LAB['m_Sun'] = (float(x[0]), float(y[0]), rp)
+    places(E, m, LAB, seg)
     return E.post(img, seed=int(m * 30), grain=.006, expo=1.12, bloom=.50, thr=.9, sat=1.12, vig=.28)
+def places(E, m, LAB, seg):
+    """де підписи: x, y, радіус у пікселях, видимість (0 — тіло сховалося за Сонцем чи ближчою планетою)"""
+    o, f = Y.cam(m, seg); c = E.cam_dir(o, f, (0, 0, 1), Y.FOVM); p = dict(Y.pos(m), Sun=np.zeros(3)); R = dict(Y.RP, Sun=Y.RS); B = {}
+    for n in p:
+        X = E.project(c, p[n])
+        if float(X[2][0]) > 0: d = float(np.linalg.norm(p[n] - o)); B[n] = (float(X[0][0]), float(X[1][0]), R[n] * c[4] / d, d)
+    for n, (x, y, r, d) in B.items():
+        v = 1.0
+        for q, (x2, y2, r2, d2) in B.items():
+            if d2 < d - .01: v = min(v, max(0.0, min(1.0, (math.hypot(x - x2, y - y2) - r2 + r * .5) / max(r * .7, 1))))
+        LAB['m_' + n] = (x, y, r * (1.15 if n == 'Saturn' else 1.0), v)
+def labels(E, m):
+    if m < Y.SB: L = {}; places(E, m, L, 'a'); return L
+    if m > Y.SA: L = {}; places(E, m, L, 'b'); return L
+    k = Y.sm((m - Y.SB) / (Y.SA - Y.SB)); L = {}; places(E, m, L, 'a' if k < .5 else 'b'); L['fade'] = abs(2 * k - 1); return L
