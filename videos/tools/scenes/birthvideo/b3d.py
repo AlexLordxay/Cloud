@@ -51,11 +51,13 @@ def main():
     if name == 'horb': pass      # лише куля з новим фото, без будинку: швидко міняти людину (film.py вставляє її в house)
     elif hs: import maternity as MT; MT.build((G.HO, None), False); H = MT.H
     else:
-        O.world_img(f'{WK}/env_{name}.exr', 1.0); bl.setcam((0, 0, 0), (0, math.cos(p), math.sin(p)), (0, 0, 1), G.FOV)
-        if name == 'saturn': upd = ice()
-        if name == 'moon': upd = moon()
+        if 'clean' not in a: O.world_img(f'{WK}/env_{name}.exr', 1.0)
+        bl.setcam((0, 0, 0), (0, math.cos(p), math.sin(p)), (0, 0, 1), G.FOV)
+        cl = 'clean' in a      # лише куля, без криги/поверхні й без її лампи: у лінзі немає зернистих відблисків
+        if name == 'saturn' and not cl: upd = ice()
+        if name == 'moon' and not cl: upd = moon()
     orb3.s_op = .82 if name == 'hook' else 1.0
-    orb = orb3.Orb(G.CFG['photo'], light={'saturn': 2300.0, 'moon': 260.0, 'house': 950.0}.get(name, 0.0), L=15.0 if not hs else 13.0) if name not in ('still', 'dark') else None
+    orb = orb3.Orb(G.CFG['photo'], light={'saturn': 2300.0, 'moon': 260.0, 'house': 950.0}.get(name, 0.0) * ('clean' not in a), L=15.0 if not hs else 13.0) if name not in ('still', 'dark') else None
     for f in rng:
         t = f / 30 if name not in ('still', 'dark') else f; out = f'{WK}/house_{name}.exr' if name in ('still', 'dark') else f'{d}/f_{f:05d}.exr'
         if os.path.exists(out) and name not in ('still', 'dark'): continue

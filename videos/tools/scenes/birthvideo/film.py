@@ -142,7 +142,11 @@ def raw(p):
 def space(name, t):
     c = rigcam(); img = BG[name](c, t); dust(img, c, t, dict(moon=.5, saturn=.55, earth=.6).get(name, 1.0) * (sm((t - .2) / 1) if name == 'hook' else 1)); pth = f'{WK}/exr/{name}/f_{round(t * 30):05d}.exr'
     if name == 'earth': c2 = earth_c2(c, t); x, y, z = E.project(c2, AU.ll(CFG['lat'], CFG['lon'], 1.0)); k = sm((t - 42.3) / 1.0); LAB['city'] = (float(x[0]), float(y[0])); C.star(img, *LAB['city'], (1.6 + .12 * math.sin(t * 6)) * k + .01, F3((1, .74, .36)) * k, .8 * k)
-    if os.path.exists(pth): a = load(pth); img = img * (1 - a[..., 3:]) + a[..., :3]
+    if os.path.exists(pth):
+        a = load(pth)
+        if name == 'moon':      # глибші тіні в кратерах і темніший передній план; кулю не чіпаємо
+            p, d = G.orb(t); x, y, z = E.project(c, p); yy, xx = np.mgrid[:E.H, :E.W].astype(F3); dd = np.hypot(xx - float(x[0]), yy - float(y[0])) / (c[4] / float(np.linalg.norm(p))); v = a[..., :3].max(2); vs = cv2.GaussianBlur(v, (0, 0), 1.2); hz = cv2.GaussianBlur(np.where(a[..., 3] > .97, 1, 0).astype(F3), (0, 0), 2); m = np.clip((dd - 1.08) / .25, 0, 1) * hz * np.clip((yy - 1080) / 60, 0, 1); q = np.clip(np.clip(vs / .40, .02, 1.6) ** .95, .10, 1.10) * (1 - .38 * np.clip((yy - 1350) / 570, 0, 1) ** 1.2); a = np.concatenate([a[..., :3] * (1 + (q - 1) * m)[..., None], a[..., 3:]], -1).astype(F3)
+        img = img * (1 - a[..., 3:]) + a[..., :3]
     p, d = G.orb(t); x, y, z = E.project(c, p); x, y = float(x[0]), float(y[0]); R = c[4] / float(np.linalg.norm(p)); yy, xx = np.mgrid[:E.H, :E.W].astype(F3); dd = np.hypot(xx - x, yy - y) / R; img += (np.where(dd > 1, .13 * np.exp(-(dd - 1) / .16) + .045 * np.exp(-(dd - 1) / .8), .004))[..., None].astype(F3) * F3((1, .60, .24))
     if R < 34: C.star(img, x, y, 1.1 + 1.2 * sm((R - 6) / 30), F3((1, .78, .46)) * (1 - sm((R - 22) / 12)), .8 * (1 - sm((R - 22) / 12)))
     return E.post(img, seed=int(t * 30), grain=.006, expo=1.12, bloom=.42, thr=1.0, sat=1.10, vig=.26)

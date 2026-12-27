@@ -11,3 +11,4 @@ if [ "$1" = photo ]; then
 (for x in hook neptune jupiter mars earth; do s $x; done; echo A-OK) &
 ([ -f $W/house_dark.exr ] || { $B still 56 100; $B dark 48 100; } 2>&1 | f; for x in house saturn moon; do s $x; done; echo B-OK) & wait
 for x in hook neptune jupiter mars earth house saturn moon; do s $x; done; echo ALL3D
+# потім чиста лінза для Сатурна й Місяця: b3d.py <сцена> <t0 t1> 8 72 roi clean → swap.py (див. HANDOFF)
