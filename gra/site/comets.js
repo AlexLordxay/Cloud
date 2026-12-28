@@ -25,8 +25,8 @@ function comRules(dt) {
     if (e.ld === undefined) { e.ld = 88; const [x, y] = comAt(e, 1); e.x = x; e.y = y; e.need = comNeedN(); e.got = 0; const miss = COMETS.filter(c => !sv.coms.includes(c.id)); e.id = pick(miss.length ? miss : COMETS).id; if (!$("card").classList.contains("on")) pop("Комета попереду! Наздоганяй", 0, 12, true); }
     const k = 1 - Math.exp(-dt * 2.6), [x, y] = comRun(e, G.s + e.ld);
     if (e.got >= e.need) { e.cat = (e.cat || 0) + dt; e.ld = mix(e.ld, 0, 1 - Math.exp(-dt * 4)); const q = 1 - Math.exp(-dt * 7 * Math.min(1, e.cat * 1.6)); e.x = mix(e.x, G.x, q); e.y = mix(e.y, G.y, q); G.inv = Math.max(G.inv, .3); if (e.cat > .95) { e.gone = true; comCaught(e); } continue; }
-    if (u > e.e - e.s - 6) { e.ld += 90 * dt; if (e.ld > 170) { e.gone = true; pop(`Утекла! Зібрано ${e.got} з ${e.need}`, G.x, G.y + 2); } continue; }
-    e.ld = mix(e.ld, mix(46, 9, e.got / e.need), 1 - Math.exp(-dt * 1.5)); e.x = mix(e.x, x, k); e.y = mix(e.y, y, k); }
+    if (u > e.e - e.s - 6) { e.ld += 90 * dt; if (e.ld > 170) { e.gone = true; pop(`Утекла! Зібрано ${Math.floor(e.got)} з ${e.need}`, G.x, G.y + 2); } continue; }
+    e.ld = mix(e.ld, mix(46, 9, clamp(e.got / e.need, 0, 1)), 1 - Math.exp(-dt * 1.5)); e.x = mix(e.x, x, k); e.y = mix(e.y, y, k); }
 }
 function comCaught(e) {
   const i = COMETS.findIndex(c => c.id === e.id), c = COMETS[i], nw = !sv.coms.includes(c.id); G.comC++; st1("comC"); if (nw) { sv.coms.push(c.id); sv.cores += 2; G.newK.push(c.n); save(); } const v = gain(nw ? 60 : 30); heal(20); G.boost = Math.max(G.boost, 1.2); G.shake = .5; G.pulse = 1.6; burst(G.x, G.y, 90, 0x9fd8ff, 17); burst(G.x, G.y, 40, 0xffe0a0, 11); SND.play("win", { vol: .7, step: 1 }); SND.play("frost");
@@ -40,7 +40,7 @@ function comDraw(t, X, Y) {
   const fly = (mode === "fly" || mode === "pick") && G.tun <= 0, e = fly && W.ev.find(e => e.k === "com" && e.ld !== undefined && !e.gone && G.s < e.e + 260), on = !!e; wakeM.visible = comN2.visible = on; for (const g of comGlow) g.visible = on; if (!on) return;
   const z = -e.ld, x = X(e.x, z), y = Y(e.y, z), n = smooth((60 - e.ld) / 45), s = mix(2.2, .72, n), a = smooth((178 - e.ld) / 60); comN2.position.set(x, y, z); comN2.rotation.set(t * .8, t * 1.1, 0); comN2.scale.set(s * 1.15, s * .82, s); comGlow[0].position.set(x, y, z); comGlow[0].scale.setScalar(s * 12); comGlow[0].material.opacity = .62 * a; comGlow[1].position.set(x, y, z + .3); comGlow[1].scale.setScalar(s * 4.8); comGlow[1].material.opacity = .8 * a;
   wakeM.position.set(x, y, z); wakeM.scale.set(s * .72, s * .72, s * .95); wakeM.rotation.set((e.y - G.y) * .012, -(e.x - G.x) * .012, 0); wakeM.material.uniforms.t.value = t; wakeM.material.uniforms.k.value = a * mix(1.25, .85, n);
-  if (mode === "fly" && !e.cat && !G.dock && !G.prb && G.s < e.e - 6) { put("dockT", `Наздоганяй комету: ${Math.min(e.got, e.need)} з ${e.need}`); $("dockT").classList.toggle("ok", e.got >= e.need * .6); $("dockT").style.display = "block"; }
+  if (mode === "fly" && !e.cat && !G.dock && !G.prb && G.s < e.e - 6) { put("dockT", `Наздоганяй комету: ${Math.min(Math.floor(e.got), e.need)} з ${e.need}`); $("dockT").classList.toggle("ok", e.got >= e.need * .6); $("dockT").style.display = "block"; }
 }
 
 /* ---------- пауза, щоб прочитати ---------- */
