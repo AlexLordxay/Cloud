@@ -64,11 +64,17 @@ def build(n=1300, nb_=70000):
         q = q * (1 + .16 * (fbv(Pb + k * 3.0, 5.0, 4, 90 + k) - .5))[:, None]; s = bl.mesh('b', q, Fb, None, False, mb); s.location = (0, 900, 0); src.append(s.data)
     dens = (.10 + .90 * fbv(P[::7], 4.0, 4, 301) ** 2 * 2.2) * (1 - .55 * M[::7]); idx = np.arange(len(P))[::7]; pick = g.choice(idx, nb_, p=dens / dens.sum()); S = np.minimum(.0034 * (1 - g.random(nb_)) ** -.47, .070); nrm_ = P[pick] / AX; nrm_ /= np.linalg.norm(nrm_, axis=1, keepdims=True); col = bl.S.collection.objects
     for i, s, nn in zip(pick, S, nrm_):
-        if V[i][1] > .55 and s < .03: continue      # невидимий бік
+        if V[i][1] > .75 and s < .02: continue      # невидимий бік
         q = bpy.data.objects.new('i', src[g.integers(16)]); col.link(q); sq = g.uniform(.55, .95); q.location = V[i] + nn * s * g.uniform(-.28, .22); q.scale = (s, s * g.uniform(.65, 1), s * sq); q.rotation_euler = g.uniform(0, 6.28, 3)
     return o, V
 def light(): bl.sun((-.74, -.50, .50), 9.0, (1, .955, .89), .5); bl.sun((.75, -.30, -.5), .10, (.50, .64, 1), 60)
 VIEW = dict(far=((.10, -7.9, .55), (0, 1, -.105), (.42, 0, 1), 43), near=((-1.05, -2.55, 1.30), (.42, 1, -.52), (.10, 0, 1), 52))
 if __name__ == '__main__':
-    v = sys.argv[4] if len(sys.argv) > 4 else 'far'; bl.init(int(sys.argv[2]), int(sys.argv[3])); build(int(sys.argv[5]) if len(sys.argv) > 5 else 1300); light(); base = os.path.abspath(sys.argv[1])
-    for k in v.split(','): bl.setcam(*VIEW[k]); bl.S.render.filepath = base.replace('.exr', f'_{k}.exr'); bpy.ops.render.render(write_still=True)
+    if sys.argv[1] == 'anim':      # eh1.py anim t0 t1 spp res% [крок] -> work/quadrantids/exr/ast/f_%05d.exr
+        import qcam as Q; a = sys.argv; D = os.path.join(HERE, '..', '..', 'work', 'quadrantids', 'exr', 'ast'); os.makedirs(D, exist_ok=True); P = lambda f: os.path.join(os.path.abspath(D), f'f_{f:05d}.exr'); fr = [f for f in range(int(round(float(a[2]) * 30)), int(round(float(a[3]) * 30)) + 1, int(a[6]) if len(a) > 6 else 1) if not os.path.exists(P(f))]
+        if fr:
+            bl.init(int(a[4]), int(a[5])); build(1400); light()
+            for f in fr: bl.setcam(*Q.cam_ast(f / 30)); bl.S.render.filepath = P(f) + '.part.exr'; bpy.ops.render.render(write_still=True); os.replace(P(f) + '.part.exr', P(f))
+    else:
+        v = sys.argv[4] if len(sys.argv) > 4 else 'far'; bl.init(int(sys.argv[2]), int(sys.argv[3])); build(int(sys.argv[5]) if len(sys.argv) > 5 else 1300); light(); base = os.path.abspath(sys.argv[1])
+        for k in v.split(','): bl.setcam(*VIEW[k]); bl.S.render.filepath = base.replace('.exr', f'_{k}.exr'); bpy.ops.render.render(write_still=True)

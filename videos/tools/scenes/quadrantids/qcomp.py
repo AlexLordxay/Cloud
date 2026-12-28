@@ -10,7 +10,7 @@ def cam(q): return E.cam_dir(*[np.array(v, float) for v in q[:3]], q[3])
 def rot(R, c): return (R @ c[0], R @ c[1], R @ c[2], R @ c[3], c[4])
 def at(s, v): x, y, z = E.project(s, s[0] + v * 1e6); return float(x[0]), float(y[0]), float(z[0])
 def body(b, ut=Q.UT): t = A.Time.Make(*ut); q = A.Equator(b, t, A.Observer(Q.LAT, Q.LON, 1500), False, True); return E.radec(q.ra * 15, q.dec)
-BR = ((213.915, 19.182, .95, (1, .74, .46)), (201.298, -11.161, .72, (.65, .8, 1)), (177.265, 14.572, .5, (.8, .88, 1)), (247.352, -26.432, .7, (1, .6, .4)), (233.672, 26.715, .5, (.85, .92, 1)), (152.093, 11.967, .6, (.75, .85, 1)))
+BR = ((213.915, 19.182, .80, (1, .74, .46)), (201.298, -11.161, .55, (.65, .8, 1)), (177.265, 14.572, .40, (.8, .88, 1)), (247.352, -26.432, .55, (1, .6, .4)), (233.672, 26.715, .42, (.85, .92, 1)), (152.093, 11.967, .45, (.75, .85, 1)), (279.235, 38.784, .75, (.75, .86, 1)))
 def altitude(c): yy = np.arange(H, dtype=F3); q = -(yy + .5 - H / 2) / c[4]; return np.degrees(np.arcsin(np.clip((c[1][2] + q * c[3][2]) / np.sqrt(1 + q * q), -1, 1)))[:, None, None].astype(F3)
 def meteor(img, s, p0, p1, k=1.0, w=2.4, head=1.0, seed=1):
     """метеор між напрямками p0 -> p1: зелений слід кисню, біло-блакитна голова, нерівна яскравість"""
@@ -26,19 +26,52 @@ def away(rad, pa, d):
     """точка на відстані d° від радіанта в напрямку pa°"""
     n = E.nrm(np.array([0, 0, 1.0]) - rad * rad[2]); e = np.cross(n, rad); a, q = math.radians(d), math.radians(pa); return rad * math.cos(a) + (n * math.cos(q) + e * math.sin(q)) * math.sin(a)
 def toward(rad, v): n = E.nrm(np.array([0, 0, 1.0]) - rad * rad[2]); e = np.cross(n, rad); return math.degrees(math.atan2(v @ e, v @ n)), math.degrees(math.acos(np.clip(v @ rad, -1, 1)))
-def bolide(flash=1.0):
-    c = cam(Q.VIEW); R = N.hor2eq(Q.A0, Q.UT, Q.LAT, Q.LON); s = rot(R, c); img = np.zeros((H, W, 3), F3); E.sky(img, s, gain=1.05, band=1.5); al = altitude(c); e = np.exp(-np.clip(al, 0, 90) / 12); img = img * np.clip(al / 13, .10, 1) ** .6 + F3((.0035, .0085, .022)) * (1 - e) + F3((.030, .050, .085)) * e
+import qfog as FG
+from look import layers
+def big(a, it=cv2.INTER_CUBIC): return a if a.shape[:2] == (H, W) else cv2.resize(a, (W, H), interpolation=it)
+MEM = {}
+def memo(k, f):
+    if k not in MEM: MEM[k] = f()
+    return MEM[k]
+def heaven(c, gain=1.0, stars=1.0, glow=1.0):
+    """справжнє небо 4.01.2027, 05:40, Карпати: зорі, Чумацький Шлях, Венера, світіння повітря"""
+    s = rot(memo('R', lambda: N.hor2eq(Q.A0, Q.UT, Q.LAT, Q.LON)), c); img = np.zeros((H, W, 3), F3); E.sky(img, s, gain=1.0 * gain, band=1.5, stars=stars); al = altitude(c); e = np.exp(-np.clip(al, 0, 90) / 11); img = img * np.clip(al / 13, .10, 1) ** .6 + (F3((.0030, .0075, .0205)) * (1 - e) + F3((.026, .043, .074)) * e) * glow; fv = 62 / math.degrees(2 * math.atan(H / 2 / c[4]))
     for ra, de, sz, col in BR:
         x, y, z = at(s, E.radec(ra, de))
-        if z > 0 and -100 < x < W + 100 and -100 < y < H: C.star(img, x, y, sz, col, .5)
-    x, y, z = at(s, body(A.Body.Venus)); print('Венера', x, y); C.star(img, x, y, 1.55, (1, .95, .84), .6)
-    rad = E.radec(*Q.RAD); ray = lambda X, Y: E.nrm(s[1] + s[2] * (X - W / 2) / s[4] - s[3] * (Y - H / 2) / s[4]); r = np.random.default_rng(12)
-    for X, Y, L, k, w in ((180, 210, 7, .55, 1.5), (905, 640, 5, .40, 1.2), (330, 640, 4, .30, 1.1)): pa, d = toward(rad, ray(X, Y)); meteor(img, s, away(rad, pa, d - L), away(rad, pa, d), k, w, .35, int(X))
-    if flash > 0:
-        pa, d = toward(rad, ray(770, 860)); p = meteor(img, s, away(rad, pa, d - 27), away(rad, pa, d), 2.3 * flash, 5.2, 1.55, 5); yy, xx = np.ogrid[:H, :W]; q = np.sqrt((xx - p[0]) ** 2 + (yy - p[1]) ** 2).astype(F3); img += ((.13 / (1 + (q / 95) ** 1.8) + .009) * flash)[..., None] * F3((.45, .95, .95))
-    a, b = load('ridge/a.exr'), load('ridge/b.exr'); al_ = np.clip(a[..., 3:], 0, 1); g = np.maximum(a[..., :3], 0) * 1.0 + np.maximum(b[..., :3], 0) * F3((.80, 1.0, 1.02)) * .62 * flash; img = img * (1 - al_) + g
-    q = np.random.default_rng(3); n = 260; dp = q.uniform(.3, 2, n); E.points(img, q.uniform(0, W, n), q.uniform(H * .35, H, n), .8 + 1.0 * dp, q.uniform(.02, .10, n)[:, None] * F3((.8, .95, 1)) * (1 + 2 * flash))
-    return E.post(img, expo=1.25, bloom=.6, thr=.8, sat=1.14, vig=.28, grain=.007)
+        if z > 0 and -100 < x < W + 100 and -100 < y < H: C.star(img, x, y, sz * .8 * fv, F3(col) * gain, .22)
+    x, y, z = at(s, memo('V', lambda: body(A.Body.Venus)))
+    if z > 0: C.star(img, x, y, 1.12 * fv, (1, .95, .84), .30)
+    return img, s
+def streak(img, c, a, b, u, k, w, fade=1.0, seed=1):
+    """метеор у місцевих осях: голова в точці u шляху a->b, слід гасне позаду"""
+    n = 700; v = np.linspace(max(0.0, u - .75), u, n); P = a[None] * (1 - v)[:, None] + b[None] * v[:, None]; P /= np.linalg.norm(P, axis=1, keepdims=True); x, y, z = E.project(c, c[0] + P * 1e6)
+    if z.min() <= 0: return None
+    q = np.linspace(0, 1, n); r = np.random.default_rng(seed); lc = .75 + .25 * np.interp(v, np.linspace(0, 1, 46), r.random(46)); g = q ** 2.6 * lc * np.clip(v / .05, 0, 1); d = np.hypot(x[-1] - x[0], y[-1] - y[0]) / n; col = np.stack([.40 + .60 * q ** 3, .88 + .12 * q, .64 + .36 * q ** 2], 1)
+    for sg, m in ((w * .34, 1.25), (w * .95, .16), (w * 3.4, .016), (w * 14, .0022)): E.points(img, x, y, np.maximum(.5, sg * (.30 + .70 * q)), col * (g * m * k * fade * 2.0 * d / max(.6, sg))[:, None])
+    return float(x[-1]), float(y[-1])
+def rad_local(): R = memo('R', lambda: N.hor2eq(Q.A0, Q.UT, Q.LAT, Q.LON)); return R.T @ E.radec(*Q.RAD)
+def met_path(c, X, Y, L):
+    """шлях метеора, що закінчується в точці екрана (X, Y) камери c; рух — точно від радіанта; L — довжина, градуси"""
+    e = E.nrm(c[1] + c[2] * (X - W / 2) / c[4] - c[3] * (Y - H / 2) / c[4]); r = rad_local(); ax = E.nrm(np.cross(r, e)); return E.rot_axis(ax, -math.radians(L)) @ e, e
+HM = ((2.75, 300, 520, 8, .55, 1.5, .42), (4.05, 830, 330, 9, .70, 1.8, .50), (5.75, 560, 760, 7, .45, 1.3, .36), (6.7, 170, 300, 9, .60, 1.6, .45), (8.05, 700, 560, 13, 1.15, 2.4, .62), (9.35, 380, 210, 8, .5, 1.4, .4))
+def meteors(img, c, t, M, cam_at):
+    for i, (t0, X, Y, L, k, w, dur) in enumerate(M):
+        u = (t - t0) / dur
+        if 0 < u < 1.9: a, b = memo(('m', i, t0), lambda: met_path(cam_at(t0 + dur / 2), X, Y, L)); streak(img, c, a, b, min(1.0, u), k, w, 1.0 if u < 1 else math.exp(-(u - 1) * 4.5), i)
+def frost(img, t, n=70, g=1.0):
+    """кілька блискіток інею в повітрі біля самої камери — дрібні, ледь помітні"""
+    r = np.random.default_rng(3); dp = r.uniform(.3, 1.6, n); tw = .4 + .6 * np.sin(t * r.uniform(2, 6, n) + r.uniform(0, 6, n)) ** 2; E.points(img, (r.uniform(0, W, n) + t * 9 * dp) % W, H * .62 + (r.uniform(0, H * .38, n) + t * 20 * dp) % (H * .38), .5 + .35 * dp, (r.uniform(.02, .09, n) * tw * g)[:, None] * F3((.85, .94, 1)))
+def hook(t):
+    """гачок: болід над Говерлою, далі — перші Квадрантиди"""
+    c = cam(Q.cam_hook(t)); img, s = heaven(c); f = min(int(round(t * 30)), int(Q.HOOK * 30)); a, d, m = layers(os.path.join(K, 'exr', 'hook', f'f_{f:05d}.exr')); lum = Q.bol_lum(t); meteors(img, c, t, HM, lambda q: cam(Q.cam_hook(q))); p = None
+    if t < 4.2:
+        u = Q.bol_u(t); A0_, B0_ = Q.ldir(*Q.B0), Q.ldir(*Q.B1); p = streak(img, c, A0_, B0_, u, 2.1 * min(1.0, max(.0, lum * 1.3)) if t < 1.7 else 0.0, 4.6, 1.0, 5) if t < 1.75 else None
+        # слід, що світиться ще кілька секунд і повільно викривляється вітром
+        if t > .15: n = 420; v = np.linspace(.12, min(u, .985), n); P = A0_[None] * (1 - v)[:, None] + B0_[None] * v[:, None]; P += np.stack([np.sin(v * 21 + 1) * .5 + np.sin(v * 47), np.zeros(n), np.cos(v * 17)], 1) * .0022 * max(0, t - .8) ** 1.3; P /= np.linalg.norm(P, axis=1, keepdims=True); x, y, _ = E.project(c, c[0] + P * 1e6); g = np.exp(-np.maximum(0, t - .3 - 1.6 * (v - .12)) / 1.05) * np.sin(math.pi * np.clip(v * 1.05, 0, 1)) ** .7 * (1 + .5 * np.sin(v * 63) * np.sin(v * 29)); E.points(img, x, y, 2.2 + 2.6 * max(0, t - .6), g[:, None] * F3((.10, .42, .27)) * .10 / (1 + 1.1 * max(0, t - .6)))
+        if p and lum > 0:
+            yy, xx = np.ogrid[:H, :W]; q = np.sqrt((xx - p[0]) ** 2 + (yy - p[1]) ** 2).astype(F3); img += ((.15 / (1 + (q / 80) ** 1.9) + .011 / (1 + (q / 900) ** 2)) * lum)[..., None] * F3((.55, .95, .95)); mm = 200; w = np.linspace(0, 1, mm); x2, y2 = E.project(c, c[0] + np.array([E.nrm(A0_ * (1 - (u - .055 * z)) + B0_ * (u - .055 * z)) for z in w]) * 1e6)[:2]; E.points(img, x2, y2, 4.4 * (.75 * (1 - w) ** .8 + .20) * (.7 + .5 * lum), F3((.97, 1.0, .97)) * (.34 * (1 - w)[:, None] ** 1.3) * min(1.6, 1.5 * lum)); C.star(img, p[0], p[1], 1.5 * (.6 + .5 * lum), F3((.85, 1.0, .97)) * lum, .05)
+            r = np.random.default_rng(int(t * 30)); j = r.random(26) ** 1.6; E.points(img, np.interp(j, w, x2) + r.normal(0, 7, 26) * j, np.interp(j, w, y2) + r.normal(0, 7, 26) * j, r.uniform(.6, 1.6, 26), F3((1, .66, .32)) * (r.uniform(.2, 1.4, 26) * lum)[:, None])
+    a, d, m = big(a), big(d, cv2.INTER_NEAREST), big(m, cv2.INTER_LINEAR); al = np.clip(a[..., 3:], 0, 1); img = img * (1 - al) + np.maximum(a[..., :3], 0); img = FG.fog(img, c, d, m, t, Q.bol_pos(min(t, 1.75)), lum); img = C.smoke(img, c, (-7.30, 38.9, 4.1), t, 3); frost(img, t); return E.post(img, seed=int(t * 30), expo=1.22, bloom=.5, thr=.85, sat=1.12, vig=.28, grain=.007)
 def space(ra, de, fov, gain=.8, roll=.4, band=1.3): img = np.zeros((H, W, 3), F3); o = E.cam_dir((0, 0, 0), E.radec(ra, de), (0, 0, 1), fov, roll); E.sky(img, o, gain=gain, band=band); return img, o
 def eh1(near=0):
     """астероїд: чисте небо, тонкий пил у сонячному світлі (художньо)"""
