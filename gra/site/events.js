@@ -138,8 +138,8 @@ function evRules(dt, s0) {
   for (const q of W.prb) if (!q.got && G.s >= q.s) { q.got = true; const lr = lvNow(); if (lr && lr.a === "rescue" && G.probes >= lr.k) continue; const p = PROBES.find(p => p.id === q.id); G.prb = { id: q.id, p: 0, t: 11.5, c: 0, h: rnd(0, 6), z: -80, x: 0, y: 2, fly: 0, n: 0 }; card(`Зонд «${p.n}» мовчить`, "Лети поруч, щоб повернути зв'язок", sv.probes.includes(p.id) ? "Уже є в твоїй колекції" : "Новий для твоєї колекції"); SND.play("warn", { semi: 5 }); }
   const Q = G.prb; if (Q) {
     Q.c += dt; if (Q.fly) { Q.fly += dt; if (Q.fly > 2.4) G.prb = null; return; }
-    Q.t -= dt; const lost = Q.t <= 0; Q.z = mix(Q.z, lost ? -170 : -4.2, 1 - Math.exp(-dt * (lost ? 1.6 : 1.5))); Q.x = Math.sin(Q.c * .8 + Q.h) * 2.7; Q.y = .3 + Math.sin(Q.c * .95 + Q.h * 2) * 1.4; const d = Math.hypot(Q.x - G.x, Q.y - G.y), on = !lost && Q.z > -16 && d < 2.35; Q.on = on;
-    if (on) { Q.p = Math.min(1, Q.p + dt * (1 + .12 * lvl("dock")) / 3.4); if ((Q.n -= dt) <= 0) { Q.n = .34; SND.play("ping", { semi: 7 + Q.p * 12, vol: .6 }); } }
+    Q.t -= dt; const lost = Q.t <= 0; Q.z = mix(Q.z, lost ? -170 : -4.2, 1 - Math.exp(-dt * (lost ? 1.6 : 1.5))); Q.x = Math.sin(Q.c * .8 + Q.h) * 2.7; Q.y = .3 + Math.sin(Q.c * .95 + Q.h * 2) * 1.4; const d = Math.hypot(Q.x - G.x, Q.y - G.y), on = !lost && Q.z > -16 && d < 2.35 + .8 * G.aid; Q.on = on;
+    if (on) { Q.p = Math.min(1, Q.p + dt * (1 + .12 * lvl("dock") + .3 * G.aid) / 3.4); if ((Q.n -= dt) <= 0) { Q.n = .34; SND.play("ping", { semi: 7 + Q.p * 12, vol: .6 }); } }
     if (Q.p >= 1) { Q.fly = .01; const p = PROBES.find(p => p.id === Q.id), nw = !sv.probes.includes(p.id); st1("probes"); G.probes++; if (nw) { sv.probes.push(p.id); sv.cores += 2; G.newP.push(p.n); save(); } const v = gain(nw ? 60 : 30); heal(20); card(`«${p.n}» знову на зв'язку! +${v}${nw ? "  +2 ◆" : ""}`, nw ? "Тепер він у твоїй колекції" : "Зв'язок відновлено", p.t); burst(Q.x, Q.y, 50, 0x7fd0ff, 13); SND.play("win", { vol: .5, semi: 4 }); }
     else if (lost && Q.z < -140) { G.prb = null; pop("Сигнал зник, зонд ще трапиться", 0, -3.4); }
   }

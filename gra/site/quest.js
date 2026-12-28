@@ -1,6 +1,6 @@
 // «Політ зорі»: пригоди на рівнях — перегони, втеча, охорона зонда; показ цілі в польоті.
 "use strict";
-const lvNow = () => G && G.mode === "lvl" ? LEVELS[G.lvl] : null, RB = () => 20 + .2 * G.lvl;      // звичайна швидкість рівня
+const lvNow = () => G && G.mode === "lvl" ? LEVELS[G.lvl] : null, RB = () => (20 + .2 * G.lvl) * (1 - .14 * G.aid);      // звичайна швидкість рівня
 const RIVAL = 5.6, CHASE = 5.4;      // на скільки суперник і переслідувач швидші за того, хто не ловить пил; далі вони підлаштовуються, щоб боротьба тривала до кінця
 function questReset() { const l = lvNow(); G.run = !!l && !!AIM[l.a].run; G.guard = !!l && l.a === "guard"; G.cq = l && (l.a === "smash" || l.a === "combo") ? .4 : 1; G.rv = l && l.a === "race" ? 24 : 0; G.gap = l && l.a === "escape" ? 60 : 0; if (G.guard) { G.ch = chMaxN(); setProbe(l.prb); } if (G.cq < 1) G.nextCom = comNeed(); }
 const guardAt = s => { const p = W.path(s); return [clamp(p[0] * .9, -4, 4), clamp(p[1] * .9, -3, 3)]; };
@@ -17,7 +17,7 @@ function questRules(dt, s0) {
   const v = A.g(G); if (!A.bars && !A.run && !G.aimed && v >= l.k) { G.aimed = true; pop(l.a === "boss" ? "Перемога!" : "Є! Тепер долети до фінішу", G.x, G.y + 2, true); SND.play("bonus"); if (l.a === "boss") G.winT = 2.6; }
   if (G.winT && (G.winT -= dt) <= 0) return finish(true);
   // за кілька секунд нагадуємо про місце або зміну правил, а на півдорозі — як виконати ціль
-  if (!G.tip1 && G.t > 9.5) { G.tip1 = 1; const m = z.mut.map(m => MUT[m]); if (m.length) card(m.map(q => q.n).join(" + "), m.map(q => q.d).join(". "), z.n + ". " + z.do); else if (l.z[0] !== "belt") pop(z.do, 0, 3.4, true); }
+  if (!G.tip1 && G.t > 9.5) { G.tip1 = 1; const m = z.mut.map(m => MUT[m]); if (m.length) card(m.map(q => q.n).join(" + "), m.map(q => q.d).join(". "), z.n + ". " + z.do); else if (l.z[0] !== "belt" && G.lvl > 1 && !G.tut) pop(z.do, 0, 3.4, true); }
   if (!G.tip2 && !A.bars && !A.run && l.a !== "boss" && !v && G.s > END * .42) { G.tip2 = 1; card(aimOf(G.lvl), A.h, ""); }
 }
 function questHud() {

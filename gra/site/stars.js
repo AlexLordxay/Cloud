@@ -46,7 +46,7 @@ function catchStar(q, z = 0) {
   if (sv.mask[l] === 7) { sv.caps[LEVELS[l].a === "boss" ? "g" : "b"]++; G.capN++; setTimeout(() => mode === "fly" && pop("Усі три зорі! Тримай капсулу", G.x, G.y + 2.4, true), 1400); } save();
 }
 // зоря попереду: першого разу пояснюємо, як її впіймати, далі — короткий напис
-function meet(q, z = -99) { const kn = sv.seen.includes(q.k); if (kn && z !== -99 && $("card").classList.contains("on")) { if (z > -28) q.met = true; return; } q.met = true; if (maskOf(G.lvl) & 1 << q.i) return; const n = `${SCOL[q.i].n} зоря: ${SK[q.k].n}`; SND.play("bonus", { semi: 7, vol: .7 }); if (kn) return pop(n + "!", 0, 12, true); sv.seen.push(q.k); save(); card(n, SK[q.k].h, ""); }
+function meet(q, z = -99) { if (G.tut) return; const kn = sv.seen.includes(q.k); if (z < -28 && z !== -99 && $("card").classList.contains("on")) return; if (kn && $("card").classList.contains("on")) { q.met = true; return; } q.met = true; if (maskOf(G.lvl) & 1 << q.i) return; const n = `${SCOL[q.i].n} зоря: ${SK[q.k].n}`; SND.play("bonus", { semi: 7, vol: .7 }); if (kn) return pop(n + "!", 0, 12, true); sv.seen.push(q.k); save(); card(n, SK[q.k].h, ""); }
 const lostStar = q => { q.done = true; if (!(maskOf(G.lvl) & 1 << q.i)) pop(q.k === "t" ? "Обрис не склався" : "Зоря втекла", G.x, G.y + 2); };
 function starRules(dt, s0) {
   for (const q of W.star) { if (q.done) continue; const z = G.s - q.s;
