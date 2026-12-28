@@ -14,7 +14,7 @@ const D = path.resolve(__dirname, '../../../../planetarium/gra'), THREE_DIR = pa
       setHero(id); const t = 2.35; for (const h of hist) h[0] = h[1] = 0; const pl = !!HR.plane; orb.visible = pl; hero.visible = !pl; halo.visible = tail.visible = true; lamp.position.set(0, .6, 2.4); lamp.intensity = 0;
       if (pl) { orb.position.set(0, 0, 0); orb.quaternion.copy(c.quaternion); orb.scale.setScalar(HR.plane / 1.9 * (id === 'astro' ? .95 : 1.1)); orb.material.uniforms.k.value = 1; orb.material.uniforms.f.value = 4; } else { hero.position.set(0, 0, 0); hero.scale.setScalar(id === 'hole' ? .82 : 1.12); heroStep(t); }
       halo.position.set(0, 0, -.5); halo.scale.setScalar(5); halo.material.opacity = .4 * (HR.haloK || 1); drawTail(t, 0); R.render(S, c);
-      const o = document.createElement('canvas'); o.width = o.height = N; const g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(R.domElement, 0, 0, N, N); return o.toDataURL('image/webp', .9);
+      const o = document.createElement('canvas'); o.width = o.height = N; const g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(R.domElement, 0, 0, N, N); const I = g.getImageData(0, 0, N, N), d = I.data; for (let i = 0; i < d.length; i += 4) { const m = Math.max(d[i], d[i + 1], d[i + 2]); if (m) { const k = 255 / m; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; } d[i + 3] = m; } g.putImageData(I, 0, 0); return o.toDataURL('image/webp', .9);
     }, id);
     fs.writeFileSync(path.join(D, 'tex', `skin_${id}.webp`), Buffer.from(url.split(',')[1], 'base64'));
   }
@@ -22,7 +22,7 @@ const D = path.resolve(__dirname, '../../../../planetarium/gra'), THREE_DIR = pa
     const url = await p.evaluate(id => {
       const N = 184, SS = 2; for (const o of S.children) if (!o.isLight) o.visible = false; S.background = new THREE.Color(0); R.setSize(N * SS, N * SS, false); lamp.intensity = 0;
       const c = new THREE.PerspectiveCamera(26, 1, .1, 60); c.position.set(-3.4, 3.4, 6.2); c.lookAt(0, -.1, .1); c.updateMatrixWorld(); setShip(id); shipG.visible = true; shipG.position.set(0, 0, 0); shipG.rotation.set(0, 0, id === 'sail' ? 0 : -.12); shipG.scale.setScalar(id === 'sail' ? 1.05 : 1.08); shipB[id].j.forEach(q => q.scale.setScalar(q.userData.s)); R.render(S, c);
-      const o = document.createElement('canvas'); o.width = o.height = N; const g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(R.domElement, 0, 0, N, N); return o.toDataURL('image/webp', .9);
+      const o = document.createElement('canvas'); o.width = o.height = N; const g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(R.domElement, 0, 0, N, N); const I = g.getImageData(0, 0, N, N), d = I.data; for (let i = 0; i < d.length; i += 4) { const m = Math.max(d[i], d[i + 1], d[i + 2]); if (m) { const k = 255 / m; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; } d[i + 3] = m; } g.putImageData(I, 0, 0); return o.toDataURL('image/webp', .9);
     }, id);
     fs.writeFileSync(path.join(D, 'tex', `ship_${id}.webp`), Buffer.from(url.split(',')[1], 'base64'));
   }
