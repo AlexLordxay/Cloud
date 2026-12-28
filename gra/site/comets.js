@@ -14,6 +14,9 @@ const COMETS = [
   { id: "atl", n: "Комета Цзицзіньшань — ATLAS", p: "Осінь 2024 року", t: "12 жовтня 2024 року пролетіла за 71 мільйон км від Землі. Можливо, вона назавжди покидає Сонячну систему." } ];
 const comPic = (i, size) => picture("comets", size, i % 5 * 200, (i / 5 | 0) * 200, 200);
 
+// шанс зустріти комету за політ (у виживанні — за хвилю); після семи польотів без комети вона прилетить точно
+const comOdds = m => m === "surv" ? .09 : sv.comGap >= 7 ? 1 : .13;
+
 /* ---------- погоня: комета губить золото, кожна пилинка наближає до неї ---------- */
 const CRUN = 88, CN = 16, CST = 6.6;      // за скільки одиниць після початку події комета лягає на твій курс, скільки пилинок і через скільки вони
 const comRun = (e, s) => { const u = s - e.s - CRUN; return [e.q * 3 * Math.sin(u * .045 + .5), 1.5 * Math.sin(u * .058 + e.h)]; }, comNeedN = () => Math.round(9 - 3 * G.aid);
@@ -22,15 +25,15 @@ BUILD.com = (e, T) => { for (let i = 0; i < CN; i++) { const s = e.s + CRUN + i 
 const hidden = d => d.ev && (d.ev.ld === undefined || d.s > G.s + d.ev.ld + 1);
 function comRules(dt) {
   for (const e of W.ev) { if (e.k !== "com" || !e.on || e.gone) continue; const u = G.s - e.s; if (u < 62) continue;
-    if (e.ld === undefined) { e.ld = 88; const [x, y] = comAt(e, 1); e.x = x; e.y = y; e.need = comNeedN(); e.got = 0; const miss = COMETS.filter(c => !sv.coms.includes(c.id)); e.id = pick(miss.length ? miss : COMETS).id; if (!$("card").classList.contains("on")) pop("Комета попереду! Наздоганяй", 0, 12, true); }
+    if (e.ld === undefined) { e.ld = 88; const [x, y] = comAt(e, 1); e.x = x; e.y = y; e.need = comNeedN(); e.got = 0; const miss = COMETS.filter(c => !sv.coms.includes(c.id)), old = COMETS.filter(c => sv.coms.includes(c.id)), farm = G.mode === "lvl" && LEVELS[G.lvl].a === "tail" && passed(G.lvl) && Math.random() < .8; e.id = pick(miss.length && !(farm && old.length) ? miss : old).id; sv.comGap = 0; save(); if (!$("card").classList.contains("on")) pop("Комета попереду! Наздоганяй", 0, 12, true); }
     const k = 1 - Math.exp(-dt * 2.6), [x, y] = comRun(e, G.s + e.ld);
     if (e.got >= e.need) { e.cat = (e.cat || 0) + dt; e.ld = mix(e.ld, 0, 1 - Math.exp(-dt * 4)); const q = 1 - Math.exp(-dt * 7 * Math.min(1, e.cat * 1.6)); e.x = mix(e.x, G.x, q); e.y = mix(e.y, G.y, q); G.inv = Math.max(G.inv, .3); if (e.cat > .95) { e.gone = true; comCaught(e); } continue; }
     if (u > e.e - e.s - 6) { e.ld += 90 * dt; if (e.ld > 170) { e.gone = true; pop(`Утекла! Зібрано ${Math.floor(e.got)} з ${e.need}`, G.x, G.y + 2); } continue; }
     e.ld = mix(e.ld, mix(46, 9, clamp(e.got / e.need, 0, 1)), 1 - Math.exp(-dt * 1.5)); e.x = mix(e.x, x, k); e.y = mix(e.y, y, k); }
 }
 function comCaught(e) {
-  const i = COMETS.findIndex(c => c.id === e.id), c = COMETS[i], nw = !sv.coms.includes(c.id); G.comC++; st1("comC"); if (nw) { sv.coms.push(c.id); sv.cores += 2; G.newK.push(c.n); save(); } const v = gain(nw ? 60 : 30); heal(20); G.boost = Math.max(G.boost, 1.2); G.shake = .5; G.pulse = 1.6; burst(G.x, G.y, 90, 0x9fd8ff, 17); burst(G.x, G.y, 40, 0xffe0a0, 11); SND.play("win", { vol: .7, step: 1 }); SND.play("frost");
-  pop(`Упіймано! +${v}${nw ? "  +2 ◆" : ""}`, G.x, G.y + 2.2, true); if (nw) readLater({ k: `Нова комета, ${sv.coms.length} з ${COMETS.length}`, n: c.n, t: c.t, pic: () => comPic(i, 168), rw: "+2 ◆" }); else card(c.n, "Давня знайома", c.t);
+  const i = COMETS.findIndex(c => c.id === e.id), c = COMETS[i], nw = !sv.coms.includes(c.id); G.comC++; st1("comC"); if (nw) { sv.coms.push(c.id); sv.cores += 2; sv.caps.s++; G.capN++; G.newK.push(c.n); } else sv.cores++; save(); const v = gain(nw ? 60 : 30); heal(20); G.boost = Math.max(G.boost, 1.2); G.shake = .5; G.pulse = 1.6; burst(G.x, G.y, 90, 0x9fd8ff, 17); burst(G.x, G.y, 40, 0xffe0a0, 11); SND.play("win", { vol: .7, step: 1 }); SND.play("frost");
+  pop(`Упіймано! +${v}  +${nw ? 2 : 1} ◆`, G.x, G.y + 2.2, true); if (nw) readLater({ k: `Нова комета, ${sv.coms.length} з ${COMETS.length}`, n: c.n, t: c.t, pic: () => comPic(i, 168), rw: "+2 ◆ і срібна капсула" }); else card(c.n, "Давня знайома", c.t);
 }
 
 /* ---------- малюнок комети в погоні: ядро, сяйво й хвіст, у якому летиш ---------- */
