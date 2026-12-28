@@ -18,7 +18,7 @@ function questRules(dt, s0) {
   if (G.winT && (G.winT -= dt) <= 0) return finish(true);
   // за кілька секунд нагадуємо про місце або зміну правил, а на півдорозі — як виконати ціль
   if (!G.tip1 && G.t > 9.5 && !$("card").classList.contains("on")) { G.tip1 = 1; const m = z.mut.map(m => MUT[m]); if (m.length) card(m.map(q => q.n).join(" + "), m.map(q => q.d).join(". "), z.n + ". " + z.do); else if (l.z[0] !== "belt" && G.lvl > 1 && !G.tut) pop(z.do, 0, 3.4, true); }
-  if (!G.tip2 && !A.bars && !A.run && l.a !== "boss" && !v && G.s > END * .42) { G.tip2 = 1; card(aimOf(G.lvl), A.h, ""); }
+  if (!G.tip2 && !A.bars && !A.run && l.a !== "boss" && !v && G.s > END * .42) { G.tip2 = 1; card(aimOf(G.lvl), aimH(l), ""); }
 }
 function questHud() {
   const l = lvNow(), run = G.run; css("rv", "display", run ? "block" : "none"); $("wave").classList.toggle("bad", l && l.a === "escape" && G.gap < 24 || l && l.a === "race" && G.s < G.rv); if (!l) return put("wave", ""); const A = AIM[l.a];

@@ -33,7 +33,7 @@ function placeEvents(T) {
   if (l && l.a === "rescue") for (const z of zs) for (const u of [.1, .52]) { const s = z.a + LEG * u; if (fits(z, s - 6, s + 262)) { prb.push({ s, id: l.prb, e: s + 262 }); busy.push([s - 10, s + 275]); } }
   // зонди: у подорожі два на розділ, на рівнях і хвилях — інколи; ще не врятовані трапляються частіше
   const cand = mixed(zs.filter(z => !z.boss && PROBES.some(p => p.z.includes(z.id)))); let left = plan.mode === "trip" ? 2 : 1;
-  const old = z => PROBES.some(p => p.z.includes(z.id) && !sv.probes.includes(p.id)) ? 0 : 1; cand.sort((x, y) => old(x) - old(y));
+  const old = z => plan.day || PROBES.some(p => p.z.includes(z.id) && !sv.probes.includes(p.id)) ? 0 : 1; cand.sort((x, y) => old(x) - old(y));
   for (const z of cand) { if (!left) break; if (l && (quiet || plan.lvl < 1 || l.a === "rescue" || AIM[l.a].run) || plan.mode !== "trip" && Math.random() > (old(z) ? .3 : .75)) { left--; continue; } for (const u of [.1, .3, .5]) { const s = z.a + LEG * u; if (fits(z, s - 6, s + 262)) { const p = pick(PROBES.filter(p => p.z.includes(z.id))); prb.push({ s, id: p.id, e: s + 262 }); busy.push([s - 10, s + 275]); left--; break; } } }
   const isBad = z => z.mut.some(m => ["fronts", "loops", "holes"].includes(m)), comZ = !quiet && !(l && (plan.lvl < 1 || l.ev)) && Math.random() < comOdds(plan.mode) ? pick(zs.filter(z => !z.boss && !isBad(z) && (EVZ[z.id] || []).includes("com"))) : null;
   zs.forEach(z => {

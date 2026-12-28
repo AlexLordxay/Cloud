@@ -16,7 +16,7 @@ exports.open = async (saved, vp, src) => {
     if (id === 'mercury') { if (G.temp > .4) tx = G.term + 1.4; if (G.temp < -.4) tx = G.term - 1.4; }
     for (const c of W.cloud) if (c.s > G.s && c.s < G.s + 14 && Math.hypot(c.x - tx, c.y - ty) < c.r + .7) { const k = Math.atan2(ty - c.y, tx - c.x); tx = c.x + Math.cos(k) * (c.r + .9); ty = c.y + Math.sin(k) * (c.r + .9); }
     for (const c of W.col) if (c.s > G.s && c.s < G.s + 14 && (c.k === 'devil' || gra.jetOn(c)) && Math.abs(gra.colX(c) - tx) < 1.8) tx = gra.colX(c) + (gra.colX(c) > 0 ? -2 : 2);
-    const B = G.B; if (B && G.boss === 1 && G.ch && B.z > -75) { tx = B.x; ty = B.y; if (Math.hypot(B.x - G.x, B.y - G.y) < 4) gra.flash(); }
+    const B = G.B; if (B && G.boss === 1 && G.ch && B.z > -75) { tx = B.x; ty = B.y; if (Math.hypot(B.x - G.x, B.y - G.y) < 4 && giantOpen()) gra.flash(); if (B.k === 'pull' && B.in) { const dx = G.x - B.x * .4, dy = G.y - B.y * .4, d = Math.hypot(dx, dy) || 1; tx = B.x * .4 + dx / d * 4; ty = B.y * .4 + dy / d * 3.4; } }
     tx += Math.sin(G.t * 1.7) * err; ty += Math.cos(G.t * 2.3) * err;
     if (!G.tun && !h) for (const r of W.rock) { const a = r.s - G.s; if (a > 14) break; if (a < 0 || r.far || r.hit) continue; if (Math.hypot(r.x - tx, r.y - ty) < r.r + .9 && Math.random() < sk) { const k = Math.atan2(ty - r.y, tx - r.x); tx = r.x + Math.cos(k) * (r.r + 1.3); ty = r.y + Math.sin(k) * (r.r + 1.3); } }
     for (const b of gra.bolts) if (b.on && b.t < 1.05 && Math.random() < sk) { const n = (G.x - b.x) * Math.cos(b.a) + (G.y - b.y) * Math.sin(b.a); tx = G.x + Math.cos(b.a) * (n >= 0 ? 2 : -2); ty = G.y + Math.sin(b.a) * (n >= 0 ? 2 : -2); if (Math.abs(tx) > 5) tx = G.x - Math.cos(b.a) * 4; }

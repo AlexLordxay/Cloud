@@ -55,5 +55,5 @@ function readShow(o) {
   mode = "pick"; G.hold = 1; ptr.id = null; readAt = performance.now(); $("dockT").style.display = "none"; $("card").classList.remove("on"); $("rdK").textContent = o.k; $("rdN").textContent = o.n; $("rdT").textContent = o.t; $("rdR").textContent = o.rw ? "Нагорода: " + o.rw : ""; $("rdP").replaceChildren(...(o.pic ? [o.pic()] : [])); $("rdP").style.display = o.pic ? "" : "none"; show("read"); SND.play("zone");
 }
 // випадковий дотик у перші пів секунди не закриває
-function readDone() { if (!G.hold || performance.now() - readAt < 550) return; G.hold = 0; mode = "fly"; show(""); G.inv = Math.max(G.inv, 1.8); G.rqT = .4; SND.play("click"); }
+function readDone() { if (G.hold !== 1 || performance.now() - readAt < 550) return; G.hold = 0; mode = "fly"; show(""); G.inv = Math.max(G.inv, 1.8); G.rqT = .4; SND.play("click"); }
 $("rdG").onclick = readDone; addEventListener("keydown", e => { if (mode === "pick" && G.hold && (e.key === "Enter" || e.code === "Space") && !e.repeat) { e.preventDefault(); readDone(); } });
