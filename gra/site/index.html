@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Політ зорі — гра Небозводу</title>
-<meta name="claude:search" content="A 3D arcade space game in Ukrainian with 40 unlockable levels, an endless survival mode whose rules change every wave, and a long journey from Neptune to the heart of the Galaxy. Fly with one finger, blast rocks, board starships, ride around black holes, open wormholes, fly tunnels through asteroids, rescue 14 real space probes, open free space capsules with meteorites, hero trails and boosts, fight giant asteroids, earn medals with science facts and upgrade your hero. Endless-runner and roguelite style.">
+<meta name="claude:search" content="A 3D arcade space game in Ukrainian: 40 levels, an endless survival mode, one shared course a day and a long journey from Neptune to the heart of the Galaxy. Fly with one finger, blast rocks, board starships, ride around black holes, fight giant asteroids and use each hero's own power. Stars caught on levels light up twelve real constellations on a map of the real sky. Rescue 14 real space probes, open free space capsules, earn medals with science facts and make a story-sized picture card of a flight. Endless-runner and roguelite style.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="description" content="Проведи світло від Нептуна до Землі: збирай зоряний пил, оминай каміння й розганяйся біля планет.">
 <meta name="theme-color" content="#04060c">
@@ -131,6 +131,12 @@ button:disabled{opacity:.55}
 .fx{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:1}#frost{background-size:100% 100%;box-shadow:inset 0 0 120px 30px rgba(200,228,255,.55)}#heat{background:radial-gradient(ellipse at center,transparent 45%,rgba(255,110,20,.6) 115%)}#tint{background:radial-gradient(ellipse at center,transparent 30%,rgba(var(--c,8,2,20),.95) 95%)}
 #gauge{display:none;position:absolute;left:18%;right:18%;top:calc(102px + env(safe-area-inset-top));height:10px;border-radius:5px;background:linear-gradient(90deg,#5fa8ff,#bcd8ff 35%,#8fe0a0 50%,#ffd68c 65%,#ff5a2a)}#gauge::after{content:"";position:absolute;left:var(--v,50%);top:-5px;width:6px;height:20px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 8px #000}#deg{position:absolute;left:0;right:0;top:14px;text-align:center;font-weight:600;font-size:15px;text-shadow:0 1px 6px #000}
 #msg{min-height:1.4em;color:var(--ice);font-size:15px}
+#post{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));background:rgba(2,4,10,.94);z-index:12;text-align:center}#post.on{display:flex}#poP{position:relative;flex:0 1 auto;min-height:0;height:min(calc(100vh - 176px),calc((100vw - 28px)*1.7778));aspect-ratio:9/16;border-radius:20px;overflow:hidden;box-shadow:0 0 0 1.5px rgba(156,194,255,.35),0 16px 60px #000}#poP canvas,#poI{position:absolute;inset:0;width:100%;height:100%;display:block}#poI{opacity:0;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}#poI.on{opacity:1}#poH{margin:0;font-size:15px;max-width:25em;min-height:44px;display:grid;align-content:center;color:#e3e9f6}#poN{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}#poN button{min-height:48px;padding:0 15px;font-size:15.5px}@media(orientation:landscape) and (max-height:560px){#post{display:none;grid-template:1fr auto/auto minmax(0,320px);justify-content:center;align-content:center}#post.on{display:grid}#poP{grid-row:1/3;height:calc(100vh - 28px)}#poH{align-self:end}#poN{align-self:start}}
+#skB.wide #skK,#skB.wide #skP,#skB.wide #skW,#skB.wide #skM,#skB.wide small{display:none}#skB.wide #skS{min-height:0}
+#sky{background:none;justify-content:flex-end;gap:0;padding:0 12px calc(12px + env(safe-area-inset-bottom));touch-action:none;cursor:grab}#skT{position:absolute;left:16px;right:72px;top:calc(16px + env(safe-area-inset-top));display:flex;gap:12px;align-items:baseline;text-shadow:0 1px 8px #000}#skT b{font:600 17px/1.2 Unbounded,sans-serif}#skT span{font-weight:600;color:var(--sun)}
+#skB{width:min(100%,440px);display:grid;justify-items:center;gap:7px;padding:16px 18px 10px;border-radius:26px;background:linear-gradient(180deg,rgba(10,17,38,.80),rgba(6,10,24,.93));box-shadow:inset 0 0 0 1.5px rgba(156,194,255,.28);cursor:default}#skB.won{box-shadow:inset 0 0 0 2px var(--sun),0 0 46px rgba(243,185,100,.35)}#skB h2{font-size:clamp(22px,6.4vw,28px)}#skK{color:var(--ice);font-weight:600;font-size:15px}#skB.won #skK{color:var(--sun);font-size:17px}#skP{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}#skP i{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(160,190,250,.5)}#skP i.on{background:#ffe2a0;box-shadow:0 0 9px #ffc860}#skS{font-size:16px;line-height:1.42;min-height:4.2em;display:grid;align-content:center}#skW{font-size:15px;font-weight:600;color:var(--sun)!important}#skM{display:grid;grid-template-columns:52px 1fr 52px;gap:8px;width:100%;margin-top:3px}#skM .alt{padding:0;font-size:26px}#skF{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}#skF button{min-height:46px;font-size:16px;padding:0 8px}#skB small{color:#7f8cab;font-size:13px}
+#skyE{gap:12px;height:auto;min-height:0;padding:8px 18px 8px 10px;border-radius:22px;width:min(100%,400px);text-align:left;line-height:1.3;border:1.5px solid rgba(243,185,100,.65);background:linear-gradient(120deg,rgba(24,34,72,.95),rgba(12,17,38,.95));justify-content:flex-start}#skyE canvas{flex:none}#skyE b{display:block;font-size:17px;color:var(--sun)}#skyE span{font-weight:500;font-size:15px}
+@media(max-height:700px){#skB{padding:11px 14px 8px;gap:5px}#skS{font-size:15px;min-height:0}#skF button,#skM button{min-height:44px}#skB h2{font-size:21px}}@media(orientation:landscape){#sky{align-items:flex-end;justify-content:center;padding-right:max(20px,4vw)}#skB{width:min(46%,430px)}#skT{right:auto}}
 @media (max-height:560px){#dockT{top:150px}#card{top:64px}#card b.n{font-size:26px}#card p{max-width:36em;margin-top:4px}#gauge{left:auto!important;right:72px;top:40px!important;width:130px!important;margin:0!important;transform:none!important}.scr{gap:8px;padding-bottom:16px}.scr h1{font-size:32px}.scr .logo{display:none}}
 </style>
 </head>
@@ -160,6 +166,7 @@ button:disabled{opacity:.55}
 <div id="cnt" aria-hidden="true"></div>
 <button id="pz" aria-label="Пауза"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z" fill="currentColor"/></svg></button>
 <button id="mute" aria-label="Звук"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="w" d="M16 9c1.5 1.8 1.5 4.2 0 6M18.5 6.5c3 3.2 3 7.8 0 11"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg></button>
+<div id="post" role="dialog" aria-modal="true" aria-label="Картка польоту"><div id="poP"><div id="poB"></div><img id="poI" alt="Картка польоту"></div><p id="poH" role="status"></p><div id="poN"><button class="main" id="poS">Надіслати</button><button class="alt" id="poC">Копіювати текст</button><button class="alt" id="poX">Закрити</button></div></div>
 <div class="scr on" id="start">
   <div id="hRes" aria-label="Твої запаси"><b id="rD"></b><b id="rK"></b></div>
   <button id="gear" aria-label="Керування"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
@@ -169,7 +176,7 @@ button:disabled{opacity:.55}
     <section id="next"><canvas class="pic" width="400" height="240" aria-hidden="true"></canvas><p id="hK"></p><h2 id="hN"></h2><p id="hA"></p><div id="hP" role="img"></div><div class="ac"><button class="main" id="go" disabled>Завантаження…</button><button class="alt" id="toLv">Усі рівні&nbsp;<span id="lvS"></span></button></div></section>
     <div id="two"><button id="toDa"><canvas class="pic" width="400" height="240" aria-hidden="true"></canvas><b>Політ дня</b><em id="daS"></em><small id="daP"></small></button><button id="toSu"><canvas class="pic" width="400" height="240" aria-hidden="true"></canvas><b>Виживання</b><em id="suS"></em><small id="suP"></small></button><button id="toTr"><canvas class="pic" width="400" height="240" aria-hidden="true"></canvas><b>Подорож</b><em id="trS"></em><small id="trP"></small></button></div>
     <section id="hTasks"><div id="tasksH"></div><button id="capH"><small></small><i><svg viewBox="0 0 100 100" aria-hidden="true"><path/><path/><path/></svg><canvas width="200" height="200" aria-hidden="true"></canvas></i><span></span></button></section>
-    <nav id="coll" aria-label="Майстерня й колекції"><button id="toShop"><i></i><b>Майстерня</b><em id="shS"></em></button><button id="toMed"><i></i><b>Медалі</b><em id="med0"></em></button><button id="toPrb"><i></i><b>Зонди</b><em id="prb0"></em></button><button id="toMet"><i></i><b>Метеорити</b><em id="met0"></em></button></nav>
+    <nav id="coll" aria-label="Майстерня й колекції"><button id="toShop"><i></i><b>Майстерня</b><em id="shS"></em></button><button id="toSky"><i></i><b>Сузір'я</b><em id="sky0"></em></button><button id="toMed"><i></i><b>Медалі</b><em id="med0"></em></button><button id="toPrb"><i></i><b>Знахідки</b><em id="prb0"></em></button></nav>
   </div>
 </div>
 <div class="scr" id="trip">
@@ -210,6 +217,7 @@ button:disabled{opacity:.55}
   <div class="know" id="know"><div><span>Нові медалі — натисни</span><span id="factN"></span></div><div id="newM"></div></div>
   <div id="msg" role="status"></div>
   <p id="hint"></p>
+  <button id="skyE" class="alt"></button>
   <div id="tasksE"></div>
   <button class="main cap" id="capE"></button>
   <div class="btns"><button class="main" id="again">Ще раз</button><button class="alt" id="retry">Ще раз</button><button class="alt" id="toShop2">Майстерня</button><button class="alt" id="share">Поділитися</button><button class="alt" id="toHome">На головну</button></div>
@@ -219,6 +227,15 @@ button:disabled{opacity:.55}
   <p id="cH" role="status"></p>
   <div id="cL"></div>
   <div id="cB"><button class="main" id="cN">Забрати</button><details><summary>Шанси</summary><div id="cO"></div></details></div>
+</div>
+<div class="scr" id="sky">
+  <div id="skT"><b>Карта неба</b><span id="skN"></span></div>
+  <div id="skB">
+    <p id="skK" role="status"></p><h2 id="skH"></h2><div id="skP" role="img"></div><p id="skS"></p><p id="skW"></p>
+    <div id="skM"><button class="alt" id="skL" aria-label="Попереднє сузір'я">‹</button><button class="main" id="skG"></button><button class="alt" id="skR" aria-label="Наступне сузір'я">›</button></div>
+    <div id="skF"><button class="alt" id="skA">Усе небо</button><button class="alt" id="skX">Назад</button></div>
+    <small>Тло: ESO/S. Brunier</small>
+  </div>
 </div>
 <div class="scr" id="shop">
   <h2 id="shopT">Майстерня</h2>
@@ -248,12 +265,15 @@ button:disabled{opacity:.55}
 <script src="caps.js"></script>
 <script src="capshow.js"></script>
 <script src="stars.js"></script>
+<script src="skydata.js"></script>
+<script src="skymap.js"></script>
 <script src="ease.js"></script>
 <script src="nitro.js"></script>
 <script src="powers.js"></script>
 <script src="quest.js"></script>
 <script src="giants.js"></script>
 <script src="day.js"></script>
+<script src="poster.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

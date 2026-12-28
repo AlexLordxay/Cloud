@@ -37,6 +37,7 @@ const glowT = canvasTex(128, 128, (g, w) => { const a = g.createRadialGradient(6
   }
 }
 
+const SKYK = S.children.length;      // перші діти сцени — світло й зоряне тло (для картки польоту)
 // планети
 const rim = (col, r) => new T3.Mesh(new T3.SphereGeometry(r * 1.045, 64, 48), new T3.ShaderMaterial({
   uniforms: { c: { value: new T3.Color(col) }, l: { value: sun.position.clone().normalize() } }, transparent: true, depthWrite: false, blending: T3.AdditiveBlending, side: T3.BackSide,
