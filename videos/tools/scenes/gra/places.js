@@ -1,0 +1,28 @@
+// Краєвиди для головного меню гри «Політ зорі»: знімаємо самі місця гри без героя й написів -> planetarium/gra/tex/places.webp (5 × 5 клітинок 400 × 240)
+// і капсули -> tex/capsule.webp (3 × 200).   NODE_PATH=$(npm root -g) node scenes/gra/places.js <тека з three@0.147.0/package> [файл для перегляду .png]
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), http = require('http');
+const D = path.resolve(__dirname, '../../../../planetarium/gra'), THREE_DIR = path.resolve(process.argv[2]);
+// місце: [відстань від початку, зсув камери вбік, угору, поворот ліво-право, поворот угору-вниз]
+const AT = { neptune: [110], uranus: [110], saturn: [96], jupiter: [100], belt: [205], mars: [112], moon: [118], earth: [70], sun: [170], mercury: [118], venus: [96], comet: [120], pluto: [112], kuiper: [205], helio: [152], proxima: [130], orion: [170], rogue: [120], pulsar: [150], sgr: [330], met: [0], tun: [0], wre: [0], com: [0] };
+(async () => {
+  const srv = http.createServer((q, r) => { const f = path.join(D, q.url === '/' ? 'index.html' : q.url.split('?')[0]); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0, '127.0.0.1'); await new Promise(r => srv.on('listening', r));
+  const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] }), p = await br.newPage({ viewport: { width: 800, height: 480 } }); p.on('pageerror', e => console.log('ERR', e.message));
+  await p.route('**/cdn.jsdelivr.net/**', r => r.fulfill({ path: THREE_DIR + '/build/three.min.js', contentType: 'text/javascript' })); await p.route('**/fonts.g*/**', r => r.abort());
+  await p.goto(`http://127.0.0.1:${srv.address().port}/`); await p.waitForFunction(() => window.gra && !document.getElementById('go').disabled, null, { timeout: 60000 }); await p.evaluate(() => gra.stop());
+  const [webp, png, caps] = await p.evaluate(AT => {
+    const W1 = 400, H1 = 240, o = document.createElement('canvas'); o.width = W1 * 5; o.height = H1 * 5; const g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; R.setPixelRatio(1); R.setSize(800, 480, false);
+    Object.entries(AT).forEach(([id, [s]], i) => {
+      const ev = ['met', 'tun', 'wre', 'com'].includes(id), zone = ev ? { met: 'neptune', tun: 'uranus', wre: 'neptune', com: 'pluto' }[id] : id, keep = EVZ[zone]; if (ev) EVZ[zone] = [id]; else EVZ[zone] = []; sv.probes = PROBES.map(q => q.id); let n = 0;
+      do { const P = survPlan(); P.z[0] = { id: zone, mut: [] }; P.z[1] = { id: 'belt', mut: [] }; P.z[2] = { id: 'kuiper', mut: [] }; P.ship = []; launch(P, null); PL.forEach(q => toRight(q, true)); W.prb = []; W.cap = []; W.stn = []; } while (ev && !W.ev.some(e => e.k === id && e.s < 500) && n++ < 40); EVZ[zone] = keep; const e = W.ev.find(e => e.k === id), to = e ? e.s + { met: 40, tun: 24, wre: -16, com: 24 }[id] : s; n = 0;
+      while (G.s < to && n++ < 3000) { G.light = 100; G.inv = 1; G.tx = G.ty = 0; if (id === 'earth') ZONES.earth.s = 200; gra.quiet(.033); if (mode !== 'fly') break; }
+      if (id === 'belt' || id === 'kuiper') for (let j = 0; j < 60; j++) { G.light = 100; G.inv = 1; G.s = 205; gra.quiet(.033); if (G.B) Object.assign(G.B, { z: -27, x: 3.4, y: 1.4 }); G.shots = []; }
+      if (id === 'pulsar') { G.ray.on = 2; G.ray.a = .7; } G.inv = 0; G.shake = 0; const hid = [orb, hero, halo, tail, shieldM, heatM, bowM, streak]; const rr = R.render; R.render = () => {}; gra.step(.001); R.render = rr; hid.forEach(q => q.visible = false); G.shots = []; goldC.m.visible = false; R.render(S, cam); goldC.m.visible = true;
+      g.drawImage(R.domElement, i % 5 * W1, (i / 5 | 0) * H1, W1, H1);
+    });
+    // капсули на прозорому тлі: альфа — різниця знімків на чорному й білому
+    const c = document.createElement('canvas'); c.width = 600; c.height = 200; const h = c.getContext('2d'), CS1 = new THREE.Scene(), l = new THREE.DirectionalLight(0xfff0dc, 2.3), cm = new THREE.PerspectiveCamera(26, 1, .1, 50); l.position.set(.8, 1, .9); CS1.add(l, new THREE.AmbientLight(0x4a6088, .9)); cm.position.set(0, 1.1, 5.6); cm.lookAt(0, 0, 0); R.setSize(600, 600, false);
+    ['b', 's', 'g'].forEach((t, i) => { const m = capMesh(t); m.rotation.set(0, .5, -.12); CS1.add(m); const im = [0, 0xffffff].map(b => { CS1.background = new THREE.Color(b); R.render(CS1, cm); const q = document.createElement('canvas'); q.width = q.height = 200; const x = q.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(R.domElement, 0, 0, 200, 200); return x.getImageData(0, 0, 200, 200); }); const [A, B] = im; for (let j = 0; j < A.data.length; j += 4) { const a = 255 - Math.max(0, Math.min(B.data[j] - A.data[j], B.data[j + 1] - A.data[j + 1], B.data[j + 2] - A.data[j + 2])); if (a > 6) for (let k = 0; k < 3; k++) A.data[j + k] = Math.min(255, A.data[j + k] * 255 / a); A.data[j + 3] = a > 6 ? a : 0; } const q = document.createElement('canvas'); q.width = q.height = 200; q.getContext('2d').putImageData(A, 0, 0); h.drawImage(q, i * 200, 0); CS1.remove(m); });
+    return [o.toDataURL('image/webp', .82), o.toDataURL(), c.toDataURL('image/webp', .9)];
+  }, AT);
+  const W = (f, u) => fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); W(path.join(D, 'tex', 'places.webp'), webp); W(path.join(D, 'tex', 'capsule.webp'), caps); if (process.argv[3]) W(process.argv[3], png); await br.close(); srv.close(); console.log('ok');
+})();
