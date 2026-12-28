@@ -33,7 +33,7 @@ const LEVELS = [
 
   { n: "Кислотний світанок", z: ["earth", "venus"], a: "end", k: 1 },
   { n: "Жар і холод", z: ["mercury"], a: "hits", k: 4, len: 900 },
-  { n: "Наввипередки", z: ["moon", "venus"], a: "eat", k: 90, m: ["rush"] },
+  { n: "Наввипередки", z: ["moon", "venus"], a: "eat", k: 65, m: ["rush"] },
   { n: "Танок комети", z: ["comet"], a: "near", k: 10, len: 900, ship: 0 },
   { n: "Задзеркалля", z: ["mars", "mercury"], a: "end", k: 1, m: ["mirror"] },
   { n: "Рій", z: ["comet", "mercury"], a: "rocks", k: 35, m: ["swarm"] },
@@ -42,13 +42,13 @@ const LEVELS = [
   { n: "Плазмове коло", z: ["sun"], a: "loops", k: 13, len: 950 },
   { n: "Гнів Сонця", z: ["sun", "belt"], a: "boss", k: 1, len: 1050, boss: 11 },
 
-  { n: "Темрява", z: ["pluto"], a: "eat", k: 80, len: 950 },
+  { n: "Темрява", z: ["pluto"], a: "eat", k: 70, len: 950 },
   { n: "Важке небо", z: ["uranus", "pluto"], a: "end", k: 1, m: ["fall"] },
   { n: "Брили", z: ["neptune", "pluto"], a: "hits", k: 4, m: ["giants"] },
   { n: "Двері в нікуди", z: ["orion"], a: "worm", k: 1, len: 1050, worm: 0 },
   { n: "Ударні хвилі", z: ["helio"], a: "fronts", k: 10, len: 950 },
   { n: "Гроза в темряві", z: ["pluto", "rogue"], a: "end", k: 1, m: ["storm"], ship: 0 },
-  { n: "Золота лихоманка", z: ["saturn", "helio"], a: "eat", k: 105, m: ["gold"] },
+  { n: "Золота лихоманка", z: ["saturn", "helio"], a: "eat", k: 85, m: ["gold"] },
   { n: "Політ на вітрилі", z: ["helio", "proxima"], a: "dock", k: 2, ship: [0, 1] },
   { n: "Червона зоря", z: ["proxima"], a: "loops", k: 7, len: 1050 },
   { n: "Крижаний велетень", z: ["pluto", "kuiper"], a: "boss", k: 1, len: 1100, boss: 14 },
@@ -61,7 +61,7 @@ const LEVELS = [
   { n: "Лещата", z: ["helio", "pulsar"], a: "end", k: 1, m: ["shrink"] },
   { n: "Усе одразу", z: ["jupiter", "orion"], a: "end", k: 1, m: ["mirror", "rush"] },
   { n: "Гроза й брили", z: ["orion", "rogue"], a: "hits", k: 8, m: ["storm", "giants"], ship: 0 },
-  { n: "Край прірви", z: ["sgr"], a: "eat", k: 160, len: 1150 },
+  { n: "Край прірви", z: ["sgr"], a: "eat", k: 140, len: 1150 },
   { n: "Останній велетень", z: ["pulsar", "kuiper"], a: "boss", k: 1, len: 1000, boss: 16 } ];
 LEVELS.forEach((l, i) => { l.i = i; l.w = i / 10 | 0; });
 // зірки: 1 — ціль, 2 — не більше двох дотиків, 3 — ще й пил або чистий політ
