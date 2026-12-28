@@ -26,7 +26,7 @@ const EVZ = { neptune: ["tun", "met", "wre", "com"], uranus: ["tun", "met", "com
 /* ---------- розставити події на трасі ---------- */
 const TR = 4.7, tunC = (e, s) => { const p = e.path(s); return [p[0] * .72, p[1] * .72]; };
 function placeEvents(T) {
-  const { plan, zs, dust, rock, guards, bub, hole, worm, ship, stn, path, mk, stone, endless } = T, ev = [], prb = [], busy = [], l = plan.mode === "lvl" ? LEVELS[plan.lvl] : null;
+  const { plan, zs, dust, rock, guards, bub, hole, worm, ship, stn, path, mk, stone, endless } = T, ev = [], prb = [], cap = [], spots = [], busy = [], l = plan.mode === "lvl" ? LEVELS[plan.lvl] : null;
   for (const h of ship) busy.push([h.s - 10, h.s + 292]); for (const h of hole) busy.push([h.s - 95, h.s + 30]); for (const h of worm) busy.push([h.s - LEG * .64, h.s + 30]); for (const h of stn) busy.push([h.s - 20, h.s + 26]);
   const fits = (z, p, q) => p > z.a + 20 && q < Math.min(END - 36, z.a + LEG - 6) && !busy.some(b => p < b[1] && q > b[0]), quiet = l && ["loops", "fronts", "gates", "rings", "worm", "sling", "gems"].includes(l.a);
   // зонди: у подорожі два на розділ, на рівнях і хвилях — інколи; ще не врятовані трапляються частіше
@@ -39,17 +39,21 @@ function placeEvents(T) {
     for (const u of mixed(LEG >= 700 ? [.1, .28, .46, .62, .78] : [.12, .32, .52, .7])) { if (!n || !bag.length) break; const k = bag.find(k => { const s = z.a + LEG * u; return fits(z, s - 16, s + EVT[k].len + 8); }); if (!k) continue; bag.splice(bag.indexOf(k), 1); T.last = k; n--; const s = z.a + LEG * u, e = { s, k, e: s + EVT[k].len, path, h: rnd(0, 6), q: k === "com" ? 1 : pick([-1, 1]) }; ev.push(e); busy.push([s - 18, e.e + 30]); BUILD[k](e, T); }
     // золота доріжка: впритул до каміння, пил утричі дорожчий
     if (z.boss || quiet && l.a !== "gems" || ["moon", "saturn", "sgr", "pulsar", "sun", "proxima", "helio"].includes(z.id) || bad || l && plan.lvl < 1) return;
-    let g = LEG >= 700 ? 2 : 1; if (Math.random() < .5) g++; for (let j = 0; j < 12 && g; j++) { const s = z.a + rnd(50, LEG - 80); if (!fits(z, s - 4, s + 36)) continue; g--; busy.push([s - 22, s + 60]); goldLine(s, T); }
+    let g = LEG >= 700 ? 2 : 1; if (Math.random() < .5) g++; for (let j = 0; j < 12 && g; j++) { const s = z.a + rnd(50, LEG - 80); if (!fits(z, s - 4, s + 36)) continue; g--; busy.push([s - 22, s + 60]); spots.push([s + 39, ...goldLine(s, T)]); }
   });
+  for (const e of ev) if (e.k === "tun") spots.push([e.e - 9, ...tunC(e, e.e - 9)]);
+  // капсула — раз на два-три польоти, лише там, де треба постаратися
+  if (spots.length && !(l && plan.lvl < 1) && Math.random() < (plan.mode === "trip" ? .6 : l ? .36 : .11 * zs.length)) { const [s, x, y] = pick(spots); cap.push({ s, x, y, t: randT() }); }
   const near = (o, a, b) => o.s > a && o.s < b;
-  return { ev, prb, keep(o) {      // що прибрати з дороги, щоб подія була чесною
-    if (o.evt) return true; for (const e of ev) { if (e.k === "tun" && near(o, e.s - 18, e.e + 10)) return false; if (e.k === "wre" && near(o, e.s - 6, e.e)) return !!o.far; if (!o.far && near(o, e.e, e.e + 24)) return false; if (e.k === "com" && !o.far && near(o, e.s + 84, e.e)) return Math.random() < .25; }
+  return { ev, prb, cap, keep(o) {      // що прибрати з дороги, щоб подія була чесною
+    if (cap.some(c => Math.abs(c.s - o.s) < 5 && Math.hypot(c.x - o.x, c.y - o.y) < (o.r || 1) + 1.7)) return false; if (o.evt) return true; for (const e of ev) { if (e.k === "tun" && near(o, e.s - 18, e.e + 10)) return false; if (e.k === "wre" && near(o, e.s - 6, e.e)) return !!o.far; if (!o.far && near(o, e.e, e.e + 24)) return false; if (e.k === "com" && !o.far && near(o, e.s + 84, e.e)) return Math.random() < .25; }
     if (!o.far && prb.some(p => near(o, p.s - 5, p.e)) && (o.wall || Math.random() > .3)) return false; return true; } };
 }
 function goldLine(s, T) {
   const p0 = T.path(s + 14), q = p0[0] > 0 ? -1 : 1, dx = q * rnd(2.5, 3.2), dy = rnd(-.9, .9), at1 = v => { const p = T.path(v); return [clamp(p[0] + dx, -4.5, 4.5), clamp(p[1] + dy, -3.4, 3.4)]; };
   for (let i = 0; i < 9; i++) { const [x, y] = at1(s + i * 3.8); T.dust.push({ s: s + i * 3.8, x, y, g: 1 }); }
   for (let j = 0; j < 3; j++) { const v = s + 5 + j * 10.5, [x, y] = at1(v), r = rnd(.85, 1.25), d = r * .85 + .52 + rnd(.28, .5), p = T.path(v); let a, n = 0; do { a = rnd(0, 6.283); } while (Math.hypot(x + Math.cos(a) * d - p[0], y + Math.sin(a) * d - p[1]) < r + 1.5 && ++n < 20); T.guards.push(T.mk(v, x + Math.cos(a) * d, y + Math.sin(a) * d, r, { evt: 1 })); }
+  return at1(s + 39);
 }
 const BUILD = {
   met(e, T) { const vx = -e.q * rnd(.62, .85), vy = -rnd(.46, .62); for (let s = e.s + 6; s < e.e; s += rnd(5, 8)) { const n = T.rock.length; T.stone(s, rnd(.6, 1.1), { met: 1, evt: 1, vx: vx * rnd(.85, 1.15), vy: vy * rnd(.85, 1.15) }); if (T.rock.length === n) continue; }
@@ -119,12 +123,12 @@ const bowM = new T3.Mesh(new T3.LatheGeometry(Array.from({ length: 22 }, (_, i) 
 
 /* ---------- правила подій ---------- */
 const comNeed = () => 4 * (26 - 5 * card1("chain")), tell = (k, c) => { sv.told2 = sv.told2 || {}; if (sv.told2[k]) return pop(EVT[k].n + "!", G.x, G.y - 2.6, true); sv.told2[k] = 1; card(EVT[k].n, EVT[k].a, EVT[k].f); };
-function comet() { G.star = Math.max(G.star, 4.6); G.com = 4.6; G.boost = Math.max(G.boost, 1.6); G.comets++; st1("comets"); pop("Комета! Пробивай каміння", G.x, G.y + 2.2, true); burst(G.x, G.y, 60, 0x9fd0ff, 15); G.shake = .6; SND.play("flash", { semi: -4, vol: 1.1 }); SND.play("gate", { semi: 9 }); }
+function comet() { const T = perk("auro") ? 6.6 : 4.6; G.star = Math.max(G.star, T); G.com = T; G.boost = Math.max(G.boost, 1.6); G.comets++; st1("comets"); pop("Комета! Пробивай каміння", G.x, G.y + 2.2, true); burst(G.x, G.y, 60, 0x9fd0ff, 15); G.shake = .6; SND.play("flash", { semi: -4, vol: 1.1 }); SND.play("gate", { semi: 9 }); }
 function evRules(dt, s0) {
   // розжарення: з ×5 герой стає кометою, а далі — знову через кожні 100 пилинок поспіль
   if (G.chain < 20) G.nextCom = comNeed(); if (G.chain >= G.nextCom) { G.nextCom = G.chain + 100; comet(); } G.com = Math.max(0, G.com - dt);
   for (const e of W.ev) { if (!e.on && G.s >= e.s - 12 && G.s < e.e) { e.on = true; e.tch = G.tch; G.ev = e; tell(e.k); SND.play("zone", { vol: .7, semi: 3 }); if (e.k !== "tun") SND.play("gust", { semi: e.k === "com" ? -6 : 0 }); else SND.play("worm", { vol: .35, semi: -5 }); }
-    if (e.on && !e.done && G.s >= e.e) { e.done = true; st1("ev_" + e.k); const ok = G.tch === e.tch, v = gain(ok ? 12 : 5); heal(ok ? 10 : 3); if (ok) { G.evOk++; st1("evOk"); } pop((ok ? "Чисто пройдено! +" : "Пройдено +") + v, G.x, G.y + 2.2, true); SND.play("bonus", { semi: ok ? 4 : 0 }); } }
+    if (e.on && !e.done && G.s >= e.e) { e.done = true; st1("ev_" + e.k); const ok = G.tch === e.tch, v = gain(ok ? 12 : 5); heal(ok ? 10 : 3); if (ok) { G.evOk++; st1("evOk"); if (e.k === "tun") G.tunOk++; } pop((ok ? "Чисто пройдено! +" : "Пройдено +") + v, G.x, G.y + 2.2, true); SND.play("bonus", { semi: ok ? 4 : 0 }); } }
   // стіни тунелю
   G.cave = 0; for (const e of W.ev) if (e.k === "tun" && G.s > e.s - 36 && G.s < e.e + 34) { G.cave = smooth((G.s - e.s + 34) / 28) * (1 - smooth((G.s - e.e - 9) / 24)); if (G.s < e.s || G.s > e.e) continue; const [cx, cy] = tunC(e, G.s), dx = G.x - cx, dy = G.y - cy, d = Math.hypot(dx, dy) || 1, m = TR - 1.25; if (d > m) { const k = (m - .1) / d; G.x = cx + dx * k; G.y = cy + dy * k; G.tx = cx + dx * (m - .7) / d; G.ty = cy + dy * (m - .7) / d; hurt(12, "Стіна!"); } }
   // зонд, що втратив зв'язок: летіти поруч, поки сигнал не відновиться
@@ -134,7 +138,7 @@ function evRules(dt, s0) {
     Q.t -= dt; const lost = Q.t <= 0; Q.z = mix(Q.z, lost ? -170 : -4.2, 1 - Math.exp(-dt * (lost ? 1.6 : 1.5))); Q.x = Math.sin(Q.c * .8 + Q.h) * 2.7; Q.y = .3 + Math.sin(Q.c * .95 + Q.h * 2) * 1.4; const d = Math.hypot(Q.x - G.x, Q.y - G.y), on = !lost && Q.z > -16 && d < 2.35; Q.on = on;
     if (on) { Q.p = Math.min(1, Q.p + dt * (1 + .12 * lvl("dock")) / 3.4); if ((Q.n -= dt) <= 0) { Q.n = .34; SND.play("ping", { semi: 7 + Q.p * 12, vol: .6 }); } }
     if (Q.p >= 1) { Q.fly = .01; const p = PROBES.find(p => p.id === Q.id), nw = !sv.probes.includes(p.id); st1("probes"); G.probes++; if (nw) { sv.probes.push(p.id); sv.cores += 2; G.newP.push(p.n); save(); } const v = gain(nw ? 60 : 30); heal(20); card(`«${p.n}» знову на зв'язку! +${v}${nw ? "  +2 ◆" : ""}`, nw ? "Тепер він у твоїй колекції" : "Зв'язок відновлено", p.t); burst(Q.x, Q.y, 50, 0x7fd0ff, 13); SND.play("win", { vol: .5, semi: 4 }); }
-    else if (lost && Q.z < -140) { G.prb = null; pop("Сигнал зник, зонд ще трапиться", 0, G.y + 2); }
+    else if (lost && Q.z < -140) { G.prb = null; pop("Сигнал зник, зонд ще трапиться", 0, -3.4); }
   }
 }
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Політ зорі — гра Небозводу</title>
-<meta name="claude:search" content="A 3D arcade space game in Ukrainian with 40 unlockable levels, an endless survival mode whose rules change every wave, and a long journey from Neptune to the heart of the Galaxy. Fly with one finger, blast rocks, board starships, ride around black holes, open wormholes, fly tunnels through asteroids, rescue 14 real space probes, fight giant asteroids, earn medals with science facts and upgrade your hero. Endless-runner and roguelite style.">
+<meta name="claude:search" content="A 3D arcade space game in Ukrainian with 40 unlockable levels, an endless survival mode whose rules change every wave, and a long journey from Neptune to the heart of the Galaxy. Fly with one finger, blast rocks, board starships, ride around black holes, open wormholes, fly tunnels through asteroids, rescue 14 real space probes, open free space capsules with meteorites, hero trails and boosts, fight giant asteroids, earn medals with science facts and upgrade your hero. Endless-runner and roguelite style.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="description" content="Проведи світло від Нептуна до Землі: збирай зоряний пил, оминай каміння й розганяйся біля планет.">
 <meta name="theme-color" content="#04060c">
@@ -68,7 +68,7 @@ button:disabled{opacity:.55}
 @media(min-width:560px){#skins{grid-template-columns:repeat(4,minmax(0,1fr))}}
 #shop #skins,#shop #ships{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(100%,560px)}@media(min-width:560px){#shop #skins,#shop #ships{grid-template-columns:repeat(4,minmax(0,1fr))}}
 #facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 6px;width:min(100%,600px)}#facts .sum{grid-column:1/-1;font-size:15px;color:var(--mut);margin:0 auto}@media(min-width:560px){#facts{grid-template-columns:repeat(6,minmax(0,1fr))}}
-.mb{flex-direction:column;justify-content:flex-start;gap:5px;min-height:0;height:auto;padding:2px;background:none;border-radius:14px;color:var(--ink)}.mb canvas{filter:drop-shadow(0 4px 8px rgba(0,0,0,.6))}.mb span{font-size:13px;font-weight:500;line-height:1.2;color:#d5dcec}#probes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;width:min(100%,600px)}#probes .sum{grid-column:1/-1;font-size:15px;color:var(--mut);margin:0 auto}@media(min-width:560px){#probes{grid-template-columns:repeat(5,minmax(0,1fr))}}.prb{background:radial-gradient(circle at 50% 38%,rgba(80,120,210,.28),transparent 66%)}.mb.no canvas,#medal.no #mPic canvas{filter:grayscale(1) brightness(.34) contrast(.9)}.mb.no span{color:var(--mut);font-size:15px}
+.mb{flex-direction:column;justify-content:flex-start;gap:5px;min-height:0;height:auto;padding:2px;background:none;border-radius:14px;color:var(--ink)}.mb canvas{filter:drop-shadow(0 4px 8px rgba(0,0,0,.6))}.mb span{font-size:13px;font-weight:500;line-height:1.2;color:#d5dcec}#probes,#mets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;width:min(100%,600px)}#probes .sum{grid-column:1/-1;font-size:15px;color:var(--mut);margin:0 auto}@media(min-width:560px){#probes,#mets{grid-template-columns:repeat(5,minmax(0,1fr))}}.prb{background:radial-gradient(circle at 50% 38%,rgba(80,120,210,.28),transparent 66%)}.mb.no canvas,#medal.no #mPic canvas{filter:grayscale(1) brightness(.34) contrast(.9)}.mb.no span{color:var(--mut);font-size:15px}
 #newM{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}
 #medal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(3,5,11,.88);z-index:9}#medal.on{display:flex}#mBox{width:min(100%,400px);text-align:center;display:grid;gap:10px;justify-items:center}#mPic{filter:drop-shadow(0 14px 30px rgba(243,185,100,.28))}#mPic canvas{display:block}#mN{font:600 25px/1.15 Unbounded,sans-serif;color:var(--sun);margin:4px 0 0}#mK,#mQ{color:var(--mut);font-size:15px;margin:0}#mF{font-size:18px;line-height:1.45;margin:0;color:#fff}#medal.no #mQ{font-size:19px;color:#fff;line-height:1.4}#medal.no #mF{display:none}#mR{margin:0;color:var(--sun);font-weight:600;font-size:15px}#mR:empty{display:none}#mBar{position:relative;width:min(100%,280px);height:26px;border-radius:13px;overflow:hidden;background:rgba(160,182,230,.18)}#mBar i{position:absolute;inset:0 auto 0 0;background:rgba(243,185,100,.55)}#mBar span{position:relative;font-weight:600;font-size:15px;line-height:26px}.wipe{grid-column:1/-1;justify-self:center;font-size:15px;min-height:44px;margin:14px 0 6px}#dockT{display:none;position:absolute;left:0;right:0;top:calc(282px + env(safe-area-inset-top));text-align:center;font:600 19px/1.2 Unbounded,sans-serif;color:#8dffb8;text-shadow:0 2px 12px #000,0 0 4px #000}#dockT.ok{color:#fff}#mBtns{display:flex;gap:10px;margin-top:8px}#mBtns button{min-height:48px;background:#18213a;color:var(--ink);border:1px solid rgba(160,182,230,.3)}#mP,#mNx{width:52px;padding:0;font-size:22px}
 #toast{position:fixed;left:14px;bottom:calc(34px + env(safe-area-inset-bottom));z-index:4;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;max-width:calc(100vw - 134px);border-radius:36px;background:rgba(14,20,38,.92);border:1px solid rgba(243,185,100,.5);transform:translateX(-120%);opacity:0;transition:transform .4s,opacity .4s;pointer-events:none;line-height:1.2}#toast.on{transform:none;opacity:1}#toast canvas{flex:none}#toast span{display:block;font-size:13px;color:var(--mut)}#toast b{font-size:15px;color:var(--sun)}
@@ -77,6 +77,12 @@ button:disabled{opacity:.55}
 #ways{display:grid;gap:6px;width:min(100%,400px)}#ways button{justify-content:flex-start;gap:12px;min-height:54px;padding:6px 14px;border-radius:16px;background:rgba(14,20,38,.94);border:2px solid rgba(160,182,230,.2);color:var(--ink);text-align:left;line-height:1.2}
 #ways i{font:600 17px Unbounded,sans-serif;color:var(--sun);width:22px;flex:none}#ways b{display:block;font-size:16px}#ways span{font-size:14px;font-weight:400;color:var(--mut)}#ways .cur{border-color:var(--sun);background:rgba(62,46,20,.95)}
 #rings{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px}#rings button{width:44px;min-height:44px;padding:0;font-size:22px;background:rgba(20,27,46,.8);color:var(--ink);border:1px solid rgba(160,182,230,.3)}#rings button:disabled{opacity:.3}
+.tasks{width:min(100%,420px);text-align:left;padding:10px 14px;border-radius:16px;background:rgba(14,21,42,.78);box-shadow:inset 0 0 0 1px rgba(160,182,230,.22)}#tasksH,#tasksT,#tasksB,#tasksE{width:min(100%,420px)}.tasks p{margin:0 0 5px;font-size:14px;font-weight:600;color:var(--ice)}.tasks ul{list-style:none;margin:0;padding:0;display:grid;gap:5px}.tasks li{display:flex;align-items:center;gap:9px;font-size:15px;line-height:1.25}.tasks li span{flex:1}.tasks i{width:18px;height:18px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 2px rgba(160,182,230,.45);font:700 13px/18px Commissioner,sans-serif;text-align:center;color:#08200f}.tasks .ok i{background:#5fe08f;box-shadow:none}.tasks .ok span{color:var(--mut)}.tasks em{font:600 14px Commissioner,sans-serif;color:var(--sun)}
+.cap{width:min(100%,420px);background:linear-gradient(100deg,#ffd982,#f3a64a 55%,#ffd982);background-size:220% 100%;animation:cp 2.6s linear infinite;box-shadow:0 0 26px rgba(243,185,100,.4)}@keyframes cp{to{background-position:-220% 0}}@media(prefers-reduced-motion:reduce){.cap{animation:none}}
+#caps{background:none;justify-content:flex-start;padding-top:calc(74px + env(safe-area-inset-top));touch-action:manipulation;cursor:pointer}#caps h2{font-size:24px;padding:10px 22px 12px;border-radius:26px;background:rgba(8,14,32,.72)}#cH{font-weight:600;font-size:18px;color:#fff;text-shadow:0 0 4px rgba(0,15,50,.9),0 1px 12px rgba(0,15,50,.9);min-height:27px}#cL{margin-top:auto;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;width:min(100%,430px)}#cB{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(100%,420px)}#cB .main{width:100%}#cB details{color:#fff;font-size:15px;width:100%;text-shadow:0 1px 6px rgba(0,15,50,.8)}#cB summary{cursor:pointer;min-height:44px;display:grid;place-content:center;font-weight:600;width:130px;margin:0 auto 8px;border-radius:22px;background:rgba(8,14,32,.62)}#cO{background:rgba(8,14,32,.86);border-radius:16px;padding:12px 14px;text-align:left;display:grid;gap:7px;font-size:14px}#cO p{color:#dbe4f6}
+.loot{flex:1 1 118px;max-width:200px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:14px 10px;border-radius:20px;background:rgba(10,17,38,.86);box-shadow:inset 0 0 0 2px rgba(170,195,240,.35);opacity:0;animation:lt .55s cubic-bezier(.2,1.4,.4,1) forwards}@keyframes lt{from{opacity:0;transform:translateY(46px) scale(.6)}to{opacity:1;transform:none}}.loot.rare{box-shadow:inset 0 0 0 2px #ffcf5e,0 0 34px rgba(255,200,90,.55)}.loot b{font:600 24px/1.1 Unbounded,sans-serif;color:var(--sun)}.loot span{font-weight:600;font-size:16px;line-height:1.2}.loot small{font-size:14px;color:#b9c6e2;line-height:1.25}
+.ic{display:grid;place-content:center;width:74px;height:74px;border-radius:50%;font:normal 38px/1 Commissioner,sans-serif;background:radial-gradient(circle at 35% 30%,#3a4d85,#141d3c)}.ic.dust{color:#ffd27a}.ic.core{color:#9cc2ff}.ic svg{width:40px;height:40px;color:#8ff0c0}.tl{display:block;width:92px;height:62px;border-radius:14px 46px 46px 14px;margin:8px 0;box-shadow:0 0 20px rgba(120,160,255,.28)}
+#tails{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:min(100%,600px)}#tails .sum,#mets .sum{grid-column:1/-1;font-size:15px;color:var(--mut);margin:0 auto}@media(min-width:560px){#tails{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .four{display:grid!important;grid-template-columns:1fr 1fr;gap:10px;width:min(100%,420px)}.four button{padding:0 10px;width:100%}#bank0{margin:0;font-size:17px}#end>*{flex:none}#wave{margin-top:6px;min-height:21px;font-weight:600;font-size:15px;color:#cfe0ff;text-shadow:0 1px 6px #000}#wave:empty{display:none}
 #modes{display:grid;gap:10px;width:min(100%,420px)}#modes button{display:grid;grid-template-columns:1fr auto;gap:2px 12px;height:auto;min-height:86px;padding:14px 18px;border-radius:20px;text-align:left;color:var(--ink);line-height:1.25;border:0;background:linear-gradient(105deg,color-mix(in srgb,var(--a) 34%,#0c1224),#0e1528 70%);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--a) 55%,transparent)}#modes b{font:600 20px/1.15 Unbounded,sans-serif}#modes span{grid-column:1/-1;font-size:15px;font-weight:400;color:#cbd5ea}#modes em{font:600 15px Commissioner,sans-serif;color:var(--sun);align-self:center;white-space:nowrap}
 #levels,#trip,#brief{background:rgba(4,6,12,.84)}#levels{justify-content:flex-start;overflow-y:auto;touch-action:pan-y;padding-top:calc(24px + env(safe-area-inset-top))}#trip,#brief{justify-content:safe center;overflow-y:auto;touch-action:pan-y;padding-top:calc(64px + env(safe-area-inset-top))}#trip h2{font-size:28px}
@@ -90,7 +96,7 @@ button:disabled{opacity:.55}
 .pips{display:flex;gap:4px;margin:6px 0 0}.pips i{width:20px;height:5px;border-radius:3px;background:rgba(160,182,230,.22)}.pips .on{background:var(--sun)}
 #ride{display:none;position:relative;margin-top:8px;height:22px;width:min(50vw,260px);border-radius:11px;background:rgba(20,40,60,.75);overflow:hidden;align-items:center;padding:0 10px;font-size:14px;font-weight:600}#ride::before{content:"";position:absolute;inset:0;width:var(--v,100%);background:rgba(80,190,255,.42)}#rideN{position:relative}
 #extra{position:absolute;right:16px;top:calc(68px + env(safe-area-inset-top));color:#d9b0ff;white-space:nowrap;font-size:15px;font-weight:600;text-shadow:0 1px 6px #000}#hint:empty{display:none}#hint{color:var(--sun);font-size:15px}
-@media(max-height:700px){#start{gap:10px}#modes button{min-height:70px;padding:9px 16px}#ways button{min-height:46px;padding:3px 12px}#goals{display:none!important}}
+#start{overflow-y:auto;touch-action:pan-y;justify-content:safe flex-end}@media(max-height:810px){#start{gap:11px}#start.hasCap #modes span{display:none}#start.hasCap #modes button{min-height:58px}}@media(min-width:1000px){#tasksH{position:absolute;right:4vw;top:50%;width:330px}}@media(max-height:700px){#start{gap:10px}#modes button{min-height:70px;padding:9px 16px}#ways button{min-height:46px;padding:3px 12px}#goals,#tasksH,#tasksE{display:none!important}}@media(max-width:380px){#tabs button{padding:0 8px;font-size:14px}}
 .know{width:min(100%,420px);text-align:left;background:rgba(20,30,56,.82);border-radius:16px;padding:12px 16px 14px}.know>div:first-child{display:flex;justify-content:space-between;color:var(--ice);font-weight:600;font-size:15px}.know p{margin:4px 0 0;color:#fff;font-size:16px;line-height:1.4}
 .fx{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:1}#frost{background-size:100% 100%;box-shadow:inset 0 0 120px 30px rgba(200,228,255,.55)}#heat{background:radial-gradient(ellipse at center,transparent 45%,rgba(255,110,20,.6) 115%)}#tint{background:radial-gradient(ellipse at center,transparent 30%,rgba(var(--c,8,2,20),.95) 95%)}
 #gauge{display:none;position:absolute;left:18%;right:18%;top:calc(102px + env(safe-area-inset-top));height:10px;border-radius:5px;background:linear-gradient(90deg,#5fa8ff,#bcd8ff 35%,#8fe0a0 50%,#ffd68c 65%,#ff5a2a)}#gauge::after{content:"";position:absolute;left:var(--v,50%);top:-5px;width:6px;height:20px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 8px #000}#deg{position:absolute;left:0;right:0;top:14px;text-align:center;font-weight:600;font-size:15px;text-shadow:0 1px 6px #000}
@@ -120,11 +126,13 @@ button:disabled{opacity:.55}
 <div class="scr on" id="start">
   <div class="logo">Небозвід</div>
   <h1>Політ зорі</h1>
+  <div id="tasksH"></div>
   <div id="modes">
     <button id="toLv" style="--a:#4f8dff"><b>Рівні</b><span>Короткі завдання: пройди один — відкриється наступний</span><em id="lvS"></em></button>
     <button id="toSu" style="--a:#ff7a4a"><b>Виживання</b><span>Нескінченні хвилі, щоразу інші правила</span><em id="suS"></em></button>
     <button id="toTr" style="--a:#a48cff"><b>Велика подорож</b><span>Від Нептуна до серця Галактики</span><em id="trS"></em></button>
   </div>
+  <button class="main cap" id="capH"></button>
   <div class="btns four"><button class="main" id="go" disabled>Завантаження…</button><button class="alt" id="toShop">Майстерня</button><button class="alt" id="toMed">Медалі&nbsp;<span class="bank" id="med0"></span></button><button class="alt" id="toPrb">Зонди&nbsp;<span class="bank" id="prb0"></span></button></div>
   <p class="bank" id="bank0"></p>
 </div>
@@ -132,6 +140,7 @@ button:disabled{opacity:.55}
   <h2>Велика подорож</h2>
   <div id="ways" role="group" aria-label="Розділ подорожі"></div>
   <div id="rings"><button id="ringM" aria-label="Легше">−</button><span id="ringN"></span><button id="ringP" aria-label="Складніше">+</button></div>
+  <div id="tasksT"></div>
   <ul id="goals"></ul>
   <div class="btns"><button class="main" id="goT">Летіти</button><button class="alt" id="tBack">Назад</button></div>
 </div>
@@ -142,6 +151,7 @@ button:disabled{opacity:.55}
 </div>
 <div class="scr" id="brief">
   <div id="bBox"><p id="bK"></p><h2 id="bN"></h2><p id="bA"></p><div id="bM"></div><ul id="bS"></ul></div>
+  <div id="tasksB"></div>
   <div class="btns"><button class="main" id="bGo">Летіти</button><button class="alt" id="bBack">Назад</button></div>
 </div>
 <div class="scr" id="pick">
@@ -158,7 +168,15 @@ button:disabled{opacity:.55}
   <div class="know" id="know"><div><span>Нові медалі — натисни</span><span id="factN"></span></div><div id="newM"></div></div>
   <div id="msg" role="status"></div>
   <p id="hint"></p>
+  <div id="tasksE"></div>
+  <button class="main cap" id="capE"></button>
   <div class="btns"><button class="main" id="again">Ще раз</button><button class="alt" id="retry">Ще раз</button><button class="alt" id="toShop2">Майстерня</button><button class="alt" id="share">Поділитися</button><button class="alt" id="toHome">На головну</button></div>
+</div>
+<div class="scr" id="caps">
+  <h2 id="cT"></h2>
+  <p id="cH" role="status"></p>
+  <div id="cL"></div>
+  <div id="cB"><button class="main" id="cN">Забрати</button><details><summary>Шанси</summary><div id="cO"></div></details></div>
 </div>
 <div class="scr" id="shop">
   <h2 id="shopT">Майстерня</h2>
@@ -166,10 +184,12 @@ button:disabled{opacity:.55}
   <div id="tabs" role="group" aria-label="Розділи майстерні"></div>
   <p id="coreTip">Зоряні ядра ◆ дають за розділи, велетнів, кротовини, ідеальні орбіти й цілі.</p>
   <div id="skins"></div>
+  <div id="tails"></div>
   <div id="ships"></div>
   <div id="ups"></div>
   <div id="facts"></div>
   <div id="probes"></div>
+  <div id="mets"></div>
   <button class="alt" id="close">Назад</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
@@ -180,6 +200,7 @@ button:disabled{opacity:.55}
 <script src="scene.js"></script>
 <script src="things.js"></script>
 <script src="events.js"></script>
+<script src="caps.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

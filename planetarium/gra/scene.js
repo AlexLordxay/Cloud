@@ -79,8 +79,8 @@ function drawTail(t, boost) {
     // двійний хвіст комети: вузький блакитний іонний і широкий пиловий, що загинається; два струмені ранця космонавта
     const ion = TL.two && h.i % 3 === 0, jet = TL.jets ? (h.i % 2 ? .23 : -.23) : 0, R0 = TL.jets ? .10 : ion ? .3 : TL.r, L0 = ion ? 1.7 : 1, C = TL.c[ion ? 2 : h.p], side = TL.two && !ion ? 1.5 : 0;
     for (let j = 0; j < TS - 1; j++) for (const e of [j, j + 1]) {
-      const k = e / (TS - 1), H = hist[e], a = h.a + k * h.w * TL.tw + t * .25 + (TL.spin || 0) * k, r = h.r * R0 * (1 - .3 * k + (TL.flare || 0) * k) + TL.wob * Math.sin(h.h + k * 5 - t * (TL.flick || 5)) * k, b = Math.pow(1 - k, 1.7) * TL.k * (TL.solid ? smooth(k * 4.5 - TL.solid) : smooth(k * 9 + .25));
-      tp[o] = H[0] + jet + r * Math.cos(a) + side * k * k; tp[o + 1] = H[1] + r * Math.sin(a) - k * k * .4 * h.l * TL.drop - (TL.jets ? .12 : 0); tp[o + 2] = -.45 + e * len * .62 * h.l * L0; const g = TL.fire ? 1 - k * .75 : 1; tc[o] = C[0] * b; tc[o + 1] = C[1] * b * g; tc[o + 2] = C[2] * b * g * g; o += 3;
+      const k = e / (TS - 1), H = hist[e], Q = tailF && TL === HR.tl ? tailF(h, k, t) : C, a = h.a + k * h.w * TL.tw + t * .25 + (TL.spin || 0) * k, r = h.r * R0 * (1 - .3 * k + (TL.flare || 0) * k) + TL.wob * Math.sin(h.h + k * 5 - t * (TL.flick || 5)) * k, b = Math.pow(1 - k, 1.7) * TL.k * (TL.solid ? smooth(k * 4.5 - TL.solid) : smooth(k * 9 + .25));
+      tp[o] = H[0] + jet + r * Math.cos(a) + side * k * k; tp[o + 1] = H[1] + r * Math.sin(a) - k * k * .4 * h.l * TL.drop - (TL.jets ? .12 : 0); tp[o + 2] = -.45 + e * len * .62 * h.l * L0; const g = TL.fire ? 1 - k * .75 : 1; tc[o] = Q[0] * b; tc[o + 1] = Q[1] * b * (Q === C ? g : 1); tc[o + 2] = Q[2] * b * (Q === C ? g * g : 1); o += 3;
     }
   }
   tg.attributes.position.needsUpdate = tg.attributes.color.needsUpdate = true;
