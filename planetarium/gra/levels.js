@@ -66,4 +66,4 @@ const LEVELS = [
 LEVELS.forEach((l, i) => { l.i = i; l.w = i / 10 | 0; });
 // зірки: 1 — ціль, 2 — не більше двох дотиків, 3 — ще й пил або чистий політ
 const need3 = l => ["boss", "hits", "gems", "near"].includes(l.a) ? 0 : l.a === "sling" || l.z.includes("pulsar") || l.z.includes("sgr") ? 65 : 80, star3n = l => need3(l) ? `Збери ${need3(l)}% пилу` : "Жодного дотику";
-const starsOf = (l, g) => g.tch > 2 ? 1 : (need3(l) ? g.eaten >= g.dustAll * need3(l) / 100 : !g.tch) ? 3 : 2;
+const starsOf = (l, g) => g.tch > 2 ? 1 : (need3(l) ? g.eatN >= g.dustAll * need3(l) / 100 : !g.tch) ? 3 : 2;
