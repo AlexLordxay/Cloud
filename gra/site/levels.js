@@ -82,6 +82,3 @@ const LEVELS = [
   { n: "Край прірви", t: "Серце Галактики тягне тебе назад. Не озирайся!", z: ["sgr"], a: "escape", w: "чорної діри", c: "110,50,210", k: 1, len: 900 },
   { n: "Останній велетень", t: "За ним — лише тиша і все небо твоє.", z: ["pulsar", "kuiper"], a: "boss", k: 1, len: 1000, boss: 16 } ];
 LEVELS.forEach((l, i) => { l.i = i; l.w0 = l.w; l.w = i / 10 | 0; l.name = l.w0; });
-// зірки: 1 — ціль, 2 — не більше двох ударів, 3 — ще й пил або чистий політ
-const need3 = l => ["boss", "cargo", "guard", "gems", "gold", "tail", "smash", "combo", "tun"].includes(l.a) ? 0 : l.a === "sling" || l.z.includes("pulsar") || l.z.includes("sgr") ? 65 : 80, star3n = l => need3(l) ? `Збери ${need3(l)}% пилу` : "Жодного удару";
-const starsOf = (l, g) => g.tch > 2 ? 1 : (need3(l) ? g.eatN >= g.dustAll * need3(l) / 100 : !g.tch) ? 3 : 2;

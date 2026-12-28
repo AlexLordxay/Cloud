@@ -47,7 +47,7 @@ function placeEvents(T) {
   // капсула — раз на два-три польоти, лише там, де треба постаратися
   if (spots.length && !(l && plan.lvl < 1) && Math.random() < (plan.mode === "trip" ? .6 : l ? .36 : .11 * zs.length)) { const [s, x, y] = pick(spots); cap.push({ s, x, y, t: randT() }); }
   const near = (o, a, b) => o.s > a && o.s < b;
-  return { ev, prb, cap, keep(o) {      // що прибрати з дороги, щоб подія була чесною
+  return { ev, prb, cap, busy, keep(o) {      // що прибрати з дороги, щоб подія була чесною
     if (cap.some(c => Math.abs(c.s - o.s) < 5 && Math.hypot(c.x - o.x, c.y - o.y) < (o.r || 1) + 1.7)) return false; if (o.evt) return true; for (const e of ev) { if (e.k === "tun" && near(o, e.s - 18, e.e + 10)) return false; if (e.k === "wre" && near(o, e.s - 6, e.e)) return !!o.far; if (!o.far && near(o, e.e, e.e + 24)) return false; if (e.k === "com" && !o.far && near(o, e.s + 84, e.e)) return Math.random() < .25; }
     if (!o.far && prb.some(p => near(o, p.s - 5, p.e)) && (o.wall || Math.random() > .3)) return false; return true; } };
 }
