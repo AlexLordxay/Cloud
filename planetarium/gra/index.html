@@ -70,7 +70,7 @@ button:disabled{opacity:.55}
 #facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 6px;width:min(100%,600px)}#facts .sum{grid-column:1/-1;font-size:15px;color:var(--mut);margin:0 auto}@media(min-width:560px){#facts{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .mb{flex-direction:column;justify-content:flex-start;gap:5px;min-height:0;height:auto;padding:2px;background:none;border-radius:14px;color:var(--ink)}.mb canvas{filter:drop-shadow(0 4px 8px rgba(0,0,0,.6))}.mb span{font-size:13px;font-weight:500;line-height:1.2;color:#d5dcec}.mb.no canvas,#medal.no #mPic canvas{filter:grayscale(1) brightness(.34) contrast(.9)}.mb.no span{color:var(--mut);font-size:15px}
 #newM{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}
-#medal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(3,5,11,.88);z-index:9}#medal.on{display:flex}#mBox{width:min(100%,400px);text-align:center;display:grid;gap:10px;justify-items:center}#mPic{filter:drop-shadow(0 14px 30px rgba(243,185,100,.28))}#mPic canvas{display:block}#mN{font:600 25px/1.15 Unbounded,sans-serif;color:var(--sun);margin:4px 0 0}#mK,#mQ{color:var(--mut);font-size:15px;margin:0}#mF{font-size:18px;line-height:1.45;margin:0;color:#fff}#mBtns{display:flex;gap:10px;margin-top:8px}#mBtns button{min-height:48px;background:#18213a;color:var(--ink);border:1px solid rgba(160,182,230,.3)}#mP,#mNx{width:52px;padding:0;font-size:22px}
+#medal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(3,5,11,.88);z-index:9}#medal.on{display:flex}#mBox{width:min(100%,400px);text-align:center;display:grid;gap:10px;justify-items:center}#mPic{filter:drop-shadow(0 14px 30px rgba(243,185,100,.28))}#mPic canvas{display:block}#mN{font:600 25px/1.15 Unbounded,sans-serif;color:var(--sun);margin:4px 0 0}#mK,#mQ{color:var(--mut);font-size:15px;margin:0}#mF{font-size:18px;line-height:1.45;margin:0;color:#fff}#medal.no #mQ{font-size:19px;color:#fff;line-height:1.4}#medal.no #mF{display:none}#mR{margin:0;color:var(--sun);font-weight:600;font-size:15px}#mR:empty{display:none}#mBar{position:relative;width:min(100%,280px);height:26px;border-radius:13px;overflow:hidden;background:rgba(160,182,230,.18)}#mBar i{position:absolute;inset:0 auto 0 0;background:rgba(243,185,100,.55)}#mBar span{position:relative;font-weight:600;font-size:15px;line-height:26px}.wipe{grid-column:1/-1;justify-self:center;font-size:15px;min-height:44px;margin:14px 0 6px}#dockT{display:none;position:absolute;left:0;right:0;top:calc(258px + env(safe-area-inset-top));text-align:center;font:600 19px/1.2 Unbounded,sans-serif;color:#8dffb8;text-shadow:0 2px 12px #000,0 0 4px #000}#dockT.ok{color:#fff}#mBtns{display:flex;gap:10px;margin-top:8px}#mBtns button{min-height:48px;background:#18213a;color:var(--ink);border:1px solid rgba(160,182,230,.3)}#mP,#mNx{width:52px;padding:0;font-size:22px}
 #toast{position:fixed;left:14px;bottom:calc(34px + env(safe-area-inset-bottom));z-index:4;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;max-width:calc(100vw - 134px);border-radius:36px;background:rgba(14,20,38,.92);border:1px solid rgba(243,185,100,.5);transform:translateX(-120%);opacity:0;transition:transform .4s,opacity .4s;pointer-events:none;line-height:1.2}#toast.on{transform:none;opacity:1}#toast canvas{flex:none}#toast span{display:block;font-size:13px;color:var(--mut)}#toast b{font-size:15px;color:var(--sun)}
 #close{position:sticky;bottom:0;background:#18213a;box-shadow:0 6px 30px 14px rgba(4,6,12,.85);flex:none;margin-top:auto}
 #shop h3{margin:8px 0 0;font-size:17px}
@@ -87,7 +87,7 @@ button:disabled{opacity:.55}
 .fx{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:1}#frost{background-size:100% 100%;box-shadow:inset 0 0 120px 30px rgba(200,228,255,.55)}#heat{background:radial-gradient(ellipse at center,transparent 45%,rgba(255,110,20,.6) 115%)}#tint{background:radial-gradient(ellipse at center,transparent 30%,rgba(var(--c,8,2,20),.95) 95%)}
 #gauge{display:none;position:absolute;left:18%;right:18%;top:calc(80px + env(safe-area-inset-top));height:10px;border-radius:5px;background:linear-gradient(90deg,#5fa8ff,#bcd8ff 35%,#8fe0a0 50%,#ffd68c 65%,#ff5a2a)}#gauge::after{content:"";position:absolute;left:var(--v,50%);top:-5px;width:6px;height:20px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 8px #000}#deg{position:absolute;left:0;right:0;top:14px;text-align:center;font-weight:600;font-size:15px;text-shadow:0 1px 6px #000}
 #msg{min-height:1.4em;color:var(--ice);font-size:15px}
-@media (max-height:560px){#card{top:64px}.scr{gap:8px;padding-bottom:16px}.scr h1{font-size:32px}.scr .logo{display:none}}
+@media (max-height:560px){#dockT{top:150px}#card{top:64px}.scr{gap:8px;padding-bottom:16px}.scr h1{font-size:32px}.scr .logo{display:none}}
 </style>
 </head>
 <body>
@@ -98,13 +98,14 @@ button:disabled{opacity:.55}
   <div id="route"><div id="done"></div><div id="me"></div></div>
   <div id="row"><span>Світло</span><div id="bar"><span></span></div><span id="dust">✦ 0</span><span id="mul"></span></div>
   <span id="extra"></span>
+  <div id="dockT"></div>
   <div id="ride"><span id="rideN"></span></div>
   <div id="boss"><span></span></div>
   <div id="gauge"><div id="deg"></div></div>
   <div id="card" aria-live="polite"><b class="n"></b><p class="do"></p><p class="f"></p></div>
 </div>
 <div id="toast" role="status"></div>
-<div id="medal" role="dialog" aria-modal="true" aria-labelledby="mN"><div id="mBox"><div id="mPic"></div><p id="mK"></p><h2 id="mN"></h2><p id="mF"></p><p id="mQ"></p><div id="mBtns"><button id="mP" aria-label="Попередня">‹</button><button id="mX">Закрити</button><button id="mNx" aria-label="Наступна">›</button></div></div></div>
+<div id="medal" role="dialog" aria-modal="true" aria-labelledby="mN"><div id="mBox"><div id="mPic"></div><p id="mK"></p><h2 id="mN"></h2><p id="mF"></p><p id="mQ"></p><div id="mBar"><i></i><span></span></div><p id="mR"></p><div id="mBtns"><button id="mP" aria-label="Попередня">‹</button><button id="mX">Закрити</button><button id="mNx" aria-label="Наступна">›</button></div></div></div>
 <button id="fl" aria-label="Спалах"><b id="cn">1</b>Спалах</button>
 <button id="mute" aria-label="Звук"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="w" d="M16 9c1.5 1.8 1.5 4.2 0 6M18.5 6.5c3 3.2 3 7.8 0 11"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg></button>
 <div class="scr on" id="start">

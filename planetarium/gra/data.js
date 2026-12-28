@@ -28,7 +28,7 @@ for (const id in ZONES) ZONES[id].id = id;
 
 // подорож: чотири розділи поспіль; bh/wh — де може трапитися чорна діра або кротовина, ship — де чекає зореліт
 const CHAPTERS = [
-  { n: "Дорога додому", d: "Від Нептуна до Землі", end: "Ти на Землі!", z: ["neptune", "uranus", "saturn", "jupiter", "belt", "mars", "moon", "earth"], bh: ["uranus", "mars"], wh: ["neptune", "jupiter"], ship: ["saturn", "mars", "earth"] },
+  { n: "Дорога додому", d: "Від Нептуна до Землі", end: "Ти на Землі!", z: ["neptune", "uranus", "saturn", "jupiter", "belt", "mars", "moon", "earth"], bh: ["uranus", "mars"], wh: ["neptune", "jupiter"], ship: ["neptune", "mars", "earth"] },
   { len: 780, n: "До Сонця", d: "Венера, Меркурій, комета, Сонце", end: "Сонце позаду!", z: ["venus", "mercury", "comet", "sun"], bh: ["mercury"], wh: ["comet"], ship: ["venus", "sun"] },
   { len: 780, n: "За край", d: "Від Плутона до найближчої зорі", end: "Інша зоря!", z: ["pluto", "kuiper", "helio", "proxima"], bh: ["pluto"], wh: ["proxima"], ship: ["helio", "proxima"] },
   { len: 780, n: "Серце Галактики", d: "Туманність, пульсар, велетенська чорна діра", end: "Серце Галактики!", z: ["orion", "rogue", "pulsar", "sgr"], bh: ["rogue"], wh: ["orion"], ship: ["orion", "rogue"] } ];
