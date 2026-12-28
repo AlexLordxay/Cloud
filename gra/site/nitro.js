@@ -4,7 +4,7 @@ const NT = 3.8, NMAX = 3;      // скільки секунд триває, ск
 
 /* ---------- розставити ---------- */
 function placeNitro(T, EVS, STR) {
-  const { plan, zs, hole, worm, path } = T, out = [], lv = plan.mode === "lvl", run = lv && AIM[LEVELS[plan.lvl].a].run, hard = EVS.ev.filter(e => e.k === "tun" || e.k === "wre").map(e => [e.s - 14, e.e + 8]).concat(worm.map(h => [h.s - 20, h.s + 14]), hole.map(h => [h.s - 60, h.s + 14])), soft = hard.concat(EVS.busy, STR.filter(q => q.s < 1e8).map(q => [q.s - 14, q.s + 10]));
+  const { plan, zs, hole, worm, path } = T, out = [], lv = plan.mode === "lvl", run = lv && AIM[LEVELS[plan.lvl].a].run, hard = EVS.ev.filter(e => e.k === "tun" || e.k === "wre" || e.k === "frk").map(e => [e.s - 14, e.e + 8]).concat(worm.map(h => [h.s - 20, h.s + 14]), hole.map(h => [h.s - 60, h.s + 14])), soft = hard.concat(EVS.busy, STR.filter(q => q.s < 1e8).map(q => [q.s - 14, q.s + 10]));
   if (lv && plan.lvl < 1) return out; const place = (a, b, u) => { for (let j = 0; j < 60; j++) { const s = a + (b - a) * clamp(u + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * .016, .02, .98); if ((j < 40 ? soft : hard).some(q => s > q[0] && s < q[1])) continue; const p = path(s), q = p[0] > 0 ? -1 : 1; out.push({ s, x: clamp(p[0] + q * rnd(1.5, 2.3), -4.2, 4.2), y: clamp(p[1] + rnd(-.6, .6), -3, 3), h: rnd(0, 6) }); return; } };
   if (lv) { const L = zs.filter(z => !z.boss), a = L[0].a, b = Math.min(END - 90, L[L.length - 1].a + LEG - 90); for (const u of run ? [.16, .60] : b - a > 900 && !["smash", "combo"].includes(LEVELS[plan.lvl].a) ? [.22, .64] : [.36]) place(a, b, u); }
   else for (const z of zs) if (!z.boss && z.id !== "moon" && Math.random() < (plan.mode === "trip" ? .7 : .5)) place(z.a + 40, z.a + LEG - 90, rnd(.15, .8));

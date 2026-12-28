@@ -16,7 +16,7 @@ function aidLearn(win) {
 // помічник рівняє висоту за слідом пилу й ледь-ледь підводить убік; рухи пальця важливіші
 function aidSteer(dt) {
   const A = G.aid; G.dragY = (G.dragY || 0) * Math.exp(-dt * 5); if (!A || G.tun || G.dock || G.boss === 1 || chasing()) { G.ay = mix(G.ay || 0, 0, 1 - Math.exp(-dt * 5)); return; }
-  const d = W.dust.find(d => !d.got && !d.h && !d.g && d.s > G.s + 2 && d.s < G.s + 24); if (!d) return; const free = 1 - .6 * smooth(G.dragY / 60), e = 1 - Math.exp(-dt * 4.2 * A * free), dx = d.x - G.tx;
+  const d = W.dust.find(d => !d.got && !d.h && !d.g && !otherLane(d) && d.s > G.s + 2 && d.s < G.s + 24); if (!d) return; const free = 1 - .6 * smooth(G.dragY / 60), e = 1 - Math.exp(-dt * 4.2 * A * free), dx = d.x - G.tx;
   if (G.mouse) G.ay = mix(G.ay || 0, clamp((d.y - G.ty) * .85 * A, -3, 3), 1 - Math.exp(-dt * 5)); else { G.ty = mix(G.ty, d.y, e); if (Math.abs(dx) < 2.4) G.tx += dx * (1 - Math.exp(-dt * 1.1 * A)); }
 }
 

@@ -6,7 +6,7 @@ exports.open = async (saved, vp, src) => {
   await g.p.evaluate(() => { window.pilot = sk => {
     const G = gra.G, W = gra.W; let tx, ty; const err = (1 - sk) * 1.8, id = G.zone >= 0 ? gra.ZS[G.zone].id : '';
     const list = G.tun ? W.tdust.filter(d => !d.got && d.s > G.ts + 1) : null, ahead = (l, d) => l.filter(o => !o.got && o.s > G.s + 1 && o.s < G.s + d);
-    const c = list ? list[0] : [...(G.cold > .3 ? ahead(W.gem, 26) : []), ...ahead(W.bub, 26), ...ahead(W.gate, 26), ...ahead(W.loop, 26), ...ahead(W.front, 40)].sort((a, b) => a.s - b.s)[0] || W.dust.find(d => !d.got && d.s > G.s + 2 && !d.h && !d.g);
+    const c = list ? list[0] : [...(G.cold > .3 ? ahead(W.gem, 26) : []), ...ahead(W.bub, 26), ...ahead(W.gate, 26), ...ahead(W.loop, 26), ...ahead(W.front, 40)].sort((a, b) => a.s - b.s)[0] || W.dust.find(d => !d.got && d.s > G.s + 2 && !d.h && !d.g && !otherLane(d));
     if (c) { [tx, ty] = c.m && c.r ? gra.loopAt(c) : [c.x, c.y]; } else { tx = G.tx; ty = G.ty; }
     if (G.dock && !window.noDock) [tx, ty] = gra.dockAt(G.dock);
     if (id === 'pulsar' && G.ray.on) { const a = G.ray.a + Math.PI / 2, s = Math.cos(a) * G.x + Math.sin(a) * G.y >= 0 ? 1 : -1; tx = Math.cos(a) * 3 * s; ty = Math.sin(a) * 3 * s; }
