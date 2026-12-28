@@ -5,11 +5,11 @@ CALSCALE:GREGORIAN
 METHOD:PUBLISH
 BEGIN:VEVENT
 UID:quadrantids@nebozvid.com.ua
-DTSTAMP:20261213T230525Z
-DTSTART:20270103T173000Z
-DTEND:20270103T203000Z
+DTSTAMP:20261228T091623Z
+DTSTART:20270104T023000Z
+DTEND:20270104T043000Z
 SUMMARY:Quadrantids — Nebozvid
-DESCRIPTION:3 January\, evening. The peak lasts only a few hours. The radiant\, near the handle of the Big Dipper\, is still low in the north-east\, so there will be fewer meteors than the tables promise — but this is the evening to look. *Under ideal conditions.\n\nnebozvid.com.ua/calendar/?lang=en#quadrantids
+DESCRIPTION:night of 3 → 4 January. The peak lasts only a few hours. By morning the radiant\, near the handle of the Big Dipper\, climbs high in the east while the sky is still dark. The peak may come 2–3 hours earlier or later. *Under ideal conditions\; in practice\, a few dozen under a dark sky.\n\nnebozvid.com.ua/calendar/?lang=en#quadrantids
 URL:https://nebozvid.com.ua/calendar/?lang=en#quadrantids
 BEGIN:VALARM
 ACTION:DISPLAY
