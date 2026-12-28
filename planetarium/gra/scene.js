@@ -44,8 +44,8 @@ const rim = (col, r) => new T3.Mesh(new T3.SphereGeometry(r * 1.045, 64, 48), ne
   fragmentShader: "uniform vec3 c,l;varying vec3 n,v,w;void main(){float e=clamp(-dot(n,v),0.,1.);float a=pow(smoothstep(0.,.42,e),1.6);float d=smoothstep(-.35,.6,dot(w,l));gl_FragColor=vec4(c*a*d*1.1,1.);}" }));
 const PL = Object.values(ZONES).filter(z => z.r);
 for (const p of PL) { if (p.rock) continue;
-  const g = p.g = new T3.Group(), t = tex(p.id + ".jpg"), mat = p.id === "sun" ? new T3.MeshBasicMaterial({ map: t, color: 0xffd9a8 }) : new T3.MeshStandardMaterial({ map: t, roughness: p.id === "earth" ? .75 : 1, metalness: 0, color: p.tint || 0xffffff });
-  if (["moon", "mars", "mercury"].includes(p.id)) { mat.bumpMap = t; mat.bumpScale = p.id === "mars" ? .3 : .5; }
+  const g = p.g = new T3.Group(), t = tex((p.map || p.id) + ".jpg"), mat = p.id === "sun" || p.basic ? new T3.MeshBasicMaterial({ map: t, color: p.tint || 0xffd9a8 }) : new T3.MeshStandardMaterial({ map: t, roughness: p.id === "earth" ? .75 : 1, metalness: 0, color: p.tint || 0xffffff });
+  if (["moon", "mars", "mercury", "pluto"].includes(p.id)) { mat.bumpMap = t; mat.bumpScale = p.id === "mars" ? .3 : .5; }
   p.m = new T3.Mesh(new T3.SphereGeometry(p.r, 96, 64), mat); const ax = new T3.Group(); ax.rotation.set(.25, 0, p.tilt * (p.side || 1)); ax.add(p.m); g.add(ax);
   if (p.id === "earth") { p.m.rotation.y = -(31.2 + 90) * Math.PI / 180; ax.rotation.set(48.5 * Math.PI / 180, 0, 0);      // Україна — просто перед нами
     p.cl = new T3.Mesh(new T3.SphereGeometry(p.r * 1.008, 96, 64), new T3.MeshStandardMaterial({ color: 0xffffff, alphaMap: tex("clouds.jpg", false), transparent: true, depthWrite: false, roughness: 1 })); ax.add(p.cl); }

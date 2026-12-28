@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Політ зорі — гра Небозводу</title>
-<meta name="claude:search" content="A 3D arcade space game in Ukrainian: fly with one finger from Neptune or from the Sun to Earth, blast rocks, build combos, survive wind, frost, lightning, plasma loops, acid clouds and a giant asteroid, slingshot around black holes and dive into wormholes. Unlock heroes, buy upgrades with stardust and collect science facts. An endless-runner style flight.">
+<meta name="claude:search" content="A 3D arcade space game in Ukrainian with a four-chapter journey from Neptune to the heart of the Galaxy: fly with one finger, blast rocks, dock with starships, pick one of three boosts at stations, slingshot around black holes, open wormholes and fight giant asteroids. Unlock heroes, buy upgrades and collect science facts. A roguelite endless-runner style flight.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="description" content="Проведи світло від Нептуна до Землі: збирай зоряний пил, оминай каміння й розганяйся біля планет.">
 <meta name="theme-color" content="#04060c">
@@ -27,8 +27,8 @@ button:disabled{opacity:.55}
 #done{position:absolute;left:0;top:10px;height:2px;background:var(--sun);width:0}
 #route i{position:absolute;top:6px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#333d57}
 #me{position:absolute;top:2px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:radial-gradient(#fff 15%,#f3b964 45%,transparent 70%)}
-#row{display:flex;align-items:center;gap:14px;margin-top:8px;font-weight:600;text-shadow:0 1px 6px #000}
-#bar{width:min(42vw,220px);height:8px;border-radius:4px;background:rgba(160,182,230,.22);overflow:hidden}
+#row>span{white-space:nowrap;flex:none}#row{display:flex;align-items:center;gap:12px;margin-right:52px;margin-top:8px;font-weight:600;text-shadow:0 1px 6px #000}
+#bar{flex:0 1 200px;min-width:50px;height:8px;border-radius:4px;background:rgba(160,182,230,.22);overflow:hidden}
 #bar span{display:block;height:100%;width:100%;border-radius:4px;background:linear-gradient(90deg,#ee9d86,#f3b964);transition:width .2s}
 #mute{position:fixed;right:12px;top:calc(8px + env(safe-area-inset-top));width:44px;min-height:44px;padding:0;border-radius:22px;background:rgba(10,14,26,.6);color:var(--ink);z-index:5}
 #mute svg{width:22px;height:22px}
@@ -66,9 +66,19 @@ button:disabled{opacity:.55}
 .skin{height:auto;min-height:0;flex-direction:column;justify-content:flex-start;gap:4px;padding:10px 8px 12px;border-radius:16px;background:rgba(20,27,46,.8);color:var(--ink);border:2px solid rgba(160,182,230,.18);line-height:1.25}
 .skin img{width:104px;height:104px;object-fit:contain;mix-blend-mode:screen}.skin b{font-size:16px}.skin span{font-size:14px;font-weight:400;color:var(--mut)}.skin em{font:600 15px Commissioner,sans-serif;color:var(--sun);margin-top:auto;padding-top:4px}.skin.cur{border-color:var(--sun)}
 @media(min-width:560px){#skins{grid-template-columns:repeat(4,minmax(0,1fr))}}
-#shop details{width:min(100%,560px);text-align:left}#shop summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--ice)}#facts{margin:0;padding:0 0 0 18px;font-size:15px;color:#d5dcec}#facts li{margin:8px 0}
+#shop #skins,#shop #ships{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(100%,560px)}@media(min-width:560px){#shop #skins,#shop #ships{grid-template-columns:repeat(4,minmax(0,1fr))}}.skin.own:disabled{opacity:1}
+#facts{list-style:none;margin:0;padding:0;width:min(100%,560px);text-align:left;font-size:16px}#facts li{padding:11px 0;border-top:1px solid rgba(160,182,230,.18);color:#e2e8f6}#facts .sum{border:0;color:var(--mut);font-size:15px}
+#close{position:sticky;bottom:0;background:#18213a;box-shadow:0 6px 30px 14px rgba(4,6,12,.85);flex:none;margin-top:auto}
 #shop h3{margin:8px 0 0;font-size:17px}
-#ways{display:flex;gap:4px;background:rgba(20,27,46,.8);border-radius:26px;padding:4px}#ways button{min-height:44px;padding:0 16px;font-size:15px;background:none;color:var(--mut)}#ways .cur{background:rgba(243,185,100,.2);color:var(--sun)}
+#ways{display:grid;gap:6px;width:min(100%,400px)}#ways button{justify-content:flex-start;gap:12px;min-height:54px;padding:6px 14px;border-radius:16px;background:rgba(14,20,38,.94);border:2px solid rgba(160,182,230,.2);color:var(--ink);text-align:left;line-height:1.2}
+#ways i{font:600 17px Unbounded,sans-serif;color:var(--sun);width:22px;flex:none}#ways b{display:block;font-size:16px}#ways span{font-size:14px;font-weight:400;color:var(--mut)}#ways .cur{border-color:var(--sun);background:rgba(62,46,20,.95)}
+#rings{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px}#rings button{width:44px;min-height:44px;padding:0;font-size:22px;background:rgba(20,27,46,.8);color:var(--ink);border:1px solid rgba(160,182,230,.3)}#rings button:disabled{opacity:.3}
+#pick{justify-content:center;background:rgba(4,6,12,.62)}#cards{display:grid;gap:10px;width:min(100%,420px)}.pcard{justify-content:flex-start;gap:14px;height:auto;min-height:84px;padding:12px 16px;border-radius:18px;background:linear-gradient(120deg,rgba(28,42,82,.95),rgba(18,24,44,.95));border:2px solid rgba(156,194,255,.38);color:var(--ink);text-align:left;line-height:1.3;animation:up .45s backwards}.pcard:nth-child(2){animation-delay:.08s}.pcard:nth-child(3){animation-delay:.16s}@keyframes up{from{opacity:0;transform:translateY(26px)}}.pcard svg{width:42px;height:42px;flex:none;color:var(--sun)}.pcard b{display:block;font-size:18px}.pcard span{font-size:15px;font-weight:400;color:#cfd8ec}
+#tabs{display:flex;gap:4px;background:rgba(20,27,46,.8);border-radius:24px;padding:4px;max-width:100%}#tabs button{min-height:44px;padding:0 13px;font-size:15px;background:none;color:var(--mut)}#tabs .cur{background:rgba(243,185,100,.2);color:var(--sun)}
+.pips{display:flex;gap:4px;margin:6px 0 0}.pips i{width:20px;height:5px;border-radius:3px;background:rgba(160,182,230,.22)}.pips .on{background:var(--sun)}
+#ride{display:none;position:relative;margin-top:8px;height:22px;width:min(50vw,260px);border-radius:11px;background:rgba(20,40,60,.75);overflow:hidden;align-items:center;padding:0 10px;font-size:14px;font-weight:600}#ride::before{content:"";position:absolute;inset:0;width:var(--v,100%);background:rgba(80,190,255,.42)}#rideN{position:relative}
+#extra{position:absolute;right:16px;top:calc(68px + env(safe-area-inset-top));color:#d9b0ff;white-space:nowrap;font-size:15px;font-weight:600;text-shadow:0 1px 6px #000}#hint:empty{display:none}#hint{color:var(--sun);font-size:15px}
+@media(max-height:700px){#start{gap:8px}#ways button{min-height:46px;padding:3px 12px}#goals{display:none!important}}
 .know{width:min(100%,420px);text-align:left;background:rgba(20,30,56,.82);border-radius:16px;padding:12px 16px 14px}.know div{display:flex;justify-content:space-between;color:var(--ice);font-weight:600;font-size:15px}.know p{margin:4px 0 0;color:#fff;font-size:16px;line-height:1.4}
 .fx{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:1}#frost{background-size:100% 100%;box-shadow:inset 0 0 120px 30px rgba(200,228,255,.55)}#heat{background:radial-gradient(ellipse at center,transparent 45%,rgba(255,110,20,.6) 115%)}#tint{background:radial-gradient(ellipse at center,transparent 30%,rgba(var(--c,8,2,20),.95) 95%)}
 #gauge{display:none;position:absolute;left:18%;right:18%;top:calc(80px + env(safe-area-inset-top));height:10px;border-radius:5px;background:linear-gradient(90deg,#5fa8ff,#bcd8ff 35%,#8fe0a0 50%,#ffd68c 65%,#ff5a2a)}#gauge::after{content:"";position:absolute;left:var(--v,50%);top:-5px;width:6px;height:20px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 8px #000}#deg{position:absolute;left:0;right:0;top:14px;text-align:center;font-weight:600;font-size:15px;text-shadow:0 1px 6px #000}
@@ -83,6 +93,8 @@ button:disabled{opacity:.55}
 <div id="hud">
   <div id="route"><div id="done"></div><div id="me"></div></div>
   <div id="row"><span>Світло</span><div id="bar"><span></span></div><span id="dust">✦ 0</span><span id="mul"></span></div>
+  <span id="extra"></span>
+  <div id="ride"><span id="rideN"></span></div>
   <div id="boss"><span></span></div>
   <div id="gauge"><div id="deg"></div></div>
   <div id="card" aria-live="polite"><b class="n"></b><p class="do"></p><p class="f"></p></div>
@@ -93,28 +105,35 @@ button:disabled{opacity:.55}
   <div class="logo">Небозвід</div>
   <h1>Політ зорі</h1>
   <p id="lede"></p>
-  <div id="ways" role="group" aria-label="Маршрут"></div>
+  <div id="ways" role="group" aria-label="Розділ подорожі"></div>
+  <div id="rings"><button id="ringM" aria-label="Легше">−</button><span id="ringN"></span><button id="ringP" aria-label="Складніше">+</button></div>
   <ul id="goals"></ul>
   <div class="btns"><button class="main" id="go" disabled>Завантаження…</button><button class="alt" id="toShop">Майстерня&nbsp;<span class="bank" id="bank0"></span></button></div>
+</div>
+<div class="scr" id="pick">
+  <h2>Станція</h2>
+  <p id="pickN"></p>
+  <div id="cards"></div>
 </div>
 <div class="scr" id="end">
   <div class="logo">Небозвід</div>
   <h2 id="title"></h2>
   <p id="text"></p>
-  <div id="stars"></div>
-  <div class="nums"><div><b id="nD"></b>пилу</div><div><b id="nK"></b>серія</div><div><b id="nR"></b>розбито</div></div>
+  <div class="nums"><div><b id="nD"></b>пилу</div><div><b id="nK"></b>ядер</div><div><b id="nR"></b>серія</div></div>
   <div class="know"><div><span>Чи знаєш ти?</span><span id="factN"></span></div><p id="fact"></p></div>
   <div id="msg" role="status"></div>
-  <div class="btns"><button class="main" id="again">Ще раз</button><button class="alt" id="toShop2">Майстерня</button><button class="alt" id="share">Поділитися</button><button class="alt" id="toHome">Маршрути</button></div>
+  <p id="hint"></p>
+  <div class="btns"><button class="main" id="again">Ще раз</button><button class="alt" id="toShop2">Майстерня</button><button class="alt" id="share">Поділитися</button><button class="alt" id="toHome">На головну</button></div>
 </div>
 <div class="scr" id="shop">
   <h2>Майстерня</h2>
-  <p>Твій пил: <b class="bank" id="bank"></b></p>
-  <h3>Герої</h3>
+  <b class="bank" id="bank"></b>
+  <div id="tabs" role="group" aria-label="Розділи майстерні"></div>
+  <p id="coreTip">Зоряні ядра ◆ дають за розділи, велетнів, кротовини, ідеальні орбіти й цілі.</p>
   <div id="skins"></div>
-  <h3>Покращення</h3>
+  <div id="ships"></div>
   <div id="ups"></div>
-  <details><summary id="album"></summary><ul id="facts"></ul></details>
+  <ul id="facts"></ul>
   <button class="alt" id="close">Назад</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>

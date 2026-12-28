@@ -18,5 +18,13 @@ const D = path.resolve(__dirname, '../../../../planetarium/gra'), THREE_DIR = pa
     }, id);
     fs.writeFileSync(path.join(D, 'tex', `skin_${id}.webp`), Buffer.from(url.split(',')[1], 'base64'));
   }
+  for (const id of await p.evaluate(() => SHIPS.map(s => s.id))) {
+    const url = await p.evaluate(id => {
+      const N = 184, SS = 2; for (const o of S.children) if (!o.isLight) o.visible = false; S.background = new THREE.Color(0); R.setSize(N * SS, N * SS, false); lamp.intensity = 0;
+      const c = new THREE.PerspectiveCamera(26, 1, .1, 60); c.position.set(-3.4, 3.4, 6.2); c.lookAt(0, -.1, .1); c.updateMatrixWorld(); setShip(id); shipG.visible = true; shipG.position.set(0, 0, 0); shipG.rotation.set(0, 0, id === 'sail' ? 0 : -.12); shipG.scale.setScalar(id === 'sail' ? 1.05 : 1.08); shipB[id].j.forEach(q => q.scale.setScalar(q.userData.s)); R.render(S, c);
+      const o = document.createElement('canvas'); o.width = o.height = N; const g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(R.domElement, 0, 0, N, N); return o.toDataURL('image/webp', .9);
+    }, id);
+    fs.writeFileSync(path.join(D, 'tex', `ship_${id}.webp`), Buffer.from(url.split(',')[1], 'base64'));
+  }
   await br.close(); srv.close(); console.log('ok');
 })();
