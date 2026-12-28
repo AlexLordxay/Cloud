@@ -61,7 +61,7 @@ const LEVELS = [
   { n: "Лещата", z: ["helio", "pulsar"], a: "end", k: 1, m: ["shrink"] },
   { n: "Усе одразу", z: ["jupiter", "orion"], a: "end", k: 1, m: ["mirror", "rush"] },
   { n: "Гроза й брили", z: ["orion", "rogue"], a: "hits", k: 8, m: ["storm", "giants"], ship: 0 },
-  { n: "Край прірви", z: ["sgr"], a: "eat", k: 140, len: 1150 },
+  { n: "Край прірви", z: ["sgr"], a: "eat", k: 90, len: 1150 },
   { n: "Останній велетень", z: ["pulsar", "kuiper"], a: "boss", k: 1, len: 1000, boss: 16 } ];
 LEVELS.forEach((l, i) => { l.i = i; l.w = i / 10 | 0; });
 // зірки: 1 — ціль, 2 — не більше двох дотиків, 3 — ще й пил або чистий політ
