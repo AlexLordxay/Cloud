@@ -3,14 +3,14 @@ import math, numpy as np, bpy, bl, orb as O, village as V
 from mathutils import Vector
 WY = 30.0; FH = 4.1; ORB = (1.75, 19.0, 8.55); WIN = (0, 1)     # площина фасаду; вікно, що горить: стовпчик 0, поверх 1
 H = {}
-def build(cam, orb=True):
+def build(cam, orb=True, hero=False):
     S = bl.S; g = np.random.default_rng(12); m = V.mats(); snow = m.snow; o = cam[0]
     def plaster(name, col, sc, st, dist):
         a = bl.mat(name, col, .85); b = a.node_tree.nodes['Principled BSDF']; tc = bl.node(a, 'ShaderNodeTexCoord'); n1 = bl.node(a, 'ShaderNodeTexNoise', Scale=.55, Detail=9.0, Roughness=.68); n2 = bl.node(a, 'ShaderNodeTexNoise', Scale=sc, Detail=8.0, Roughness=.6); [bl.link(a, tc.outputs['Object'], q.inputs['Vector']) for q in (n1, n2)]; cr = bl.node(a, 'ShaderNodeValToRGB'); cr.color_ramp.elements[0].position = .32; cr.color_ramp.elements[1].position = .62; cr.color_ramp.elements[0].color = (*[c * .52 for c in col], 1); cr.color_ramp.elements[1].color = (*col, 1); bl.link(a, n1.outputs[0], cr.inputs[0]); bl.link(a, cr.outputs[0], b.inputs['Base Color']); bp = bl.node(a, 'ShaderNodeBump', Strength=st, Distance=dist); bl.link(a, n2.outputs[0], bp.inputs['Height']); bl.link(a, bp.outputs[0], b.inputs['Normal']); return a
     wall = plaster('wall', (.62, .43, .20), 14, .35, .02); trim = plaster('trim', (.66, .61, .52), 20, .3, .015); base = plaster('base', (.34, .30, .26), 6, .7, .05); roof = m.shin; wood = bl.mat('wfr', (.50, .47, .42), .5); dk = bl.mat('glass', (.012, .016, .026), .04); dk.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = .8; iron = bl.mat('iron', (.015, .015, .017), .45, .7); stone = plaster('stone', (.26, .25, .25), 8, .6, .03)
     B = lambda n, s, c, mt, bev=0.0: bl.box(n, s, c, mt, None, bev)
     cols = np.array([-9.9, -6.6, -3.3, 0, 3.3, 6.6, 9.9]) + 0.0; Z0 = 1.2
-    B('body', (24, 9, Z0 + 3 * FH + .4), (0, WY + 4.6, (Z0 + 3 * FH + .4) / 2), wall); B('plinth', (24.3, 9.3, 1.2), (0, WY + 4.6, .6), base, .04)
+    body = B('body', (24, 9, Z0 + 3 * FH + .4), (0, WY + 4.6, (Z0 + 3 * FH + .4) / 2), wall); B('plinth', (24.3, 9.3, 1.2), (0, WY + 4.6, .6), base, .04)
     for k in range(9): B('rust', (24.12, .16, .40), (0, WY + .04, Z0 + .26 + k * .45), trim if 0 else wall, .035)                       # руст першого поверху
     def cornice(z, h, d):
         for q, (dz, dd, hh) in enumerate(((0, .35, .34), (.30, .62, .26), (.55, 1.0, .20))): B('cor', (24 + 2 * dd * d, .5 + dd * d, hh * h), (0, WY - dd * d * .5 + .2, z + dz * h), trim, .025)
@@ -21,12 +21,13 @@ def build(cam, orb=True):
     lit = bl.mat('litwin', (.012, .016, .026), .04); lb = lit.node_tree.nodes['Principled BSDF']; lb.inputs['Specular IOR Level'].default_value = .8; lb.inputs['Emission Color'].default_value = (1, .60, .24, 1); lb.inputs['Emission Strength'].default_value = 5.5; H['lit'] = lb.inputs['Emission Strength']; H['cur'] = []
     def window(i, f):
         x = cols[i]; w, h = (1.35, 2.35) if f else (1.3, 2.0); zc = Z0 + f * FH + (2.15 if f else 1.85); on = (i - 3, f) == WIN; y = WY
-        B('gl', (w, .05, h), (x, y - .02, zc), lit if on else dk)
-        if on:      # штори й тепла лампа всередині
+        if not (on and hero): B('gl', (w, .05, h), (x, y - .02, zc), lit if on else dk)
+        if on and hero: import heroroom; heroroom.build(x, y, zc, w, h, H, body, trim, snow)
+        if on and not hero:      # штори й тепла лампа всередині
             for sd in (-1, 1): 
                 n = 26; u = np.linspace(0, 1, n); xs = x + sd * (w / 2 - .02 - u * .36); ys = y - .06 - .035 * np.sin(u * 28); Vv = np.array([(a_, b_, z_) for z_ in (zc - h / 2, zc + h / 2) for a_, b_ in zip(xs, ys)]); Fv = [(k, k + 1, n + k + 1, n + k) for k in range(n - 1)]; cm = bl.mat('curt', (.8, .5, .26), .9); cm.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = (1, .42, .12, 1); cm.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 1.7; H['cur'].append(cm.node_tree.nodes['Principled BSDF'].inputs['Emission Strength']); bl.mesh('cu', Vv, Fv, None, True, cm)
-        for sx in (-1, 1): B('fr', (.11, .12, h), (x + sx * w / 2, y - .10, zc), wood); 
-        for zz, tt in ((-h / 2, .13), (h / 2, .13), (h * .20, .07)): B('fr', (w, .12, tt), (x, y - .10, zc + zz), wood)
+        for sx in (-1, 1): B('fr', (.11, .12, h + .13), (x + sx * w / 2, y - .10, zc), wood); 
+        for zz, tt in ((-h / 2, .13), (h / 2, .13), (h * .20, .07)): B('fr', (w - .11, .115, tt), (x, y - .10, zc + zz), wood)
         for sx in (0,): B('fr', (.075, .11, h), (x + sx, y - .10, zc), wood)
         for sx in (-1, 1): B('sur', (.26, .22, h + .3), (x + sx * (w / 2 + .20), y - .10, zc + .05), trim, .025)
         B('sill', (w + .85, .46, .15), (x, y - .22, zc - h / 2 - .12), trim, .03); B('ss', (w + .75, .40, .13), (x, y - .23, zc - h / 2 + .02), snow, .05)

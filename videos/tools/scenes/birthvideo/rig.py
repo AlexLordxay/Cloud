@@ -31,3 +31,12 @@ def house_fov(t): return 58.0 - 11.0 * ease((t - 50.6) / 11.0)
 def house_look(t): u = ease((t - 50.6) / 11.0); return HL + np.array([0, 0, -.95]) * u
 def win(t): return sm((t - 51.15) / .75)
 def flash(t): return math.exp(-((t - 51.42) / .17) ** 2) + .35 * math.exp(-max(0, t - 51.42) / .9) * sm((t - 51.18) / .5)
+# денний фінал: після спалаху камера їде над снігом до самого вікна (t — шкала сцени «будинок»)
+DOL = (51.5, 59.65, np.array([0.0, 16.6, 6.35]), WINP + np.array([0, 0, -.42]), 44.0)
+def dolly(t):
+    a, b, P1, L1, f1 = DOL; x = min(1.0, max(0.0, (t - a) / (b - a))); q = x * x * (3 - 2 * x); q = q * .75 + (1 - (1 - x) ** 3) * x * .25; o = HO + (P1 - HO) * np.array([q, q, q ** 1.15]); l = HL + (L1 - HL) * min(1.0, q * 1.25) ** 1.0; return o, l, 58.0 + (f1 - 58.0) * q
+def _dk(n=9):      # ключові точки: рівні кроки за масштабом вікна в кадрі
+    T = np.linspace(DOL[0], DOL[1], 400); m = np.array([-math.log(np.linalg.norm(WINP - dolly(t)[0]) * math.tan(math.radians(dolly(t)[2]) / 2)) for t in T]); return [float(np.interp(q, m, T)) for q in np.linspace(m[0], m[-1], n)]
+DKEYS = _dk()
+KL = [k for k in range(9) if os.path.exists(f"work/birthvideo/exr/dkey/room_{k}.exr")] or list(range(9))      # ключові точки, які пораховано
+def roomk(t): return 2.9 * max(win(t), sm((t - 51.3) / .5)) + 5.0 * flash(t)      # яскравість кімнати в готовому кадрі
