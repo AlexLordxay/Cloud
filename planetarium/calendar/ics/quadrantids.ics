@@ -5,11 +5,11 @@ CALSCALE:GREGORIAN
 METHOD:PUBLISH
 BEGIN:VEVENT
 UID:quadrantids@nebozvid.com.ua
-DTSTAMP:20261213T001320Z
-DTSTART:20270103T173000Z
-DTEND:20270103T203000Z
+DTSTAMP:20261228T091623Z
+DTSTART:20270104T023000Z
+DTEND:20270104T043000Z
 SUMMARY:Квадрантиди — Небозвід
-DESCRIPTION:3 січня\, увечері. Пік триває лише кілька годин. Радіант біля ручки Великого Ковша ще низько на північному сході\, тож метеорів буде менше\, ніж у таблицях\, але дивіться саме цього вечора. *У ідеальних умовах.\n\nnebozvid.com.ua/calendar/#quadrantids
+DESCRIPTION:ніч 3 → 4 січня. Пік триває лише кілька годин. Радіант біля ручки Великого Ковша під ранок підіймається високо на сході\, а небо ще темне. Час піку може зсунутися на 2–3 години. *У ідеальних умовах\; насправді — кілька десятків під темним небом.\n\nnebozvid.com.ua/calendar/#quadrantids
 URL:https://nebozvid.com.ua/calendar/#quadrantids
 BEGIN:VALARM
 ACTION:DISPLAY
