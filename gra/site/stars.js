@@ -65,7 +65,7 @@ function starRules(dt, s0) {
     if (z < -170) continue; [q.x, q.y] = starPos(q); if (!q.met && z > (q.k === "t" ? -56 - q.s + q.sp[0].s : -66)) meet(q, q.k === "t" ? z + q.s - q.sp[0].s : z);
     if (q.k === "g") for (const r of q.rk) { const a = r.orb + G.t * 1.05, d = 2.4 + .3 * Math.sin(G.t * 1.6); r.x = q.x + d * Math.cos(a); r.y = q.y + d * Math.sin(a); }
     if (q.k === "i") { if (!q.free) { if (q.ice.hit) { q.free = true; q.T = 0; burst(q.cx, q.cy, 60, 0xbfe8ff, 15, z); SND.play("frost"); pop("Лід розколото! Лови зорю", 0, 12, true); } else if (z >= 0) lostStar(q); continue; } q.T += dt; const k = smooth(q.T / 1.1); q.x = mix(q.cx, clamp(q.px + (q.cx > q.px ? -1.6 : 1.6), -4.2, 4.2), k); q.y = mix(q.cy, clamp(q.py, -3, 3), k); }
-    if (q.k === "t") { for (const p of q.sp) if (!p.got && p.s > s0 - 1 && p.s <= G.s + 1 && Math.hypot(p.x - G.x, p.y - G.y) < 1.9) { p.got = true; q.c = (q.c || 0) + 1; burst(p.x, p.y, 14, 0x9fd0ff, 8); SND.play("ping", { semi: [0, 3, 5, 7, 10, 12, 15][q.c - 1] || 15, vol: 1.1 }); if (q.c === needT(q)) pop(`${q.name}! Лови зорю`, 0, 12, true); } if ((q.c || 0) < needT(q)) { if (z >= 0) lostStar(q); continue; } }
+    if (q.k === "t") { for (const p of q.sp) if (!p.got && p.s > s0 - 1 && p.s <= G.s + 1 && Math.hypot(p.x - G.x, p.y - G.y) < 1.9) { p.got = true; q.c = (q.c || 0) + 1; burst(p.x, p.y, 14, 0x9fd0ff, 8); SND.play("ping", { step: q.c, vol: 1.3 }); if (q.c === needT(q)) pop(`${q.name}! Лови зорю`, 0, 12, true); } if ((q.c || 0) < needT(q)) { if (z >= 0) lostStar(q); continue; } }
     if (q.s > s0 - 1 && q.s <= G.s + 1 && Math.hypot(q.x - G.x, q.y - G.y) < (q.k === "g" ? 1.35 : 1.75)) catchStar(q); else if (z > 2) lostStar(q);
   }
 }

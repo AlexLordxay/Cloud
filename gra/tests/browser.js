@@ -1,6 +1,6 @@
 // сервер, браузер і шрифти для перевірок гри
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
-const D = path.resolve(__dirname, '../site'), SC = process.env.SHOTS || require('os').tmpdir(), THREE_DIR = process.env.THREE, FONTS_DIR = process.env.FONTS || '';      // THREE — тека three@0.147.0/package, FONTS — node_modules/@fontsource, SHOTS — куди класти знімки
+const D = process.env.SITE || path.resolve(__dirname, '../site'), SC = process.env.SHOTS || require('os').tmpdir(), THREE_DIR = process.env.THREE, FONTS_DIR = process.env.FONTS || '';      // THREE — тека three@0.147.0/package, FONTS — node_modules/@fontsource, SHOTS — куди класти знімки
 const TY = { '.html': 'text/html', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.json': 'application/json' };
 exports.SC = SC;
 // справжні шрифти сайту з локальних пакетів
