@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Політ зорі — гра Небозводу</title>
-<meta name="claude:search" content="A 3D arcade game in Ukrainian: steer a glowing orb of light with one finger from Neptune to Earth, blast rocks with a flash, build combos, survive wind, ice walls, lightning, a giant asteroid boss and a dust storm, then spend stardust on upgrades and trail colours. An endless-runner style space flight.">
+<meta name="claude:search" content="A 3D arcade space game in Ukrainian: fly with one finger from Neptune or from the Sun to Earth, blast rocks, build combos, survive wind, frost, lightning, plasma loops, acid clouds and a giant asteroid, slingshot around black holes and dive into wormholes. Unlock heroes, buy upgrades with stardust and collect science facts. An endless-runner style flight.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="description" content="Проведи світло від Нептуна до Землі: збирай зоряний пил, оминай каміння й розганяйся біля планет.">
 <meta name="theme-color" content="#04060c">
@@ -20,7 +20,7 @@ button.alt,a.btn{background:rgba(20,27,46,.8);color:var(--ink);border:1px solid 
 :focus-visible{outline:3px solid var(--ice);outline-offset:3px}
 button:disabled{opacity:.55}
 .logo{font:italic 700 26px/1 Cormorant,Georgia,serif;background:linear-gradient(90deg,#f3b964,#ee9d86 50%,#9cc2ff);-webkit-background-clip:text;background-clip:text;color:transparent;padding:2px 4px}
-#hud{position:fixed;inset:0;pointer-events:none;padding:calc(12px + env(safe-area-inset-top)) 16px 16px;opacity:0;transition:opacity .4s}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:2;padding:calc(12px + env(safe-area-inset-top)) 16px 16px;opacity:0;transition:opacity .4s}
 #hud.on{opacity:1}#hud::before{content:"";position:absolute;inset:0 0 auto;height:230px;background:linear-gradient(rgba(4,6,12,.72),rgba(4,6,12,.45) 60%,transparent);z-index:-1}
 #route{position:relative;height:22px;margin:0 52px 0 0}
 #route::before{content:"";position:absolute;left:0;right:0;top:10px;height:2px;background:rgba(160,182,230,.28)}
@@ -33,7 +33,7 @@ button:disabled{opacity:.55}
 #mute{position:fixed;right:12px;top:calc(8px + env(safe-area-inset-top));width:44px;min-height:44px;padding:0;border-radius:22px;background:rgba(10,14,26,.6);color:var(--ink);z-index:5}
 #mute svg{width:22px;height:22px}
 #mute.off .w{display:none}#mute:not(.off) .x{display:none}
-#card{position:absolute;left:16px;right:16px;top:calc(92px + env(safe-area-inset-top));text-align:center;opacity:0;transition:opacity .5s;text-shadow:0 2px 14px #000,0 0 4px #000}
+#card{position:absolute;left:16px;right:16px;top:calc(122px + env(safe-area-inset-top));text-align:center;opacity:0;transition:opacity .5s;text-shadow:0 2px 14px #000,0 0 4px #000}
 #card.on{opacity:1}
 #card b.n{font-size:clamp(26px,7vw,40px);display:block;color:var(--sun)}
 #card p{margin:8px auto 0;max-width:25em;font-weight:500}
@@ -42,7 +42,7 @@ button:disabled{opacity:.55}
 .scr .logo{position:absolute;top:calc(18px + env(safe-area-inset-top));font-size:32px}
 .scr h1{font-size:clamp(34px,10vw,60px)}.scr h2{font-size:clamp(28px,8vw,46px)}
 .scr p{margin:0;max-width:27em;color:#d5dcec}
-#end{justify-content:center;background:rgba(4,6,12,.72)}
+#end{justify-content:safe center;overflow-y:auto;touch-action:pan-y;padding-top:calc(64px + env(safe-area-inset-top));background:rgba(4,6,12,.72)}
 .nums{display:flex;gap:26px}.nums div{font-size:15px;color:var(--mut)}.nums b{display:block;font:600 28px/1.2 Unbounded,sans-serif;color:var(--ink)}
 .btns{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
 #stars svg{width:42px;height:42px;display:block;margin:0 auto 4px;fill:#2a334b}#stars .on svg{fill:var(--sun)}
@@ -62,18 +62,29 @@ button:disabled{opacity:.55}
 #shop{justify-content:flex-start;background:rgba(4,6,12,.9);overflow-y:auto;touch-action:pan-y;padding-top:calc(24px + env(safe-area-inset-top))}#shop h2{margin-top:6px}
 #ups{width:min(100%,440px)}#ups>div{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:11px 0;border-top:1px solid rgba(160,182,230,.2)}#ups b{display:block}#ups span{font-size:14px;color:var(--mut)}
 .buy{min-height:44px;padding:0 16px;font-size:16px;flex:none;background:var(--sun);color:#1c1204}.buy:disabled{background:rgba(160,182,230,.16);color:var(--mut);opacity:1}
-#skins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(100%,440px)}.skin{background:rgba(20,27,46,.8);color:var(--ink);border:1px solid rgba(160,182,230,.25);padding:0 12px;font-size:15px;gap:9px;justify-content:flex-start;border-radius:14px;text-align:left;line-height:1.2}.skin i{width:18px;height:18px;border-radius:50%;flex:none}.skin.cur{border:2px solid var(--sun)}
+#skins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(100%,560px)}
+.skin{height:auto;min-height:0;flex-direction:column;justify-content:flex-start;gap:4px;padding:10px 8px 12px;border-radius:16px;background:rgba(20,27,46,.8);color:var(--ink);border:2px solid rgba(160,182,230,.18);line-height:1.25}
+.skin img{width:104px;height:104px;object-fit:contain;mix-blend-mode:screen}.skin b{font-size:16px}.skin span{font-size:14px;font-weight:400;color:var(--mut)}.skin em{font:600 15px Commissioner,sans-serif;color:var(--sun);margin-top:auto;padding-top:4px}.skin.cur{border-color:var(--sun)}
+@media(min-width:560px){#skins{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#shop details{width:min(100%,560px);text-align:left}#shop summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--ice)}#facts{margin:0;padding:0 0 0 18px;font-size:15px;color:#d5dcec}#facts li{margin:8px 0}
+#shop h3{margin:8px 0 0;font-size:17px}
+#ways{display:flex;gap:4px;background:rgba(20,27,46,.8);border-radius:26px;padding:4px}#ways button{min-height:44px;padding:0 16px;font-size:15px;background:none;color:var(--mut)}#ways .cur{background:rgba(243,185,100,.2);color:var(--sun)}
+.know{width:min(100%,420px);text-align:left;background:rgba(20,30,56,.82);border-radius:16px;padding:12px 16px 14px}.know div{display:flex;justify-content:space-between;color:var(--ice);font-weight:600;font-size:15px}.know p{margin:4px 0 0;color:#fff;font-size:16px;line-height:1.4}
+.fx{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:1}#frost{background-size:100% 100%;box-shadow:inset 0 0 120px 30px rgba(200,228,255,.55)}#heat{background:radial-gradient(ellipse at center,transparent 45%,rgba(255,110,20,.6) 115%)}#tint{background:radial-gradient(ellipse at center,transparent 30%,rgba(var(--c,8,2,20),.95) 95%)}
+#gauge{display:none;position:absolute;left:18%;right:18%;top:calc(80px + env(safe-area-inset-top));height:10px;border-radius:5px;background:linear-gradient(90deg,#5fa8ff,#bcd8ff 35%,#8fe0a0 50%,#ffd68c 65%,#ff5a2a)}#gauge::after{content:"";position:absolute;left:var(--v,50%);top:-5px;width:6px;height:20px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 8px #000}#deg{position:absolute;left:0;right:0;top:14px;text-align:center;font-weight:600;font-size:15px;text-shadow:0 1px 6px #000}
 #msg{min-height:1.4em;color:var(--ice);font-size:15px}
 @media (max-height:560px){#card{top:64px}.scr{gap:8px;padding-bottom:16px}.scr h1{font-size:32px}.scr .logo{display:none}}
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="Гра: політ кулі світла крізь Сонячну систему"></canvas>
+<div class="fx" id="heat"></div><div class="fx" id="tint"></div><div class="fx" id="frost"></div>
 <div id="flash"></div>
 <div id="hud">
   <div id="route"><div id="done"></div><div id="me"></div></div>
   <div id="row"><span>Світло</span><div id="bar"><span></span></div><span id="dust">✦ 0</span><span id="mul"></span></div>
   <div id="boss"><span></span></div>
+  <div id="gauge"><div id="deg"></div></div>
   <div id="card" aria-live="polite"><b class="n"></b><p class="do"></p><p class="f"></p></div>
 </div>
 <button id="fl" aria-label="Спалах"><b id="cn">1</b>Спалах</button>
@@ -81,7 +92,8 @@ button:disabled{opacity:.55}
 <div class="scr on" id="start">
   <div class="logo">Небозвід</div>
   <h1>Політ зорі</h1>
-  <p>Проведи світло від Нептуна до Землі. Веди пальцем по екрану і тисни «Спалах», щоб розбивати каміння. На комп'ютері: мишка й клік.</p>
+  <p id="lede"></p>
+  <div id="ways" role="group" aria-label="Маршрут"></div>
   <ul id="goals"></ul>
   <div class="btns"><button class="main" id="go" disabled>Завантаження…</button><button class="alt" id="toShop">Майстерня&nbsp;<span class="bank" id="bank0"></span></button></div>
 </div>
@@ -91,18 +103,25 @@ button:disabled{opacity:.55}
   <p id="text"></p>
   <div id="stars"></div>
   <div class="nums"><div><b id="nD"></b>пилу</div><div><b id="nK"></b>серія</div><div><b id="nR"></b>розбито</div></div>
+  <div class="know"><div><span>Чи знаєш ти?</span><span id="factN"></span></div><p id="fact"></p></div>
   <div id="msg" role="status"></div>
-  <div class="btns"><button class="main" id="again">Ще раз</button><button class="alt" id="toShop2">Майстерня</button><button class="alt" id="share">Поділитися</button></div>
+  <div class="btns"><button class="main" id="again">Ще раз</button><button class="alt" id="toShop2">Майстерня</button><button class="alt" id="share">Поділитися</button><button class="alt" id="toHome">Маршрути</button></div>
 </div>
 <div class="scr" id="shop">
   <h2>Майстерня</h2>
   <p>Твій пил: <b class="bank" id="bank"></b></p>
-  <div id="ups"></div>
-  <p>Колір хвоста</p>
+  <h3>Герої</h3>
   <div id="skins"></div>
+  <h3>Покращення</h3>
+  <div id="ups"></div>
+  <details><summary id="album"></summary><ul id="facts"></ul></details>
   <button class="alt" id="close">Назад</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="data.js"></script>
+<script src="sound.js"></script>
+<script src="scene.js"></script>
+<script src="things.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
