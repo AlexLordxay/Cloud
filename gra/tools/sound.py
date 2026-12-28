@@ -1,5 +1,5 @@
 # Музика й звуки гри «Політ зорі» — усе синтезовано тут, без семплів і чужих мелодій.
-#   python3 scenes/gra/sound.py            -> gra/site/snd/*.mp3, snd.json
+#   python3 gra/tools/sound.py [sfx]       -> gra/site/snd/*.mp3, snd.json (sfx — лише звуки подій)
 # Смак автора (MUSIC.md): орган у дусі «Інтерстеллара», «годинник» вісімками по три, хвилі динаміки; без басового дрону й барабанів.
 # Музика — шари однакової довжини, які звучать разом: figure (годинник), chords (акорди), melody (мелодія), danger (тривога).
 import json, math, os, subprocess, sys
@@ -117,67 +117,123 @@ def danger():
 
 
 # ---------------------------------------------------------------- звуки подій
+# Два роди. Ноти трьох інструментів (p — щипок, b — дзвіночок, o — орган): гра сама складає з них короткі мелодії в акорді, що звучить тієї миті.
+# Фактури без висоти: повітря, каміння, грім, лід. Усе в стерео, з м'яким початком і без шипіння вгорі.
 T = lambda d: np.arange(int(d * SR)) / SR
-N = lambda d: rng.standard_normal(int(d * SR))
 env = lambda t, a, k: np.clip(t / a, 0, 1) * np.exp(-t * k)
-IRS = hall(1.7, 7500, 9)[:, 0]; IRL = hall(3.2, 6000, 10)[:, 0]
+up = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))
+IRS, IRM, IRL = hall(1.3, 5200, 9), hall(2.1, 5600, 11), hall(3.2, 5200, 10)
+two = lambda y: y if y.ndim == 2 else np.stack([y, y], 1)
 
 
-def sweep(x, f0, f1, q=.5):
-    """шум крізь фільтр, що ковзає"""
-    n = len(x); o = np.zeros(n); lo = bp = 0.; f = 2 * np.sin(np.pi * np.minimum(f0 * (f1 / f0) ** (np.arange(n) / n), 9000) / SR)
-    for i in range(n): lo += f[i] * bp; hp = x[i] - lo - q * bp; bp += f[i] * hp; o[i] = bp
-    return o
+def room(y, wet, ir, tail):
+    """стереозала: сухий звук і відлуння, плавний кінець"""
+    y = two(y); n = len(y) + int(tail * SR); m = 1 << int(np.ceil(np.log2(n + len(ir)))); w = np.fft.irfft(np.fft.rfft(y, m, axis=0) * np.fft.rfft(ir, m, axis=0), m, axis=0)[:n]
+    o = np.zeros((n, 2)); o[:len(y)] = y; o += w * wet; k = int(min(.5, tail * .6) * SR); o[-k:] *= np.linspace(1, 0, k)[:, None] ** 1.6; return o
 
 
-def room(y, wet, ir=IRS, tail=.9):
-    n = len(y) + int(tail * SR); m = 1 << int(np.ceil(np.log2(n + len(ir)))); w = np.fft.irfft(np.fft.rfft(y, m) * np.fft.rfft(ir, m), m)[:n]; o = np.zeros(n); o[:len(y)] = y; o += w * wet
-    k = int(.25 * SR); o[-k:] *= np.linspace(1, 0, k) ** 1.5; return o
+def noise(n, tilt=.5):
+    """два канали шуму зі спадом угору: tilt .5 — рожевий, 1 — бурий"""
+    f = np.fft.rfftfreq(n, 1 / SR); f[0] = f[1]; k = (f / 200) ** -tilt * (f > 25); return np.stack([np.fft.irfft(np.fft.rfft(rng.standard_normal(n)) * k, n) for _ in range(2)], 1)
 
 
-def glass(f, d, k=5): t = T(d); return sum(a * np.sin(2 * np.pi * f * m * t + m) * np.exp(-t * k * (1 + .5 * i)) for i, (m, a) in enumerate(((1, 1), (2.32, .5), (4.25, .28), (6.63, .12)))) * np.clip(t / .0015, 0, 1)
-def add(n, *p):
-    o = np.zeros(int(n * SR))
-    for y, t, g in p: i = int(t * SR); y = y[:len(o) - i]; o[i:i + len(y)] += y * g
-    return o
-def debris(d, n, f0, f1):
-    o = np.zeros(int(d * SR))
+def air(d, fc, w=.7, tilt=.5):
+    """повітря: смуга шуму, центр якої плавно ходить за fc(t) — без свисту різкого фільтра"""
+    n = int(d * SR); t = np.arange(n) / SR; x = np.fft.rfft(noise(n, tilt), axis=0); f = np.log2(np.maximum(np.fft.rfftfreq(n, 1 / SR), 20)); c = np.log2(fc(t)); o = np.zeros((n, 2))
+    for j in np.arange(np.log2(50), np.log2(9000), .5): o += np.fft.irfft(x * np.exp(-((f - j) / .42) ** 2)[:, None], n, axis=0) * np.exp(-((j - c) / w) ** 2)[:, None]
+    return o / np.sqrt((o ** 2).mean())
+
+
+def thump(d, f0, f1, k, fall=14):
+    """м'який поштовх: тон, що осідає; обертони роблять його чутним і в маленькому динаміку телефона"""
+    t = T(d); p = 2 * np.pi * (f1 * t + (f0 - f1) * (1 - np.exp(-t * fall)) / fall); return (np.sin(p) + .5 * np.sin(2 * p) * np.exp(-t * 3) + .3 * np.sin(3 * p) * np.exp(-t * 7) + .14 * np.sin(5 * p) * np.exp(-t * 14)) * np.clip(t / .006, 0, 1) * np.exp(-t * k) * .7
+
+
+def grain(f, k, ratios=(1, 1.52, 2.31, 3.47)):
+    """камінець: кілька згасних тонів, як у справжнього удару каменя об камінь"""
+    t = T(min(.5, 6 / k)); return sum(rng.uniform(.3, 1) / (i + 1) * np.sin(2 * np.pi * f * r * rng.uniform(.97, 1.03) * t) * np.exp(-t * k * (1 + .6 * i)) for i, r in enumerate(ratios) if f * r < 9000) * np.clip(t / .0012, 0, 1)
+
+
+def scatter(d, n, f, k, dens=1.8, g=lambda u: 1 - .75 * u):
+    """розсип зерен по часу й між вухами"""
+    o = np.zeros((int(d * SR), 2))
     for _ in range(n):
-        t0 = d * .8 * rng.random() ** 1.8; k = rng.uniform(.015, .05); g = filt(N(k * 3), rng.uniform(f0, f1), 'highpass' if rng.random() < .3 else 'lowpass') * np.exp(-T(k * 3) / k * 2.5); i = int(t0 * SR); g = g[:len(o) - i]; o[i:i + len(g)] += g * rng.uniform(.2, 1) * (1 - t0 / d)
+        u = rng.random() ** dens; y = grain(f(), k() if callable(k) else k); i = int(u * .85 * d * SR); y = y[:len(o) - i]; a = (rng.uniform(-.8, .8) + 1) * math.pi / 4; o[i:i + len(y)] += np.outer(y, (math.cos(a), math.sin(a))) * g(u) * rng.uniform(.3, 1)
     return o
-org = lambda ms, d, at=.02, rel=.8, r=PRINC: sum(np.pad(pipe(m, d, r, at, rel, .05, .08), (0, 0)) for m in ms)
+
+
+def mix(d, *p):
+    o = np.zeros((int(d * SR), 2))
+    for y, t, g in p: i = int(t * SR); y = two(y)[:len(o) - i]; o[i:i + len(y)] += y * g
+    return o
+
+
+def pluck(m):
+    """щипок між арфою й калімбою: м'який, теплий, верхи гаснуть першими"""
+    d = 1.5; t = T(d); f = hz(m); o = np.zeros((len(t), 2))
+    for ch, dt in ((0, -.0006), (1, .0007)):
+        for h in range(1, 9):
+            fr = f * h * (1 + dt) * math.sqrt(1 + .00012 * h * h)
+            if fr < 9000: o[:, ch] += abs(math.sin(math.pi * h * .29)) / h ** 1.75 * np.sin(2 * np.pi * fr * t + h * .7 * ch) * np.exp(-t * (2.6 + .55 * (h - 1) ** 1.25) * (f / 440) ** .45)
+    o += two(np.sin(2 * np.pi * f * 4.02 * t) * np.exp(-t * 26) * .05) if f * 4 < 9000 else 0
+    k = filt(noise(int(.03 * SR)), min(2200, f * 3), 'lowpass') * np.exp(-T(.03) / .006)[:, None] * .02; o[:len(k)] += k; return room(o * np.clip(t / .0035, 0, 1)[:, None], .30, IRM, .35)
+
+
+def bell(m):
+    """дзвіночок: чистий тон, легке скло зверху, довге світле відлуння"""
+    d = 1.9; t = T(d); f = hz(m); o = np.zeros((len(t), 2)); q = (f / 880) ** .35
+    for ch, dt in ((0, -.0005), (1, .0006)):
+        for r, a, k in ((1, 1, 1.9), (2.0, .20, 3.0), (3.01, .11, 5.2), (4.18, .045, 8.5)):
+            if f * r < 9500: o[:, ch] += a * np.sin(2 * np.pi * f * r * (1 + dt) * t + r * ch) * np.exp(-t * k * q)
+    return room(o * up(t / .006)[:, None], .55, IRL, .5)
+
+
+def organ(m):
+    """коротке дихання органа: флейтові труби, плавний вступ"""
+    y = np.stack([pipe(m, .42, FLUTE, .09, .95, .025, .08) for _ in range(2)], 1); return room(y, .75, IRL, .7)
+
+
+PITCH = dict(p=range(55, 96, 5), b=range(65, 106, 5), o=range(50, 86, 5)); PEN = (0, 2, 4, 7, 9)
 
 
 def sfx():
-    S = {}; t = T
-    S['ping'] = room(add(.55, (celesta(81, .55), 0, .8), (glass(1760, .3, 14), 0, .10)), .30, tail=.5)
-    S['near'] = room(sweep(N(.26), 700, 3600, .35) * np.sin(np.pi * np.linspace(0, 1, int(.26 * SR))) ** 1.5, .35, tail=.4)
-    w = sweep(N(.62), 260, 5200, .3) * np.clip(t(.62) / .05, 0, 1) * np.exp(-t(.62) * 3.4); S['flash'] = room(add(.95, (w, 0, .8), (org((69, 76, 81), .12, .01, .6), .02, .10), (celesta(93, .8), .06, .25), (celesta(100, .7), .12, .16), (np.sin(2 * np.pi * (70 * t(.3) + 40 * (1 - np.exp(-t(.3) * 18)) / 18 * 3)) * env(t(.3), .003, 11), 0, .55)), .5, IRL)
-    S['smash'] = room(add(.9, (filt(N(.09), 2600, 'lowpass') * env(t(.09), .001, 45), 0, 1.0), (debris(.85, 34, 900, 5200), .01, .7), (np.sin(2 * np.pi * (62 * t(.3) + 50 * (1 - np.exp(-t(.3) * 30)) / 30 * 2)) * env(t(.3), .002, 13), 0, .7)), .45)
-    S['hit'] = room(add(1.0, (np.sin(2 * np.pi * (48 * t(.5) + 80 * (1 - np.exp(-t(.5) * 22)) / 22 * 1.6)) * env(t(.5), .002, 7), 0, 1.0), (filt(N(.2), 1500, 'lowpass') * env(t(.2), .001, 24), 0, .8), (glass(392, .9, 4) + glass(370, .9, 4), .03, .16), (glass(294, .8, 5), .16, .16)), .5)
-    S['bonus'] = room(add(1.0, *[(celesta(m, .9), i * .07, .5) for i, m in enumerate((69, 72, 76, 81, 84))], (org((69, 76), .3, .05, .5, FLUTE), .0, .10)), .5, IRL)
-    S['gem'] = room(add(.9, (glass(2093, .8, 6), 0, .5), (glass(2637, .8, 6), .06, .42), (glass(3136, .7, 7), .12, .34), (glass(4186, .6, 8), .19, .22)), .55, IRL)
-    S['gate'] = room(add(1.0, (sweep(N(.7), 300, 2600, .4) * np.sin(np.pi * np.linspace(0, 1, int(.7 * SR)) ** .7), 0, .5), (org((69, 76, 81), .35, .10, .5, FLUTE), .04, .26), (celesta(88, .8), .1, .25)), .55, IRL)
-    S['shield'] = room(add(1.0, (glass(523, 1.0, 4), 0, .6), (glass(784, 1.0, 4.4), .01, .4), (sweep(N(.4), 3000, 500, .3) * env(t(.4), .01, 8), 0, .3)), .6, IRL)
-    c = np.where(rng.random(int(.95 * SR)) < .004 + .02 * np.linspace(0, 1, int(.95 * SR)) ** 2, rng.uniform(-1, 1, int(.95 * SR)), 0); S['warn'] = room(filt(c, [1800, 7000], 'bandpass') * 4 * np.linspace(.2, 1, len(c)) + .05 * np.sin(2 * np.pi * (500 * t(.95) + 600 * t(.95) ** 2)) * np.linspace(0, 1, len(c)) ** 2, .25, tail=.25)
-    d = 1.7; S['thunder'] = room(add(d, (filt(N(.12), 5200, 'lowpass') * env(t(.12), .001, 30), 0, 1.3), (debris(.5, 40, 2000, 8000), .02, .8), (filt(N(d), 260, 'lowpass') * env(t(d), .02, 2.4) * (1 + .6 * np.sin(2 * np.pi * 7 * t(d) + 3 * np.sin(9 * t(d)))), .03, 2.6)), .5, IRL)
-    S['bosshit'] = room(add(1.2, (np.sin(2 * np.pi * (40 * t(.7) + 70 * (1 - np.exp(-t(.7) * 16)) / 16 * 2)) * env(t(.7), .002, 5), 0, 1.1), (filt(N(.25), 1900, 'lowpass') * env(t(.25), .001, 16), 0, 1.0), (debris(1.1, 40, 500, 3000), .02, .9)), .6, IRL)
-    d = 2.6; S['bossdie'] = room(add(d, (filt(N(d), 700, 'lowpass') * env(t(d), .004, 1.9), 0, 1.6), (np.sin(2 * np.pi * (34 * t(1.6) + 90 * (1 - np.exp(-t(1.6) * 9)) / 9 * 1.6)) * env(t(1.6), .003, 2.4), 0, 1.0), (debris(d, 120, 500, 5000), .02, 1.1), (org((60, 64, 67, 72, 79), .9, .5, 1.1), .25, .10), *[(celesta(m, 1.5), .5 + i * .09, .28) for i, m in enumerate((72, 76, 79, 84, 88, 91))]), .6, IRL, 1.2)
-    d = 2.4; x = t(d); S['hole'] = room(add(d, (sweep(N(d), 2600, 90, .3) * np.clip(x / 1.3, 0, 1) ** 2 * np.exp(-np.maximum(0, x - 1.3) * 3), 0, .8), (np.sin(2 * np.pi * np.cumsum(330 * 2 ** (-x * 1.7)) / SR) * np.clip(x / .2, 0, 1) * np.exp(-x * .9), 0, .45), (np.sin(2 * np.pi * np.cumsum(494 * 2 ** (-x * 1.72)) / SR) * np.clip(x / .3, 0, 1) * np.exp(-x), 0, .3)), .7, IRL, 1.0)
-    d = 2.2; x = t(d); g = sum(np.sin(2 * np.pi * np.cumsum(hz(m) * 2 ** (x * .5 + .012 * np.sin(2 * np.pi * (3 + i) * x))) / SR) for i, m in enumerate((57, 64, 69, 76))); S['worm'] = room(add(d + .4, (g * np.sin(np.pi * np.clip(x / d, 0, 1)) ** 1.2, 0, .16), (sweep(N(d), 300, 6500, .35) * np.sin(np.pi * x / d) ** 2, 0, .45), *[(celesta(76 + (i * 5) % 24, .9), .2 + i * .11, .16) for i in range(16)]), .8, IRL, 1.2)
-    S['gust'] = room(sweep(N(1.5), 240, 620, .5) * np.sin(np.pi * np.linspace(0, 1, int(1.5 * SR))) ** 2, .3, tail=.4)
-    S['jet'] = room(sweep(N(1.0), 500, 2400, .4) * np.sin(np.pi * np.linspace(0, 1, SR) ** .6) ** 1.5, .4, tail=.4)
-    S['frost'] = room(add(.9, *[(glass(rng.uniform(2200, 5200), .3, 16), .05 + .7 * rng.random(), rng.uniform(.1, .35)) for _ in range(16)]), .5)
-    S['zone'] = room(add(1.6, (celesta(76, 1.5), 0, .5), (celesta(81, 1.5), .16, .5), (org((57, 64, 69), .5, .12, .9, FLUTE), 0, .16)), .7, IRL)
-    S['mul'] = room(add(.9, (celesta(81, .8), 0, .4), (celesta(84, .8), .06, .4), (celesta(88, .8), .12, .45), (celesta(93, .8), .18, .4)), .55, IRL)
-    S['lose'] = room(add(2.8, *[(org((m,), .55, .06, 1.0), i * .42, .26) for i, m in enumerate((72, 69, 65, 64))], (org((57, 60, 64), .9, .3, 1.0, FLUTE), 1.2, .15)), .8, IRL, 1.2)
-    S['win'] = room(add(4.2, *[(org(v, .75 if i < 2 else 1.7, .12, .9), i * .72, .115) for i, v in enumerate(((57, 60, 65, 69), (55, 59, 62, 67, 71), (57, 61, 64, 69, 73, 76)))], *[(celesta(m, 1.6), 1.44 + i * .10, .36) for i, m in enumerate((81, 85, 88, 93, 97, 100))]), .8, IRL, 1.4)
-    S['click'] = room(add(.12, (glass(1318, .12, 40), 0, .5), (filt(N(.02), 3000, 'lowpass') * env(t(.02), .001, 200), 0, .4)), .2, tail=.2)
-    S['buy'] = room(add(1.0, *[(glass(f, .7, 8), i * .06, .3) for i, f in enumerate((1318, 1760, 2093, 2637, 3520))], (org((69, 73, 76), .25, .04, .6, FLUTE), .1, .12)), .55, IRL)
+    S = {}
+    for k, f in (('p', pluck), ('b', bell), ('o', organ)):
+        for m in PITCH[k]: S[f'{k}{m}'] = f(m)
+    lg = lambda a, b: math.exp(rng.uniform(math.log(a), math.log(b))); pen = lambda a, b: hz(rng.choice([m for m in range(a, b) if m % 12 in PEN]))
+    # повз вухо: наближається, минає, віддаляється
+    for i, q in enumerate((-1, 1)):
+        d = .55; t = T(d); y = air(d, lambda t: 420 * 2 ** (1.7 * np.exp(-((t - .17) / .11) ** 2)), .55) * (np.exp(-((t - .19) / np.where(t < .19, .075, .13)) ** 2))[:, None]; p = np.clip((t - .19) / .2, -1, 1) * .55 * q; S[f'near{i}'] = room(y * np.stack([np.sqrt(.5 - p / 2), np.sqrt(.5 + p / 2)], 1), .25, IRS, .35)
+    # спалах: м'який поштовх і тепла хвиля повітря назовні
+    d = 1.15; t = T(d); S['bloom'] = room(mix(d, (air(d, lambda t: 260 + 2300 * up(t / .13) * np.exp(-np.maximum(0, t - .13) * 2.6), .8) * (np.clip(t / .014, 0, 1) * np.exp(-t * 4.2))[:, None], 0, .55), (thump(.55, 190, 88, 7, 12), 0, .8)), .42, IRM, .8)
+    # каміння: камінці замість шуму
+    for i in range(3):
+        d = .85; S[f'smash{i}'] = room(mix(d, (scatter(.05, 5, lambda: lg(260, 700), 55, 1), 0, .8), (scatter(d, 26, lambda: lg(420, 2400), lambda: rng.uniform(45, 120)), .012, .75), (thump(.3, 210 - 18 * i, 105, 15, 20), 0, .6), (filt(noise(int(.16 * SR)), 1400, 'lowpass') * env(T(.16), .003, 26)[:, None], 0, .16)), .26, IRS, .45)
+    d = .75; t = T(d); S['hit'] = room(mix(d, (thump(d, 220, 82, 6.5, 13), 0, .9), (filt(noise(int(.3 * SR)), 900, 'lowpass') * env(T(.3), .004, 13)[:, None], 0, .30), (scatter(.35, 7, lambda: lg(240, 800), 50), .01, .35)), .32, IRM, .6)
+    d = 1.1; S['bosshit'] = room(mix(d, (thump(d, 180, 73, 4.6, 11), 0, .9), (scatter(d, 34, lambda: lg(200, 1300), lambda: rng.uniform(28, 80)), .015, .8), (filt(noise(int(.3 * SR)), 800, 'lowpass') * env(T(.3), .004, 13)[:, None], 0, .22)), .42, IRM, .8)
+    d = 2.6; t = T(d); S['bossdie'] = room(mix(d, (thump(2.0, 170, 65, 2.4, 7), 0, .8), (air(d, lambda t: 260 + 900 * np.exp(-t * 2.2), .9, .6) * (up(t / .02) * np.exp(-t * 1.7))[:, None], 0, .34), (scatter(d, 110, lambda: lg(220, 2200), lambda: rng.uniform(30, 90), 1.5), .02, .7), (scatter(2.2, 30, lambda: pen(88, 106), lambda: rng.uniform(5, 9), 1.0), .35, .10)), .5, IRL, 1.0)
+    # грім: далекий розкотистий, без сухого тріску
+    d = 2.3; t = T(d); r = np.interp(t, np.linspace(0, d, 16), np.r_[1, rng.uniform(.25, 1, 15)]); S['thunder'] = room(mix(d, (air(d, lambda t: 190 + 800 * np.exp(-t * 5), .85, .65) * (up(t / .012) * np.exp(-t * 1.75) * r)[:, None], 0, .8), (scatter(.35, 16, lambda: lg(500, 2200), lambda: rng.uniform(50, 110), 1.6), 0, .30), (thump(1.0, 150, 70, 3.8, 8), 0, .6)), .45, IRL, .8)
+    # іскріння перед блискавкою: зернятка частішають
+    d = .95; S['crackle'] = room(scatter(d, 60, lambda: lg(900, 3200), lambda: rng.uniform(90, 200), .55, lambda u: .15 + .85 * u), .22, IRS, .35)
+    d = 1.9; t = T(d); S['gust'] = room(air(d, lambda t: 300 + 260 * np.sin(np.pi * t / d) ** 2 + 60 * np.sin(2 * np.pi * 1.7 * t), .6, .7) * (np.sin(np.pi * t / d) ** 2 * (1 + .25 * np.sin(2 * np.pi * 2.3 * t)))[:, None], .3, IRM, .4)
+    d = 1.15; t = T(d); S['jet'] = room(air(d, lambda t: 380 + 900 * np.sin(np.pi * (t / d) ** .6) ** 2, .7, .6) * (np.sin(np.pi * (t / d) ** .55) ** 1.6)[:, None], .32, IRM, .5)
+    d = 1.0; t = T(d); a = np.sin(np.pi * (t / d) ** .62) ** 1.8; p = np.linspace(-.5, .5, len(t)); S['pass'] = room(air(d, lambda t: 320 * 2 ** (2.1 * np.sin(np.pi * (t / d) ** .62)), .6) * np.stack([np.sqrt(.5 - p / 2), np.sqrt(.5 + p / 2)], 1) * a[:, None], .4, IRM, .6)
+    # лід і зоряний пил: зернятка лише з нот, що пасують до музики
+    S['ice'] = room(mix(1.0, (scatter(1.0, 22, lambda: pen(91, 109), lambda: rng.uniform(16, 34), 1.2), 0, .6), (scatter(.3, 9, lambda: lg(900, 2600), 70), 0, .5)), .4, IRM, .6)
+    S['shimmer'] = room(scatter(1.5, 34, lambda: pen(88, 108), lambda: rng.uniform(5, 11), 1.1), .7, IRL, .9)
+    d = 2.6; t = T(d); gl = 2 ** (-np.clip(t / d, 0, 1) ** 1.3 * 2.1); v = sum(a * np.sin(2 * np.pi * np.cumsum(f * gl * (1 + .004 * np.sin(2 * np.pi * (3 + i) * t))) / SR) for i, (f, a) in enumerate(((hz(69), .5), (hz(64), .4), (hz(57), .5)))); S['hole'] = room(mix(d, (air(d, lambda t: 1300 * 2 ** (-t / d * 3.6), .7, .7) * (up(t / 1.3) * np.exp(-np.maximum(0, t - 1.4) * 2.4))[:, None], 0, .55), (v * up(t / .5) * np.exp(-t * .9), 0, .35)), .6, IRL, .9)
+    d = 2.5; t = T(d); S['worm'] = room(mix(d, (air(d, lambda t: 260 * 2 ** (3.4 * t / d), .7) * (np.sin(np.pi * (t / d) ** 1.4) ** 2)[:, None], 0, .5), (scatter(d, 40, lambda: pen(76, 104), lambda: rng.uniform(5, 10), .7, lambda u: .3 + .7 * u), 0, .32)), .6, IRL, .9)
     return S
 
 
-LEVEL = dict(ping=.42, near=.40, flash=.80, smash=.80, hit=.95, bonus=.62, gem=.60, gate=.62, shield=.70, warn=.42, thunder=.95, bosshit=.95, bossdie=1.0, hole=.90, worm=.75, gust=.50, jet=.60, frost=.45, zone=.55, mul=.55, lose=.75, win=.85, click=.40, buy=.60)
+# гучність на слух: найгучніші 60 мс зі зважуванням за чутливістю вуха (крива A), у децибелах
+LEVEL = dict(p=-23, b=-24, o=-24, near=-25, bloom=-19, smash=-20, hit=-19, bosshit=-18, bossdie=-15, thunder=-18, crackle=-29, gust=-30, jet=-25, **{'pass': -24}, ice=-26, shimmer=-31, hole=-21, worm=-22)
+
+
+def loud(y):
+    n = len(y); f = np.maximum(np.fft.rfftfreq(n, 1 / SR), 1); A = 1.2589 * 12194 ** 2 * f ** 4 / ((f ** 2 + 20.6 ** 2) * np.sqrt((f ** 2 + 107.7 ** 2) * (f ** 2 + 737.9 ** 2)) * (f ** 2 + 12194 ** 2)); A *= f ** 2 / (f ** 2 + 190 ** 2); w = np.fft.irfft(np.fft.rfft(y, axis=0) * A[:, None], n, axis=0)      # і без низів, яких телефон не грає
+    k = int(.06 * SR); e = np.convolve((w ** 2).mean(1), np.ones(k) / k, 'valid'); return 10 * math.log10(e.max() + 1e-12)
 
 
 def mp3(name, x, rate):
@@ -193,8 +249,9 @@ if __name__ == '__main__':
         mp3(name, np.concatenate([x[-k:], x, x[:k]]), '96k'); print(name, 'пік', round(float(pk), 2), 'шов', round(float(np.abs(x[0] - x[-1]).max()), 4))
     J.update(pre=PRE, loop=L / SR)
     if not only or 'sfx' in only:
-        S = sfx(); o = [np.zeros(int(.05 * SR)), np.r_[np.ones(12) * .95, np.zeros(int(.3 * SR))]]; pos = sum(map(len, o)); J['sfx'] = {}      # на 0,05 с — мітка: за нею гра звіряє зсув кодека
+        S = sfx(); mark = np.zeros((int(.35 * SR), 2)); mark[int(.05 * SR):int(.05 * SR) + 12] = .95; o = [mark]; pos = len(mark); J['sfx'] = {}; J['notes'] = {k: list(v) for k, v in PITCH.items()}      # на 0,05 с — мітка: за нею гра звіряє зсув кодека
         for n, y in S.items():
-            y = y / np.abs(y).max() * LEVEL[n] * .9; J['sfx'][n] = [round(pos / SR - .05, 4), round(len(y) / SR, 3)]; o += [y, np.zeros(int(.12 * SR))]; pos += len(y) + int(.12 * SR)
+            i = n.rstrip('0123456789'); y = filt(y, 32, 'highpass'); y = y * 10 ** ((LEVEL[i] - loud(y)) / 20); pk = np.abs(y).max(); y = np.tanh(y / .8) * .8 if pk > .8 else y; J['sfx'][n] = [round(pos / SR - .05, 4), round(len(y) / SR, 3)]; o += [y, np.zeros((int(.12 * SR), 2))]; pos += len(y) + int(.12 * SR)
+            if len(sys.argv) > 2: f = np.fft.rfftfreq(len(y), 1 / SR); q = (np.abs(np.fft.rfft(y.mean(1))) ** 2); print(f'{n:9} {len(y) / SR:.2f} с  пік {pk:.2f}  центр {(f * q).sum() / q.sum():5.0f} Гц  вище 5 кГц {q[f > 5000].sum() / q.sum() * 100:4.1f}%')
         x = np.concatenate(o); mp3('sfx', x, '112k'); print('sfx', round(len(x) / SR, 1), 'с', len(S))
     json.dump(J, open(meta, 'w')); print({f: os.path.getsize(os.path.join(OUT, f)) // 1024 for f in sorted(os.listdir(OUT))})

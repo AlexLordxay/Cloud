@@ -28,27 +28,30 @@ const TR = 4.7, tunC = (e, s) => { const p = e.path(s); return [p[0] * .72, p[1]
 function placeEvents(T) {
   const { plan, zs, dust, rock, guards, bub, hole, worm, ship, stn, path, mk, stone, endless } = T, ev = [], prb = [], cap = [], spots = [], busy = [], l = plan.mode === "lvl" ? LEVELS[plan.lvl] : null;
   for (const h of ship) busy.push([h.s - 10, h.s + 292]); for (const h of hole) busy.push([h.s - 95, h.s + 30]); for (const h of worm) busy.push([h.s - LEG * .64, h.s + 30]); for (const h of stn) busy.push([h.s - 20, h.s + 26]);
-  const fits = (z, p, q) => p > z.a + 20 && q < Math.min(END - 36, z.a + LEG - 6) && !busy.some(b => p < b[1] && q > b[0]), quiet = l && ["loops", "fronts", "gates", "rings", "worm", "sling", "gems"].includes(l.a);
+  const fits = (z, p, q) => p > z.a + 20 && q < Math.min(END - 36, z.a + LEG - 6) && !busy.some(b => p < b[1] && q > b[0]), quiet = l && ["loops", "fronts", "gates", "rings", "worm", "sling", "gems", "guard"].includes(l.a);
+  if (l && l.a === "guard") guardRocks(T);
+  if (l && l.a === "rescue") for (const z of zs) for (const u of [.1, .52]) { const s = z.a + LEG * u; if (fits(z, s - 6, s + 262)) { prb.push({ s, id: l.prb, e: s + 262 }); busy.push([s - 10, s + 275]); } }
   // зонди: у подорожі два на розділ, на рівнях і хвилях — інколи; ще не врятовані трапляються частіше
   const cand = mixed(zs.filter(z => !z.boss && PROBES.some(p => p.z.includes(z.id)))); let left = plan.mode === "trip" ? 2 : 1;
   const old = z => PROBES.some(p => p.z.includes(z.id) && !sv.probes.includes(p.id)) ? 0 : 1; cand.sort((x, y) => old(x) - old(y));
-  for (const z of cand) { if (!left) break; if (l && (quiet || plan.lvl < 1) || plan.mode !== "trip" && Math.random() > (old(z) ? .3 : .75)) { left--; continue; } for (const u of [.1, .3, .5]) { const s = z.a + LEG * u; if (fits(z, s - 6, s + 262)) { const p = pick(PROBES.filter(p => p.z.includes(z.id))); prb.push({ s, id: p.id, e: s + 262 }); busy.push([s - 10, s + 275]); left--; break; } } }
+  for (const z of cand) { if (!left) break; if (l && (quiet || plan.lvl < 1 || l.a === "rescue" || AIM[l.a].run) || plan.mode !== "trip" && Math.random() > (old(z) ? .3 : .75)) { left--; continue; } for (const u of [.1, .3, .5]) { const s = z.a + LEG * u; if (fits(z, s - 6, s + 262)) { const p = pick(PROBES.filter(p => p.z.includes(z.id))); prb.push({ s, id: p.id, e: s + 262 }); busy.push([s - 10, s + 275]); left--; break; } } }
   zs.forEach(z => {
-    const bad = z.mut.some(m => ["fronts", "loops", "holes"].includes(m)); let kinds = quiet || bad || z.boss ? [] : EVZ[z.id] || []; if (l && plan.lvl < 2) kinds = kinds.filter(k => k === "com"); if (z.mut.some(m => ["drift", "fall", "shrink", "storm"].includes(m))) kinds = kinds.filter(k => k !== "tun");
-    let n = LEG >= 700 ? 3 : 2; const bag = mixed(kinds).sort((x, y) => (x === T.last) - (y === T.last));
+    const bad = z.mut.some(m => ["fronts", "loops", "holes"].includes(m)); let kinds = quiet || bad || z.boss ? [] : EVZ[z.id] || []; if (l && plan.lvl < 2) kinds = kinds.filter(k => k === "com"); if (l && l.a === "race") kinds = kinds.filter(k => k === "met" || k === "com"); if (z.mut.some(m => ["drift", "fall", "shrink", "storm"].includes(m))) kinds = kinds.filter(k => k !== "tun");
+    let n = LEG >= 700 ? 3 : 2; const own = l && l.ev && l.ev[i0(z)]; if (own) kinds = own === "com" ? ["com", "com"] : [own]; const bag = mixed(kinds).sort((x, y) => (x === T.last) - (y === T.last));
     for (const u of mixed(LEG >= 700 ? [.1, .28, .46, .62, .78] : [.12, .32, .52, .7])) { if (!n || !bag.length) break; const k = bag.find(k => { const s = z.a + LEG * u; return fits(z, s - 16, s + EVT[k].len + 8); }); if (!k) continue; bag.splice(bag.indexOf(k), 1); T.last = k; n--; const s = z.a + LEG * u, e = { s, k, e: s + EVT[k].len, path, h: rnd(0, 6), q: k === "com" ? 1 : pick([-1, 1]) }; ev.push(e); busy.push([s - 18, e.e + 30]); BUILD[k](e, T); }
     // золота доріжка: впритул до каміння, пил утричі дорожчий
     if (z.boss || quiet && l.a !== "gems" || ["moon", "saturn", "sgr", "pulsar", "sun", "proxima", "helio"].includes(z.id) || bad || l && plan.lvl < 1) return;
-    let g = LEG >= 700 ? 2 : 1; if (Math.random() < .5) g++; for (let j = 0; j < 12 && g; j++) { const s = z.a + rnd(50, LEG - 80); if (!fits(z, s - 4, s + 36)) continue; g--; busy.push([s - 22, s + 60]); spots.push([s + 39, ...goldLine(s, T)]); }
+    let g = LEG >= 700 ? 2 : 1; if (Math.random() < .5) g++; if (l && l.a === "gold") g = 5; for (let j = 0; j < 12 && g; j++) { const s = z.a + rnd(50, LEG - 80); if (!fits(z, s - 4, s + 36)) continue; g--; busy.push([s - 22, s + 60]); spots.push([s + 39, ...goldLine(s, T)]); }
   });
   for (const e of ev) if (e.k === "tun") spots.push([e.e - 9, ...tunC(e, e.e - 9)]);
   // капсула — раз на два-три польоти, лише там, де треба постаратися
   if (spots.length && !(l && plan.lvl < 1) && Math.random() < (plan.mode === "trip" ? .6 : l ? .36 : .11 * zs.length)) { const [s, x, y] = pick(spots); cap.push({ s, x, y, t: randT() }); }
   const near = (o, a, b) => o.s > a && o.s < b;
-  return { ev, prb, cap, keep(o) {      // що прибрати з дороги, щоб подія була чесною
+  return { ev, prb, cap, busy, keep(o) {      // що прибрати з дороги, щоб подія була чесною
     if (cap.some(c => Math.abs(c.s - o.s) < 5 && Math.hypot(c.x - o.x, c.y - o.y) < (o.r || 1) + 1.7)) return false; if (o.evt) return true; for (const e of ev) { if (e.k === "tun" && near(o, e.s - 18, e.e + 10)) return false; if (e.k === "wre" && near(o, e.s - 6, e.e)) return !!o.far; if (!o.far && near(o, e.e, e.e + 24)) return false; if (e.k === "com" && !o.far && near(o, e.s + 84, e.e)) return Math.random() < .25; }
     if (!o.far && prb.some(p => near(o, p.s - 5, p.e)) && (o.wall || Math.random() > .3)) return false; return true; } };
 }
+const i0 = z => z.i;
 function goldLine(s, T) {
   const p0 = T.path(s + 14), q = p0[0] > 0 ? -1 : 1, dx = q * rnd(2.5, 3.2), dy = rnd(-.9, .9), at1 = v => { const p = T.path(v); return [clamp(p[0] + dx, -4.5, 4.5), clamp(p[1] + dy, -3.4, 3.4)]; };
   for (let i = 0; i < 9; i++) { const [x, y] = at1(s + i * 3.8); T.dust.push({ s: s + i * 3.8, x, y, g: 1 }); }
@@ -122,17 +125,17 @@ const heatM = new T3.Mesh(new T3.PlaneGeometry(6, 6), shader({ h: { value: 0 }, 
 const bowM = new T3.Mesh(new T3.LatheGeometry(Array.from({ length: 22 }, (_, i) => new T3.Vector2(2.5 * Math.sqrt(i / 21), -2.1 + 5.6 * i / 21)), 48).rotateX(H), shader({}, "void main(){float n=fb(vec2(sin(u.x*6.2832)*3.,cos(u.x*6.2832)*3.+u.y*2.6-t*7.));float s=smoothstep(.42,.8,fb(vec2(floor(u.x*46.)*1.7,u.y*3.-t*9.)));float e=pow(1.-u.y,1.3);gl_FragColor=vec4((vec3(.30,.60,1.)*(.25+n)+vec3(.8,.92,1.)*s*.8)*e*k,1.);}", { blending: T3.AdditiveBlending })); bowM.visible = false; bowM.renderOrder = 4; S.add(bowM);
 
 /* ---------- правила подій ---------- */
-const comNeed = () => 4 * (26 - 5 * card1("chain")), tell = (k, c) => { sv.told2 = sv.told2 || {}; if (sv.told2[k]) return pop(EVT[k].n + "!", G.x, G.y - 2.6, true); sv.told2[k] = 1; card(EVT[k].n, EVT[k].a, EVT[k].f); };
+const comNeed = () => 4 * (26 - 5 * card1("chain")) * G.cq, tell = (k, c) => { sv.told2 = sv.told2 || {}; if (sv.told2[k]) return pop(EVT[k].n + "!", G.x, G.y - 2.6, true); sv.told2[k] = 1; card(EVT[k].n, EVT[k].a, EVT[k].f); };
 function comet() { const T = perk("auro") ? 6.6 : 4.6; G.star = Math.max(G.star, T); G.com = T; G.boost = Math.max(G.boost, 1.6); G.comets++; st1("comets"); pop("Комета! Пробивай каміння", G.x, G.y + 2.2, true); burst(G.x, G.y, 60, 0x9fd0ff, 15); G.shake = .6; SND.play("flash", { semi: -4, vol: 1.1 }); SND.play("gate", { semi: 9 }); }
 function evRules(dt, s0) {
   // розжарення: з ×5 герой стає кометою, а далі — знову через кожні 100 пилинок поспіль
-  if (G.chain < 20) G.nextCom = comNeed(); if (G.chain >= G.nextCom) { G.nextCom = G.chain + 100; comet(); } G.com = Math.max(0, G.com - dt);
+  if (G.chain < 20 * G.cq) G.nextCom = comNeed(); if (G.chain >= G.nextCom) { G.nextCom = G.chain + 100 * G.cq; comet(); } G.com = Math.max(0, G.com - dt);
   for (const e of W.ev) { if (!e.on && G.s >= e.s - 12 && G.s < e.e) { e.on = true; e.tch = G.tch; G.ev = e; tell(e.k); SND.play("zone", { vol: .7, semi: 3 }); if (e.k !== "tun") SND.play("gust", { semi: e.k === "com" ? -6 : 0 }); else SND.play("worm", { vol: .35, semi: -5 }); }
-    if (e.on && !e.done && G.s >= e.e) { e.done = true; st1("ev_" + e.k); const ok = G.tch === e.tch, v = gain(ok ? 12 : 5); heal(ok ? 10 : 3); if (ok) { G.evOk++; st1("evOk"); if (e.k === "tun") G.tunOk++; } pop((ok ? "Чисто пройдено! +" : "Пройдено +") + v, G.x, G.y + 2.2, true); SND.play("bonus", { semi: ok ? 4 : 0 }); } }
+    if (e.on && !e.done && G.s >= e.e) { e.done = true; st1("ev_" + e.k); const ok = G.tch === e.tch, v = gain(ok ? 12 : 5); heal(ok ? 10 : 3); if (e.k === "tun") G.tunN++; if (ok) { G.evOk++; st1("evOk"); G.evc[e.k] = (G.evc[e.k] || 0) + 1; if (e.k === "tun") G.tunOk++; } pop((ok ? "Чисто пройдено! +" : "Пройдено +") + v, G.x, G.y + 2.2, true); SND.play("bonus", { semi: ok ? 4 : 0 }); } }
   // стіни тунелю
   G.cave = 0; for (const e of W.ev) if (e.k === "tun" && G.s > e.s - 36 && G.s < e.e + 34) { G.cave = smooth((G.s - e.s + 34) / 28) * (1 - smooth((G.s - e.e - 9) / 24)); if (G.s < e.s || G.s > e.e) continue; const [cx, cy] = tunC(e, G.s), dx = G.x - cx, dy = G.y - cy, d = Math.hypot(dx, dy) || 1, m = TR - 1.25; if (d > m) { const k = (m - .1) / d; G.x = cx + dx * k; G.y = cy + dy * k; G.tx = cx + dx * (m - .7) / d; G.ty = cy + dy * (m - .7) / d; hurt(12, "Стіна!"); } }
   // зонд, що втратив зв'язок: летіти поруч, поки сигнал не відновиться
-  for (const q of W.prb) if (!q.got && G.s >= q.s) { q.got = true; const p = PROBES.find(p => p.id === q.id); G.prb = { id: q.id, p: 0, t: 11.5, c: 0, h: rnd(0, 6), z: -80, x: 0, y: 2, fly: 0, n: 0 }; card(`Зонд «${p.n}» мовчить`, "Лети поруч, щоб повернути зв'язок", sv.probes.includes(p.id) ? "Уже є в твоїй колекції" : "Новий для твоєї колекції"); SND.play("warn", { semi: 5 }); }
+  for (const q of W.prb) if (!q.got && G.s >= q.s) { q.got = true; const lr = lvNow(); if (lr && lr.a === "rescue" && G.probes >= lr.k) continue; const p = PROBES.find(p => p.id === q.id); G.prb = { id: q.id, p: 0, t: 11.5, c: 0, h: rnd(0, 6), z: -80, x: 0, y: 2, fly: 0, n: 0 }; card(`Зонд «${p.n}» мовчить`, "Лети поруч, щоб повернути зв'язок", sv.probes.includes(p.id) ? "Уже є в твоїй колекції" : "Новий для твоєї колекції"); SND.play("warn", { semi: 5 }); }
   const Q = G.prb; if (Q) {
     Q.c += dt; if (Q.fly) { Q.fly += dt; if (Q.fly > 2.4) G.prb = null; return; }
     Q.t -= dt; const lost = Q.t <= 0; Q.z = mix(Q.z, lost ? -170 : -4.2, 1 - Math.exp(-dt * (lost ? 1.6 : 1.5))); Q.x = Math.sin(Q.c * .8 + Q.h) * 2.7; Q.y = .3 + Math.sin(Q.c * .95 + Q.h * 2) * 1.4; const d = Math.hypot(Q.x - G.x, Q.y - G.y), on = !lost && Q.z > -16 && d < 2.35; Q.on = on;
