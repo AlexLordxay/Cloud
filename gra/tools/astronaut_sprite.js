@@ -1,8 +1,8 @@
-// Космонавт Небозводу зі спини для гри «Політ зорі»: 16 кадрів вільного польоту на прозорому тлі -> planetarium/gra/tex/astro.webp
-//   NODE_PATH=$(npm root -g) node scenes/gra/astronaut_sprite.js <тека з three@0.147.0/package>
+// Космонавт Небозводу зі спини для гри «Політ зорі»: 16 кадрів вільного польоту на прозорому тлі -> gra/site/tex/astro.webp
+//   NODE_PATH=$(npm root -g) node gra/tools/astronaut_sprite.js <тека з three@0.147.0/package>
 // Вигляд космонавта (astronaut-v1) не змінюємо — лише знімаємо.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
-const TOOLS = path.resolve(__dirname, '../..'), OUT = path.resolve(TOOLS, '../../planetarium/gra/tex/astro.webp'), THREE_DIR = path.resolve(process.argv[2]);
+const TOOLS = path.resolve(__dirname, '../../videos/tools'), OUT = path.resolve(__dirname, '../site/tex/astro.webp'), THREE_DIR = path.resolve(process.argv[2]);
 (async () => {
   const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] }), p = await br.newPage();
   p.on('pageerror', e => console.log('ERR', e.message));

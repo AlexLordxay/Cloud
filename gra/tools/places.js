@@ -1,7 +1,7 @@
-// Краєвиди для головного меню гри «Політ зорі»: знімаємо самі місця гри без героя й написів -> planetarium/gra/tex/places.webp (5 × 5 клітинок 400 × 240)
-// і капсули -> tex/capsule.webp (3 × 200).   NODE_PATH=$(npm root -g) node scenes/gra/places.js <тека з three@0.147.0/package> [файл для перегляду .png]
+// Краєвиди для головного меню гри «Політ зорі»: знімаємо самі місця гри без героя й написів -> gra/site/tex/places.webp (5 × 5 клітинок 400 × 240)
+// і капсули -> tex/capsule.webp (3 × 200).   NODE_PATH=$(npm root -g) node gra/tools/places.js <тека з three@0.147.0/package> [файл для перегляду .png]
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), http = require('http');
-const D = path.resolve(__dirname, '../../../../planetarium/gra'), THREE_DIR = path.resolve(process.argv[2]);
+const D = path.resolve(__dirname, '../site'), THREE_DIR = path.resolve(process.argv[2]);
 // місце: [відстань від початку, зсув камери вбік, угору, поворот ліво-право, поворот угору-вниз]
 const AT = { neptune: [110], uranus: [110], saturn: [96], jupiter: [100], belt: [205], mars: [112], moon: [118], earth: [70], sun: [170], mercury: [118], venus: [96], comet: [120], pluto: [112], kuiper: [205], helio: [152], proxima: [130], orion: [170], rogue: [120], pulsar: [150], sgr: [330], met: [0], tun: [0], wre: [0], com: [0] };
 (async () => {

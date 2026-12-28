@@ -1,7 +1,7 @@
-// Зображення 44 медалей гри «Політ зорі»: метал, емаль і рельєфний символ, освітлені студійним світлом -> planetarium/gra/tex/medals.webp
-//   NODE_PATH=$(npm root -g) node scenes/gra/medals.js <тека з three@0.147.0/package>
+// Зображення 44 медалей гри «Політ зорі»: метал, емаль і рельєфний символ, освітлені студійним світлом -> gra/site/tex/medals.webp
+//   NODE_PATH=$(npm root -g) node gra/tools/medals.js <тека з three@0.147.0/package>
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
-const D = path.resolve(__dirname, '../../../../planetarium/gra'), THREE_DIR = path.resolve(process.argv[2]);
+const D = path.resolve(__dirname, '../site'), THREE_DIR = path.resolve(process.argv[2]);
 (async () => {
   const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] }), p = await br.newPage(); p.on('pageerror', e => console.log('ERR', e.message));
   await p.setContent('<canvas id="c"></canvas>'); await p.addScriptTag({ path: THREE_DIR + '/build/three.min.js' }); await p.addScriptTag({ content: fs.readFileSync(D + '/data.js', 'utf8') + '\n' + fs.readFileSync(D + '/medals.js', 'utf8').replace('"use strict";', '') });
