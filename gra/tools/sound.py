@@ -1,5 +1,5 @@
 # Музика й звуки гри «Політ зорі» — усе синтезовано тут, без семплів і чужих мелодій.
-#   python3 scenes/gra/sound.py            -> planetarium/gra/snd/*.mp3, snd.json
+#   python3 scenes/gra/sound.py            -> gra/site/snd/*.mp3, snd.json
 # Смак автора (MUSIC.md): орган у дусі «Інтерстеллара», «годинник» вісімками по три, хвилі динаміки; без басового дрону й барабанів.
 # Музика — шари однакової довжини, які звучать разом: figure (годинник), chords (акорди), melody (мелодія), danger (тривога).
 import json, math, os, subprocess, sys
@@ -9,7 +9,7 @@ from scipy.signal import butter, sosfilt
 import imageio_ffmpeg
 
 SR = 44100
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../../planetarium/gra/snd')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../site/snd')
 FF = imageio_ffmpeg.get_ffmpeg_exe()
 rng = np.random.default_rng(7)
 hz = lambda m: 440 * 2 ** ((m - 69) / 12)

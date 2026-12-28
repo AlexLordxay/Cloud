@@ -1,7 +1,7 @@
-// Портрети героїв для майстерні гри «Політ зорі»: знімаємо самих героїв гри на чорному -> planetarium/gra/tex/skin_*.webp
-//   NODE_PATH=$(npm root -g) node scenes/gra/heroes.js <тека з three@0.147.0/package>
+// Портрети героїв для майстерні гри «Політ зорі»: знімаємо самих героїв гри на чорному -> gra/site/tex/skin_*.webp
+//   NODE_PATH=$(npm root -g) node gra/tools/heroes.js <тека з three@0.147.0/package>
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), http = require('http');
-const D = path.resolve(__dirname, '../../../../planetarium/gra'), THREE_DIR = path.resolve(process.argv[2]);
+const D = path.resolve(__dirname, '../site'), THREE_DIR = path.resolve(process.argv[2]);
 (async () => {
   const srv = http.createServer((q, r) => { const f = path.join(D, q.url === '/' ? 'index.html' : q.url.split('?')[0]); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0, '127.0.0.1'); await new Promise(r => srv.on('listening', r));
   const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] }), p = await br.newPage(); p.on('pageerror', e => console.log('ERR', e.message));

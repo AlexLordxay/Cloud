@@ -1,7 +1,7 @@
-// Портрети 12 метеоритів для колекції гри «Політ зорі» -> planetarium/gra/tex/mets.webp (6 × 2 клітинки по 200).
+// Портрети 12 метеоритів для колекції гри «Політ зорі» -> gra/site/tex/mets.webp (6 × 2 клітинки по 200).
 // Кожен — нерівний камінь із зрізом: кірка плавлення, хондри, металеві ламелі, олівін тощо. Це ілюстрації, а не фото.
-//   NODE_PATH=$(npm root -g) node scenes/gra/mets.js <тека з three@0.147.0/package> [файл для перегляду .png]
-const { chromium } = require('playwright'), fs = require('fs'), path = require('path'); const D = path.resolve(__dirname, '../../../../planetarium/gra'), T = path.resolve(process.argv[2]);
+//   NODE_PATH=$(npm root -g) node gra/tools/mets.js <тека з three@0.147.0/package> [файл для перегляду .png]
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'); const D = path.resolve(__dirname, '../site'), T = path.resolve(process.argv[2]);
 (async () => {
   const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] }), p = await br.newPage(); p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => { if (m.type() === 'error') console.log(m.text().slice(0, 900)); });
   await p.setContent('<canvas id=c></canvas>'); await p.addScriptTag({ path: T + '/build/three.min.js' });
