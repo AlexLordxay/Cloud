@@ -1,367 +1,438 @@
-// «Політ зорі» — гра Небозводу. Куля світла летить від Нептуна до Землі.
-// Гравець стоїть у z = 0, світ їде назустріч: предмет із координатою s видно в точці z = -(s - пройдено).
+// «Політ зорі» — гра Небозводу: траса, правила, екрани, крок гри.
+// Гравець стоїть у z = 0, світ їде назустріч: предмет із координатою s видно в точці z = s0 - s (s0 — скільки пройдено).
 "use strict";
-{
-const $ = id => document.getElementById(id), T3 = THREE, rnd = (a, b) => a + Math.random() * (b - a);
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k, smooth = x => (x = clamp(x, 0, 1), x * x * (3 - 2 * x));
-const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const LEG = 440, FX = 5, FY = 4.4;            // довжина однієї ділянки; межі польоту
-// Факти: NASA (сторінки планет, місії Voyager, Juno). Розміри, відстані й густота каміння — умовні, для гри.
-const ZN = [
-  { id: "neptune", n: "Нептун", r: 40, side: 1, tilt: .49, atm: 0x5b8cff, tint: 0xc4dcff, col: "#4f7dff", do: "Вітер! Тримай курс", f: "Тут найшвидші вітри Сонячної системи: понад 2000 км/год" },
-  { id: "uranus", n: "Уран", r: 40, side: -1, tilt: 1.71, atm: 0x9fe6ea, tint: 0x9fb9bd, col: "#9fe0e6", do: "Лови діаманти!", f: "Учені припускають, що в його надрах ідуть діамантові дощі" },
-  { id: "saturn", n: "Сатурн", r: 40, side: 1, tilt: .47, atm: 0xe8cf9a, col: "#e6cd98", do: "Крижані стіни. Шукай просвіт!", f: "Його кільця — здебільшого водяний лід" },
-  { id: "jupiter", n: "Юпітер", r: 54, side: -1, tilt: .05, atm: 0xe0b890, tint: 0xd2c8bc, col: "#d8a878", do: "Гроза! Тікай від світлих ліній", f: "Блискавки тут бувають потужніші за земні" },
-  { id: "belt", n: "Пояс астероїдів", col: "#b9a48e", do: "Велетень! Бий його спалахом", f: "Насправді тут майже порожньо, але ж не в грі" },
-  { id: "mars", n: "Марс", r: 36, side: 1, tilt: .44, atm: 0xff9a6a, col: "#e0683c", do: "Буря! Тримайся сліду з пилу", f: "Пилові бурі часом накривають тут усю планету" },
-  { id: "moon", n: "Місяць", r: 32, side: -1, tilt: .03, atm: 0, col: "#c9c9c9", do: "Розгін! Пролети крізь усі кільця", f: "Звідси світло летить до Землі лише 1,3 секунди" },
-  { id: "earth", n: "Земля", r: 70, side: 0, tilt: .41, atm: 0x6fb0ff, col: "#6fb0ff", do: "Останній ривок між супутниками!", f: "Навколо Землі кружляють тисячі уламків" } ];
-ZN.forEach((z, i) => { z.i = i; z.a = 90 + i * LEG; z.s = z.a + (i ? LEG * .5 : 110); }); const END = 90 + 8 * LEG - 40; ZN[7].s = END + 62; const PL = ZN.filter(z => z.r);
 
-/* ---------- сцена ---------- */
-const R = new T3.WebGLRenderer({ canvas: $("c"), antialias: true, powerPreference: "high-performance" });
-R.outputEncoding = T3.sRGBEncoding; R.toneMapping = T3.ACESFilmicToneMapping; R.toneMappingExposure = 1.12;
-const S = new T3.Scene(), cam = new T3.PerspectiveCamera(62, 1, .1, 1600); S.background = new T3.Color(0x03050b);
-const sun = new T3.DirectionalLight(0xfff1dc, 2.3); sun.position.set(.75, .75, .8); S.add(sun, new T3.AmbientLight(0x35425f, .42));
-const lamp = new T3.PointLight(0xffc070, 2.2, 26, 1.6); S.add(lamp);
-function size() {
-  const w = innerWidth, h = innerHeight; R.setPixelRatio(Math.min(devicePixelRatio || 1, q)); R.setSize(w, h, false); cam.aspect = w / h;
-  cam.fov = w < h ? 64 : 52; cam.updateProjectionMatrix();
-}
-let q = 2;                                     // якість: знижуємо, якщо телефон не встигає
-addEventListener("resize", size);
-
-const mgr = new T3.LoadingManager(), L = new T3.TextureLoader(mgr);
-const tex = (n, col = true) => { const t = L.load("tex/" + n); if (col) t.encoding = T3.sRGBEncoding; t.anisotropy = 4; return t; };
-function canvasTex(w, h, draw) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new T3.CanvasTexture(c); t.encoding = T3.sRGBEncoding; return t; }
-const glowT = canvasTex(128, 128, (g, w) => { const a = g.createRadialGradient(64, 64, 0, 64, 64, 64); a.addColorStop(0, "rgba(255,255,255,1)"); a.addColorStop(.18, "rgba(255,255,255,.55)"); a.addColorStop(.45, "rgba(255,255,255,.14)"); a.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = a; g.fillRect(0, 0, w, w); });
-
-// зорі й смуга Чумацького Шляху
-{
-  const n = 3200, P = new Float32Array(n * 3), C = new Float32Array(n * 3), k = new T3.Color();
-  for (let i = 0; i < n; i++) {
-    const band = i % 5 < 3, a = rnd(0, 6.283), z = band ? (Math.random() + Math.random() + Math.random() - 1.5) * .22 : rnd(-1, 1), r = Math.sqrt(1 - Math.min(.99, z * z));
-    const v = new T3.Vector3(r * Math.cos(a), r * Math.sin(a), z).applyEuler(new T3.Euler(.4, 1.15, 0)).multiplyScalar(900); P.set([v.x, v.y, v.z], i * 3);
-    k.setHSL(Math.random() < .6 ? .6 : .09, .5, .8).multiplyScalar(Math.pow(Math.random(), 2.4) * 1.6 + .16); C.set([k.r, k.g, k.b], i * 3);
-  }
-  const g = new T3.BufferGeometry(); g.setAttribute("position", new T3.BufferAttribute(P, 3)); g.setAttribute("color", new T3.BufferAttribute(C, 3));
-  S.add(new T3.Points(g, new T3.PointsMaterial({ size: 5.5, sizeAttenuation: false, vertexColors: true, map: glowT, transparent: true, blending: T3.AdditiveBlending, depthWrite: false })));
-  for (let i = 0; i < 26; i++) {
-    const a = rnd(0, 6.283), v = new T3.Vector3(Math.cos(a), Math.sin(a), rnd(-.1, .1)).applyEuler(new T3.Euler(.4, 1.15, 0)).multiplyScalar(880);
-    const s = new T3.Sprite(new T3.SpriteMaterial({ map: glowT, color: [0x5a4a78, 0x7a5a50, 0x35507e][i % 3], opacity: .3, transparent: true, blending: T3.AdditiveBlending, depthWrite: false, fog: false })); s.position.copy(v); s.scale.setScalar(rnd(260, 480)); S.add(s);
-  }
-}
-
-// планети
-const rim = (col, r) => new T3.Mesh(new T3.SphereGeometry(r * 1.045, 64, 48), new T3.ShaderMaterial({
-  uniforms: { c: { value: new T3.Color(col) }, l: { value: sun.position.clone().normalize() } }, transparent: true, depthWrite: false, blending: T3.AdditiveBlending, side: T3.BackSide,
-  vertexShader: "varying vec3 n,v,w;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);w=normalize(mat3(modelMatrix)*normal);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}",
-  fragmentShader: "uniform vec3 c,l;varying vec3 n,v,w;void main(){float e=clamp(-dot(n,v),0.,1.);float a=pow(smoothstep(0.,.42,e),1.6);float d=smoothstep(-.35,.6,dot(w,l));gl_FragColor=vec4(c*a*d*1.1,1.);}" }));
-for (const p of PL) {
-  const g = p.g = new T3.Group(), t = tex(p.id + ".jpg"), mat = new T3.MeshStandardMaterial({ map: t, roughness: p.id === "earth" ? .75 : 1, metalness: 0, color: p.tint || 0xffffff });
-  if (p.id === "moon" || p.id === "mars") { mat.bumpMap = t; mat.bumpScale = p.id === "moon" ? .5 : .3; }
-  p.m = new T3.Mesh(new T3.SphereGeometry(p.r, 96, 64), mat); const ax = new T3.Group(); ax.rotation.set(.25, 0, p.tilt * (p.side || 1)); ax.add(p.m); g.add(ax);
-  if (p.id === "earth") { p.m.rotation.y = -(31.2 + 90) * Math.PI / 180; ax.rotation.set(48.5 * Math.PI / 180, 0, 0);      // Україна — просто перед нами
-    p.cl = new T3.Mesh(new T3.SphereGeometry(p.r * 1.008, 96, 64), new T3.MeshStandardMaterial({ color: 0xffffff, alphaMap: tex("clouds.jpg", false), transparent: true, depthWrite: false, roughness: 1 })); ax.add(p.cl); }
-  if (p.id === "saturn") {
-    const a = p.r * 1.24, b = p.r * 2.27, rg = new T3.RingGeometry(a, b, 180, 1), P = rg.attributes.position, U = rg.attributes.uv;
-    for (let i = 0; i < P.count; i++) U.setXY(i, (Math.hypot(P.getX(i), P.getY(i)) - a) / (b - a), .5);
-    const r = new T3.Mesh(rg, new T3.MeshBasicMaterial({ map: tex("ring.png"), side: T3.DoubleSide, transparent: true, depthWrite: false, color: 0xd8cbb4 })); r.rotation.x = Math.PI / 2; ax.add(r); ax.rotation.x = .42;
-  }
-  if (p.atm) g.add(rim(p.atm, p.r));
-  g.position.set(p.side * (p.r + 12), p.side ? 12 : 0, 0); g.visible = false; S.add(g);
-}
-
-// куля з душею — кадри з відео «Твій політ до народження»
-const orbT = tex("orb.webp"); orbT.generateMipmaps = false; orbT.minFilter = T3.LinearFilter;
-const orb = new T3.Mesh(new T3.PlaneGeometry(1.9, 1.9), new T3.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: orbT }, f: { value: 0 }, k: { value: 1 } },
-  vertexShader: "varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-  fragmentShader: "uniform sampler2D t;uniform float f,k;varying vec2 u;vec4 s(float i){vec2 c=vec2(mod(i,4.),3.-floor(i/4.));return texture2D(t,(c+clamp(u,.004,.996))/4.);}void main(){vec4 a=mix(s(floor(f)),s(min(15.,floor(f)+1.)),fract(f));gl_FragColor=vec4(a.rgb*k*1.12,a.a);\n#include <encodings_fragment>\n}" })); orb.renderOrder = 5; S.add(orb);
-const spr = (col, o) => { const s = new T3.Sprite(new T3.SpriteMaterial({ map: glowT, color: col, opacity: o, transparent: true, blending: T3.AdditiveBlending, depthWrite: false, fog: false })); S.add(s); return s; };
-const halo = spr(0xff9a3c, .6);
-
-const SK = new T3.Color(1, 1, 1);                // колір хвоста з майстерні
-// хвіст із золотих ниток: тягнеться слідом за рухом
-const TN = 130, TS = 16, tp = new Float32Array(TN * (TS - 1) * 6), tc = new Float32Array(TN * (TS - 1) * 6), th = [], hist = Array.from({ length: TS }, () => [0, 0]);
-for (let i = 0; i < TN; i++) { const c = new T3.Color(i % 7 === 0 ? 0x9cc2ff : i % 3 ? 0xffb45a : 0xffe2a8); th.push({ a: rnd(0, 6.283), r: Math.sqrt(rnd(.12, 1)) * .78, w: rnd(-.5, .5), l: rnd(.55, 1.15), h: rnd(0, 6.283), c }); }
-const tg = new T3.BufferGeometry(); tg.setAttribute("position", new T3.BufferAttribute(tp, 3)); tg.setAttribute("color", new T3.BufferAttribute(tc, 3));
-const tail = new T3.LineSegments(tg, new T3.LineBasicMaterial({ vertexColors: true, transparent: true, blending: T3.AdditiveBlending, depthWrite: false, fog: false })); tail.frustumCulled = false; S.add(tail);
-function drawTail(t, boost) {
-  let o = 0; const len = .55 + boost * .25;
-  for (const h of th) for (let j = 0; j < TS - 1; j++) for (const e of [j, j + 1]) {
-    const k = e / (TS - 1), H = hist[e], a = h.a + k * h.w + t * .25, r = h.r * (1 - .3 * k) + .05 * Math.sin(h.h + k * 5 - t * 5) * k, b = Math.pow(1 - k, 1.7) * .5 * smooth(k * 9 + .25);
-    tp[o] = H[0] + r * Math.cos(a); tp[o + 1] = H[1] + r * Math.sin(a) - k * k * .4 * h.l; tp[o + 2] = -.45 + e * len * .62 * h.l; tc[o] = h.c.r * b * SK.r; tc[o + 1] = h.c.g * b * SK.g; tc[o + 2] = h.c.b * b * SK.b; o += 3;
-  }
-  tg.attributes.position.needsUpdate = tg.attributes.color.needsUpdate = true;
-}
-
-// каміння: чотири форми з нерівною поверхнею
-const RK = 4, RC = 100, rocks = [], geos = [], moonT = PL.find(p => p.id === "moon").m.material.map;
-for (let k = 0; k < RK; k++) {
-  const g = new T3.IcosahedronGeometry(1, 5), P = g.attributes.position, v = new T3.Vector3(), W = Array.from({ length: 9 }, () => [new T3.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), rnd(.35, .8), rnd(.08, .3)]), B = Array.from({ length: 6 }, () => [rnd(1.5, 6), rnd(1.5, 6), rnd(1.5, 6), rnd(0, 6)]);
-  for (let i = 0; i < P.count; i++) {
-    v.fromBufferAttribute(P, i).normalize(); let r = 1; B.forEach((b, j) => r += .085 / (1 + j * .35) * Math.sin(v.x * b[0] * (1 + j * .5) + b[3]) * Math.cos(v.y * b[1] * (1 + j * .5) + v.z * b[2]));
-    for (const [c, w, d] of W) { const a = v.angleTo(c) / w; if (a < 1.25) r += a < 1 ? -d * (1 - a * a) : d * .25 * (1 - Math.abs(a - 1.1) / .15) * (a < 1.25 ? 1 : 0); }
-    v.multiplyScalar(r); P.setXYZ(i, v.x, v.y * .82, v.z);
-  }
-  g.computeVertexNormals();
-  // спільні вершини мають спільну нормаль — без граней
-  { const N = g.attributes.normal, m = new Map(); for (let i = 0; i < P.count; i++) { const key = [P.getX(i), P.getY(i), P.getZ(i)].map(x => x.toFixed(3)).join(); const a = m.get(key) || [0, 0, 0]; a[0] += N.getX(i); a[1] += N.getY(i); a[2] += N.getZ(i); m.set(key, a); } for (let i = 0; i < P.count; i++) { const a = m.get([P.getX(i), P.getY(i), P.getZ(i)].map(x => x.toFixed(3)).join()), l = Math.hypot(...a) || 1; N.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); } }
-  geos.push(g); const im = new T3.InstancedMesh(g, new T3.MeshStandardMaterial({ map: moonT, bumpMap: moonT, bumpScale: .018, roughness: 1, color: 0xffffff }), RC); im.frustumCulled = false; im.count = 0; S.add(im); rocks.push(im);
-}
-
-// пил, іскри, смужки швидкості
-function cloud(n, sz) { const g = new T3.BufferGeometry(), p = new T3.BufferAttribute(new Float32Array(n * 3), 3), c = new T3.BufferAttribute(new Float32Array(n * 3), 3); g.setAttribute("position", p); g.setAttribute("color", c); const m = new T3.Points(g, new T3.PointsMaterial({ size: sz, map: glowT, vertexColors: true, transparent: true, blending: T3.AdditiveBlending, depthWrite: false, fog: false })); m.frustumCulled = false; S.add(m); return { p, c, n, m }; }
-const dustC = cloud(260, 2.3), dustK = cloud(260, .75), spark = cloud(320, .6), SP = Array.from({ length: 320 }, () => ({ l: 0 })); let spi = 0;
-function burst(x, y, n, col, v, z = 0) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.283), b = rnd(.3, 1) * v; Object.assign(SP[spi++ % 320], { x, y, z, vx: Math.cos(a) * b, vy: Math.sin(a) * b, vz: rnd(-3, 8), l: 1, c: col }); } }
-const SN = 90, sp = new Float32Array(SN * 6), st = Array.from({ length: SN }, () => ({ x: 0, y: 0, z: 9 })), sg = new T3.BufferGeometry(); sg.setAttribute("position", new T3.BufferAttribute(sp, 3));
-const streak = new T3.LineSegments(sg, new T3.LineBasicMaterial({ color: 0xb8c8ee, transparent: true, opacity: .3, blending: T3.AdditiveBlending, depthWrite: false })); streak.frustumCulled = false; S.add(streak);
-const gates = Array.from({ length: 6 }, () => { const g = new T3.Group(), m = c => new T3.MeshBasicMaterial({ color: c, transparent: true, blending: T3.AdditiveBlending, depthWrite: false }); g.add(new T3.Mesh(new T3.TorusGeometry(2.3, .1, 10, 90), m(0xb4d2ff))); for (let i = 0; i < 3; i++) { const t = new T3.Mesh(new T3.TorusGeometry(2.3 + rnd(-.14, .14), .025, 6, 90), m(i % 2 ? 0x6fa4ff : 0xffc46a)); t.rotation.set(rnd(-.14, .14), rnd(-.14, .14), 0); g.add(t); } const h = new T3.Sprite(new T3.SpriteMaterial({ map: glowT, color: 0x5b8cff, opacity: .5, transparent: true, blending: T3.AdditiveBlending, depthWrite: false, fog: false })); h.scale.setScalar(9); g.add(h); g.visible = false; S.add(g); return g; });
-
-/* ---------- нові предмети ---------- */
-for (const p of PL) p.g.traverse(o => { if (o.material) o.material.fog = false; });
-S.fog = new T3.Fog(0x7a3818, 400, 900); const BG0 = new T3.Color(0x03050b), BG1 = new T3.Color(0x3a1a0c);
-const add = (c, o = 1) => new T3.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: T3.AdditiveBlending, depthWrite: false, side: T3.DoubleSide, fog: false });
-// діаманти
-const gemG = new T3.CylinderGeometry(.42, .75, .34, 8, 1).toNonIndexed(); { const low = new T3.ConeGeometry(.75, .95, 8, 1).toNonIndexed(); low.rotateX(Math.PI); low.translate(0, -.645, 0); const a = gemG.attributes.position.array, b = low.attributes.position.array, c = new Float32Array(a.length + b.length); c.set(a); c.set(b, a.length); gemG.deleteAttribute("uv"); gemG.deleteAttribute("normal"); gemG.setAttribute("position", new T3.BufferAttribute(c, 3)); gemG.clearGroups(); gemG.computeVertexNormals(); }
-const gems = new T3.InstancedMesh(gemG, new T3.MeshStandardMaterial({ color: 0xcdf3ff, emissive: 0x3f9fd0, emissiveIntensity: .55, roughness: .08, metalness: .25, flatShading: true, fog: false }), 24); gems.frustumCulled = false; S.add(gems);
-const gemGlow = cloud(24, 3.6);
-// супутники: корпус у золотій фользі й дві сонячні панелі
-const satG = (() => { const P = [], N = [], C = []; const box = (w, h, d, x, y, z, c) => { const g = new T3.BoxGeometry(w, h, d).toNonIndexed(); g.translate(x, y, z); const k = new T3.Color(c); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) C.push(k.r, k.g, k.b); };
-  box(.8, 1.1, .8, 0, 0, 0, 0xd09a3a); box(.9, .12, .9, 0, .6, 0, 0xd8dce4); box(.5, .5, .1, 0, 0, .45, 0x8a93a5); for (const q of [-1, 1]) { box(.35, .08, .08, q * .55, 0, 0, 0xb0b6c2); for (let j = 0; j < 3; j++) { box(.56, .95, .05, q * (1.02 + j * .62), 0, 0, 0x16306e); box(.6, .03, .07, q * (1.02 + j * .62), 0, 0, 0xc8d2e6); } }
-  const g = new T3.BufferGeometry(); g.setAttribute("position", new T3.Float32BufferAttribute(P, 3)); g.setAttribute("normal", new T3.Float32BufferAttribute(N, 3)); g.setAttribute("color", new T3.Float32BufferAttribute(C, 3)); return g; })();
-const sats = new T3.InstancedMesh(satG, new T3.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: .45 }), 30); sats.frustumCulled = false; S.add(sats);
-// велетень
-const boss = new T3.Mesh(geos[2], new T3.MeshStandardMaterial({ map: moonT, bumpMap: moonT, bumpScale: .12, roughness: 1, color: 0xa08a78, emissive: 0xff4a12, emissiveMap: moonT, emissiveIntensity: 0, fog: false })); boss.visible = false; S.add(boss);
-// бонуси: кульки зі значками
-const icon = draw => canvasTex(128, 128, g => { const a = g.createRadialGradient(64, 64, 20, 64, 64, 62); a.addColorStop(0, "rgba(16,26,54,.9)"); a.addColorStop(.78, "rgba(24,40,84,.85)"); a.addColorStop(.86, "rgba(190,215,255,1)"); a.addColorStop(1, "rgba(120,170,255,0)"); g.fillStyle = a; g.fillRect(0, 0, 128, 128); g.lineCap = "butt"; g.lineJoin = "round"; draw(g); });
-const poly = (g, p, c) => { g.fillStyle = c; g.beginPath(); p.forEach(q => g.lineTo(...q)); g.closePath(); g.fill(); };
-const BT = { magnet: icon(g => { g.lineWidth = 15; g.strokeStyle = "#ff6a5a"; g.beginPath(); g.arc(64, 60, 21, Math.PI, 0, true); g.stroke(); g.beginPath(); g.moveTo(43, 61); g.lineTo(43, 46); g.moveTo(85, 61); g.lineTo(85, 46); g.stroke(); g.strokeStyle = "#fff"; g.beginPath(); g.moveTo(43, 46); g.lineTo(43, 35); g.moveTo(85, 46); g.lineTo(85, 35); g.stroke(); }),
-  shield: icon(g => poly(g, [[64, 30], [92, 40], [90, 66], [80, 84], [64, 97], [48, 84], [38, 66], [36, 40]], "#9cc2ff")),
-  star: icon(g => poly(g, Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 15 : 36; return [64 + r * Math.cos(a), 66 + r * Math.sin(a)]; }), "#ffd68c")),
-  bolt: icon(g => poly(g, [[72, 28], [42, 70], [61, 70], [54, 100], [86, 56], [67, 56]], "#ffd68c")) };
-const bubs = Array.from({ length: 6 }, () => { const s = new T3.Sprite(new T3.SpriteMaterial({ transparent: true, depthWrite: false, fog: false })); s.visible = false; S.add(s); return s; });
-// щит, хвиля спалаху, блискавки
-const shieldM = new T3.Mesh(new T3.RingGeometry(1.12, 1.19, 64), add(0x5f9cff, .8)); S.add(shieldM);
-const waves = Array.from({ length: 3 }, () => { const g = new T3.Group(); g.add(new T3.Mesh(new T3.TorusGeometry(1, .06, 8, 72), add(0xfff0c8)), new T3.Mesh(new T3.CircleGeometry(1, 48), add(0xffa040, .16))); g.visible = false; S.add(g); return { g, on: false }; });
-const bolts = Array.from({ length: 3 }, () => { const g = new T3.Group(), n = 26, b = new T3.PlaneGeometry(.22, 26, 1, n), w = new T3.Mesh(new T3.PlaneGeometry(3.4, 28), new T3.MeshBasicMaterial({ map: canvasTex(64, 4, c => { const a = c.createLinearGradient(0, 0, 64, 0); a.addColorStop(0, "rgba(255,255,255,0)"); a.addColorStop(.5, "rgba(255,255,255,1)"); a.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = a; c.fillRect(0, 0, 64, 4); }), color: 0x7fa6ff, transparent: true, blending: T3.AdditiveBlending, depthWrite: false, fog: false })), l = new T3.Mesh(b, add(0xf2f6ff)); g.add(w, l); g.visible = false; S.add(g); return { g, w, l, n, on: false }; });
-const storm = Array.from({ length: 22 }, () => { const s = new T3.Sprite(new T3.SpriteMaterial({ map: glowT, color: 0xb0592c, transparent: true, opacity: 0, depthWrite: false, fog: false })); s.scale.setScalar(rnd(12, 26)); s.position.set(rnd(-24, 24), rnd(-18, 18), rnd(-120, 0)); s.renderOrder = 2; S.add(s); return s; });
-
-/* ---------- майстерня й цілі: зберігаються в браузері гравця ---------- */
-const UP = [
-  { id: "light", n: "Більше світла", d: "Витримуєш більше ударів", c: [500, 1800, 4500] },
-  { id: "magnet", n: "Притягання", d: "Пил сам летить до кулі", c: [400, 1500, 4000] },
-  { id: "flash", n: "Спалах", d: "Заряджається швидше", c: [500, 2000, 5000] },
-  { id: "shield", n: "Щит на старті", d: "Перший удар не страшний", c: [1200] } ];
-const SKIN = [{ id: "gold", n: "Золото", c: 0, h: "#ffb45a", k: [1, 1, 1] }, { id: "ice", n: "Крига", c: 1500, h: "#7fb4ff", k: [.42, .9, 2.4] }, { id: "rose", n: "Захід сонця", c: 4000, h: "#ff7f9e", k: [1.1, .58, 1.5] }, { id: "aurora", n: "Полярне сяйво", c: 9000, h: "#66e8a4", k: [.35, 1.35, 1.35] }];
-const GOAL = [
-  { id: "d200", n: "Набрати 300 пилу за політ", w: 100, t: g => g.dust >= 300 }, { id: "rk10", n: "Розбити 10 каменів за політ", w: 120, t: g => g.broken >= 10 }, { id: "x3", n: "Дійти до множника ×3", w: 120, t: g => g.maxMul >= 3 },
-  { id: "sat", n: "Пройти кільця Сатурна", w: 150, t: g => g.zone >= 3 }, { id: "gem8", n: "Зловити 8 діамантів за політ", w: 200, t: g => g.gems >= 8 }, { id: "boss", n: "Розбити велетня", w: 300, t: g => g.boss === 2 },
-  { id: "home", n: "Долетіти до Землі", w: 300, t: g => g.win }, { id: "x5", n: "Дійти до множника ×5", w: 300, t: g => g.maxMul >= 5 }, { id: "near15", n: "15 разів пройти впритул", w: 350, t: g => g.near >= 15 },
-  { id: "ring", n: "Зібрати всі кільця біля Місяця", w: 400, t: g => g.moonRings >= 10 }, { id: "d3000", n: "Набрати 3000 пилу за політ", w: 600, t: g => g.dust >= 3000 }, { id: "clean", n: "Долетіти без жодного удару", w: 1000, t: g => g.win && !g.hits } ];
-let sv = { bank: 0, best: 0, up: {}, skin: "gold", own: ["gold"], done: [], told: 0, lv: 1 }; try { sv = Object.assign(sv, JSON.parse(localStorage.getItem("gra2") || "{}")); } catch {}
-const save = () => { try { localStorage.setItem("gra2", JSON.stringify(sv)); } catch {} }, lvl = id => sv.up[id] || 0;
-const applySkin = () => { const k = SKIN.find(s => s.id === sv.skin) || SKIN[0]; SK.setRGB(...k.k); halo.material.color.set(k.id === "gold" ? 0xff9a3c : k.h); };
+/* ---------- збереження в браузері гравця ---------- */
+let sv = { bank: 0, best: 0, up: {}, skin: "soul", own: ["soul"], done: [], told: 0, facts: [], cores: 0, ships: ["ray"], chMax: 0, sel: 0, ring: 1, rsel: 1, fin: [] }; try { sv = Object.assign(sv, JSON.parse(localStorage.getItem("gra2") || "{}")); } catch {}
+{ const old = { gold: "soul", ice: "comet", rose: "meteor", aurora: "pulsar" }; sv.own = [...new Set(["soul", ...sv.own.map(i => old[i] || i)])]; sv.skin = old[sv.skin] || sv.skin; if (!SKINS.some(s => s.id === sv.skin)) sv.skin = "soul";
+  if (!sv.v4) { sv.v4 = 1; const l = sv.lv || 1; if (l > 1 || sv.homes) { sv.chMax = sv.done.includes("sunhome") ? 2 : 1; sv.fin = sv.chMax > 1 ? [0, 1] : [0]; sv.ring = l >= 7 ? 3 : l >= 4 ? 2 : 1; sv.cores = 3; } }      // гравці попередніх версій зберігають пил, героїв і відкриті місця
+  sv.sel = Math.min(sv.sel, sv.chMax); sv.rsel = Math.min(sv.rsel, sv.ring); }
+sv.lvls = sv.lvls || {}; sv.surv = sv.surv || { wave: 0, dist: 0 }; sv.st = sv.st || {}; const st1 = (k, n = 1) => { sv.st[k] = (sv.st[k] || 0) + n; }, stat = k => k === "ups" ? Object.values(sv.up).reduce((a, b) => a + b, 0) : k === "exits" ? (sv.st.exits || []).length : sv.st[k] || 0, earned = m => m.st ? stat(m.st) >= m.need : m.t(G);
+sv.facts = sv.facts.filter(i => MEDALS.some(m => m.id === i));
+// картинки майстерні й медалей вантажимо так само, як текстури планет, і малюємо на полотні: звичайний <img> на деяких сторінках не показується
+const IMG = {}, imgL = new T3.ImageLoader(mgr); for (const n of [...SKINS.map(k => "skin_" + k.id), ...SHIPS.map(k => "ship_" + k.id), "medals"]) imgL.load(`tex/${n}.webp`, i => { IMG[n] = i; });
+function picture(n, size, sx = 0, sy = 0, sw = 0) { const c = document.createElement("canvas"), i = IMG[n]; c.width = c.height = sw || 184; c.style.width = c.style.height = size + "px"; if (i) c.getContext("2d").drawImage(i, sx, sy, sw || i.width, sw || i.height, 0, 0, c.width, c.height); return c; }
+const coin = (m, size) => picture("medals", size, m.k % 8 * 176, (m.k / 8 | 0) * 176, 176);
+const save = () => { try { localStorage.setItem("gra2", JSON.stringify(sv)); } catch {} }, lvl = id => sv.up[id] || 0, perk = id => sv.skin === id;
 
 /* ---------- траса ---------- */
-let W, G; const pick = a => a[Math.random() * a.length | 0];
-function track() {
-  const dust = [], rock = [], gate = [], gem = [], bub = [], ph = rnd(0, 9);
-  const path = s => [Math.sin(s * .021 + ph) * 3.2 + Math.sin(s * .047 + ph * 2) * 1.2, Math.cos(s * .019 + ph * 1.7) * 2.7 + Math.sin(s * .041) * 1.2];
-  const run = (s, n, st = 4.6) => { for (let i = 0; i < n; i++) { const p = path(s + i * st); dust.push({ s: s + i * st, x: p[0], y: p[1] }); } return s + n * st; };
-  const stone = (s, r, o = {}) => { const p = path(s); let x, y, j = 0; do { x = rnd(-FX - .6, FX + .6); y = rnd(-FY - .4, FY + .4); } while (Math.hypot(x - p[0], y - p[1]) < r + 1.7 && ++j < 30); if (j < 30) rock.push(Object.assign({ s, x, y, r, k: Math.random() * RK | 0, ax: new T3.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), w: rnd(-1.2, 1.2), vx: 0, vy: 0 }, o)); };
-  ZN.forEach((z, i) => {
-    const a = z.a + (i ? 0 : 0), b = Math.min(END - 30, z.a + LEG), hard = i / 7;
-    // пил
-    if (z.id !== "moon") for (let s = a + 6; s < b - 30;) s = run(s, z.id === "mars" ? 14 : 7 + (Math.random() * 5 | 0)) + (z.id === "mars" ? 5 : rnd(12, 26));
-    // каміння
-    const gap = { neptune: 15, uranus: 12, saturn: 0, jupiter: 15, belt: 10, mars: 10.5, moon: 26, earth: 9 }[z.id];
-    if (gap) for (let s = a + (i ? 12 : 60); s < b - 16; s += gap * rnd(.6, 1.4) / (1 + .1 * (sv.lv - 1))) { const r = rnd(.65, 1.2) * (Math.random() < .12 ? 1.6 : 1), side = Math.random() < .25 + hard * .35; stone(s, z.id === "earth" ? rnd(.8, 1.1) : r, { sat: z.id === "earth" && Math.random() < .7, vx: side ? rnd(-1, 1) * .16 : 0, vy: side ? rnd(-1, 1) * .1 : 0 }); }
-    if (z.id === "uranus") for (let j = 0; j < 14; j++) { const s = a + 40 + j * 26 + rnd(-6, 6); gem.push({ s, x: rnd(-4.4, 4.4), y: rnd(-3.6, 3.6), v: rnd(.05, .13) }); }
-    if (z.id === "saturn") for (let s = a + 60; s < b - 30; s += 74) { const p = path(s), hx = clamp(p[0], -3.9, 3.9), hy = clamp(p[1], -3.2, 3.2); gate.push({ s, x: hx, y: hy, ice: true }); for (let x = -7; x <= 7; x += 2) for (let y = -6; y <= 6.01; y += 2) { const u = x + rnd(-.35, .35) + (y % 4 ? .9 : 0), v = y + rnd(-.35, .35); if (Math.hypot(u - hx, v - hy) > 3.15) rock.push({ s: s + rnd(-1.5, 1.5), x: u, y: v, r: rnd(.85, 1.2), k: Math.random() * RK | 0, ice: true, ax: new T3.Vector3(rnd(-1, 1), 1, rnd(-1, 1)).normalize(), w: rnd(-.6, .6), vx: 0, vy: 0 }); } }
-    if (z.id === "belt") for (let s = a + 30; s < b - 40; s += 42) { const p = path(s + 8); bub.push({ s: s + 8, x: p[0], y: p[1], t: "bolt" }); }
-    if (z.id === "moon") for (let j = 0; j < 10; j++) { const s = a + 40 + j * 37, p = path(s); gate.push({ s, x: p[0], y: p[1], moon: true }); run(s + 7, 5, 5); }
-    else if (i < 7 && z.id !== "belt" && z.id !== "saturn") { const s = z.a + LEG * .72, p = path(s); gate.push({ s, x: p[0], y: p[1] }); }
-    // бонуси: трохи осторонь від сліду
-    if (z.id !== "moon") for (const s of [a + LEG * rnd(.3, .4), a + LEG * rnd(.62, .7)]) { const p = path(s); let t = pick(["magnet", "shield", "star", "bolt"]); if (z.id === "belt") t = "shield"; bub.push({ s, x: clamp(p[0] + pick([-1, 1]) * 2.4, -4.6, 4.6), y: clamp(p[1] + rnd(-1.5, 1.5), -4, 4), t }); }
+let W, G, ZS, END; const pick = a => a[Math.random() * a.length | 0], mixed = a => a.map(v => [Math.random(), v]).sort((p, q) => p[0] - q[0]).map(v => v[1]);
+const GAP = { neptune: 15, uranus: 13, saturn: 0, jupiter: 15, belt: 10, mars: 11, moon: 26, earth: 9, sun: 24, mercury: 12, venus: 15, comet: 12, pluto: 11, kuiper: 11, helio: 17, proxima: 17, orion: 13, rogue: 10, pulsar: 26, sgr: 9.5 };
+// план польоту: що за ділянки, які зміни правил, де діри й кораблі
+const tripPlan = (ch, ring) => { const C = CHAPTERS[ch], at = (l, n) => mixed(l).slice(0, n).map(id => C.z.indexOf(id)); return { mode: "trip", ch, ring, h: ring, len: C.len || 520, z: C.z.map(id => ({ id, mut: [] })), bh: at(C.bh, ring >= 3 ? 2 : 1), wh: at(C.wh, 1), ship: at(C.ship, 2), ph: rnd(0, 9) }; };
+const list = v => v === undefined ? [] : [].concat(v), lvlPlan = i => { const l = LEVELS[i]; return { mode: "lvl", lvl: i, ch: l.w, ring: 1, h: 1 + i * .1, len: l.len || 600, z: l.z.map(id => ({ id, mut: l.m || [] })), bh: list(l.hole), wh: list(l.worm), ship: list(l.ship), boss: l.boss, ph: rnd(0, 9) }; };
+const SURV = ["neptune", "uranus", "saturn", "jupiter", "mars", "moon", "venus", "mercury", "comet", "sun", "pluto", "helio", "proxima", "orion", "rogue", "pulsar", "sgr"];
+function wave(i, recent) {      // чергова хвиля виживання: випадкове місце й дедалі більше змін правил
+  if (i % 5 === 4) return { id: i % 10 === 4 ? "belt" : "kuiper", mut: i > 9 ? mixed(["dark", "storm", "drift", "fall", "swarm"]).slice(0, 1) : [] };
+  const id = i === 0 ? pick(["neptune", "uranus", "mars"]) : pick(SURV.slice(0, i < 4 ? 9 : 17).filter(q => !recent.includes(q))), no = { saturn: ["fronts", "loops", "holes", "shrink", "storm"], moon: ["fronts", "loops", "holes", "shrink"], sun: ["loops", "holes", "storm", "dark"], helio: ["fronts", "holes", "storm", "loops", "dark"], proxima: ["loops", "storm", "dark", "fronts"], pulsar: ["holes", "fronts", "loops", "shrink", "storm"], sgr: ["holes", "fall", "storm"], pluto: ["dark", "fronts", "loops", "holes"], rogue: ["dark", "gems", "fronts", "loops", "holes"], jupiter: ["storm", "fronts", "loops", "holes"], venus: ["shrink", "holes"], uranus: ["gems"] }[id] || [];
+  const mut = []; if (i) for (const m of mixed(Object.keys(MUT).filter(m => !no.includes(m)))) if (mut.length < (i < 8 ? 1 : i < 16 ? 2 : 3) && !CLASH.some(c => c.includes(m) && mut.some(q => c.includes(q)))) mut.push(m); return { id, mut };
+}
+const survPlan = () => { const z = []; for (let i = 0; i < 3; i++) z.push(wave(i, z.map(q => q.id))); return { mode: "surv", ch: 0, ring: 1, h: 1, len: 560, z, bh: [], wh: [], ship: [1], ph: rnd(0, 9) }; };
+function track(plan, zs) {
+  const dust = [], rock = [], gate = [], gem = [], bub = [], hole = [], worm = [], col = [], loop = [], cloudy = [], front = [], ship = [], stn = [], ph = plan.ph, ch = plan.ch, ring = plan.h, dens = 1 + .12 * (ring - 1) + .06 * ch, endless = plan.mode === "surv";
+  const path = s => [Math.sin(s * .0273 + ph) * 3.2 + Math.sin(s * .061 + ph * 2) * 1.2, Math.cos(s * .022 + ph * 1.7) * 2 + Math.sin(s * .048) * .8];
+  const run = (s, n, st = 4.6) => { for (let i = 0; i < n; i++) { const p = path(s + i * st); dust.push({ s: s + i * st, x: p[0], y: p[1] }); } return s + n * st; }, ax = () => new T3.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize();
+  const mk = (s, x, y, r, o) => Object.assign({ s, x, y, r, k: Math.random() * RK | 0, ax: ax(), w: rnd(-1.2, 1.2), vx: 0, vy: 0 }, o);
+  const stone = (s, r, o = {}) => { const p = path(s); let x, y, j = 0; do { x = rnd(-FX - .6, FX + .6); y = rnd(-FY - .4, FY + .4); } while (Math.hypot(x - p[0], y - p[1]) < r + 1.7 && ++j < 30); if (j < 30) rock.push(mk(s, x, y, r, o)); };
+  const guards = [];
+  zs.forEach(z => { const i = z.i, has = m => z.mut.includes(m);
+    const a = z.a, b = Math.min(END - 30, a + LEG), hard = Math.min(1, i / (endless ? 12 : 7) + ch * .15), id = z.id, U = u => a + LEG * u;
+    if (i && plan.mode !== "lvl" && (i % 2 === 0 || ch && !endless)) stn.push({ s: a - 8 });
+    if (id !== "moon") for (let s = a + 8; s < b - 34;) s = run(s, id === "mars" ? 14 : 7 + (Math.random() * 5 | 0)) + (id === "mars" ? 5 : rnd(14, 30));
+    const gap = (GAP[id] || (has("swarm") ? 14 : 0)) * (has("swarm") ? .5 : has("giants") ? 1.35 : has("gold") ? .75 : 1); if (gap) for (let s = a + (i ? 16 : 70); s < b - 20; s += gap * rnd(.6, 1.4) / dens) { const r = has("swarm") ? rnd(.42, .68) : rnd(.65, 1.2) * (Math.random() < .12 ? 1.6 : 1) * (has("giants") ? 1.8 : 1), wild = id === "sgr" || id === "rogue" || has("swarm"), side = Math.random() < (wild ? .8 : .25 + hard * .35); stone(s, id === "earth" ? rnd(.8, 1.1) : r, { sat: id === "earth" && Math.random() < .7, ice: ["comet", "kuiper", "pluto"].includes(id), vx: side ? rnd(-1, 1) * (wild ? .26 : .16) : 0, vy: side ? rnd(-1, 1) * (wild ? .18 : .1) : 0 }); }
+    if (id === "uranus" || id === "rogue" || has("gems")) for (let j = 0, q = has("gems") ? 24 : 31; j < (LEG - 80) / q; j++) { const s = a + 46 + j * q + rnd(-6, 6), p = path(s); gem.push({ s, x: clamp(p[0] + rnd(-2.6, 2.6), -4.6, 4.6), y: clamp(p[1] + rnd(-1.6, 1.6), -3.4, 3.4), v: rnd(.02, .06) }); }
+    if (id === "saturn") for (let s = a + 70; s < b - 40; s += 80) { const p = path(s), hx = clamp(p[0], -3.9, 3.9), hy = clamp(p[1], -3.2, 3.2); gate.push({ s, x: hx, y: hy, ice: true }); for (let x = -7; x <= 7; x += 2) for (let y = -6; y <= 6.01; y += 2) { const u = x + rnd(-.35, .35) + (y % 4 ? .9 : 0), v = y + rnd(-.35, .35); if (Math.hypot(u - hx, v - hy) > 3.15) rock.push(mk(s + rnd(-1.5, 1.5), u, v, rnd(.85, 1.2), { ice: true, wall: true })); } }
+    if (z.boss) for (let s = a + 40; s < b - 40; s += id === "kuiper" ? 40 : 46) { const p = path(s + 8); bub.push({ s: s + 8, x: p[0], y: p[1], t: "bolt" }); }
+    if (id === "moon") for (let j = 0, q = (LEG - 90) / 10; j < 10; j++) { const s = a + 50 + j * q, p = path(s); gate.push({ s, x: p[0], y: p[1], moon: true }); run(s + 7, q / 5 - 3 | 0, 5); }
+    if (id === "mars") for (const u of [.22, .38, .62, .78]) col.push({ s: U(u), x: rnd(-3, 3), w: rnd(.5, .9), h: rnd(0, 6), k: "devil" });
+    if (id === "comet" || id === "orion") for (let j = 0; j < (LEG - 90) / 36; j++) col.push({ s: a + 56 + j * 36, x: j % 2 ? rnd(-4, 4) : path(a + 56 + j * 36)[0], h: rnd(0, 2), k: "jet", d: id === "orion" && j % 3 === 1 ? -1 : 1 });
+    if (id === "sun" || id === "proxima" || has("loops")) for (let j = 0, q = id === "sun" ? 52 : 100; j < (LEG - 110) / q; j++) { const s = a + 70 + j * q, p = path(s); loop.push({ s, x: clamp(p[0], -3, 3), y: clamp(p[1], -2.4, 2.4), r: rnd(3, 3.6), h: rnd(0, 6), m: rnd(.4, 1.1) }); }
+    if (id === "venus" || id === "proxima") for (let s = a + 40; s < b - 24; s += id === "venus" ? 27 : 38) { const p = path(s); let x, y, j = 0; do { x = rnd(-4, 4); y = rnd(-3.6, 3.6); } while (Math.hypot(x - p[0], y - p[1]) < 3.1 && ++j < 20); cloudy.push({ s, x, y, r: rnd(1.7, 2.5), red: id === "proxima" }); }
+    if (id === "helio" || has("fronts")) { for (let j = 0, q = id === "helio" ? 60 : 92; j < (LEG - 100) / q; j++) { const s = a + 70 + j * q, p = path(s); front.push({ s, x: clamp(p[0], -3, 3), y: clamp(p[1], -2.3, 2.3), r: Math.max(2.3, 2.8 - .08 * ring), h: rnd(0, 6), m: rnd(.5, 1) }); } const p = path(U(.62)); if (id === "helio" && Math.random() < .25) bub.push({ s: U(.62), x: p[0] > 0 ? -4 : 4, y: clamp(-p[1], -3, 3), t: "rec" }); }
+    if (id === "sgr") for (let j = 0; j < (LEG - 90) / 44; j++) for (let q = 0; q < 10; q++) dust.push({ s: a + 60 + j * 44 + q * 2, x: 3.1 * Math.cos(j * 1.3 + q * .34), y: 3.1 * Math.sin(j * 1.3 + q * .34) });
+    if (["neptune", "uranus", "jupiter", "mars", "mercury", "comet", "pluto", "rogue"].includes(id) && (endless || i < plan.z.length - 1)) { const p = path(U(.8)); gate.push({ s: U(.8), x: p[0], y: p[1] }); }
+    if (id !== "moon") { const us = [rnd(.2, .28)]; if (Math.random() < .25 + .15 * lvl("luck")) us.push(rnd(.68, .74)); if (ch) us.push(rnd(.38, .42)); for (const u of us) { const s = U(u), p = path(s); bub.push({ s, x: clamp(p[0] + pick([-1, 1]) * 2.2, -4.6, 4.6), y: clamp(p[1] + rnd(-1, 1), -3.4, 3.4), t: z.boss ? "shield" : pick(["magnet", "shield", "star", "bolt"]) }); } }
+    for (const at0 of plan.bh.includes(i) ? [.5] : has("holes") ? LEG > 650 ? [.2, .5, .8] : [.3, .72] : []) { const s = U(at0), p = path(s), q = p[0] > 0 ? -1 : 1; hole.push({ s, x: clamp(p[0] + q * 2.6, -2.8, 2.8), y: clamp(p[1] * .5, -1.6, 1.6), h: rnd(0, 6) }); }
+    // кротовина закрита: спершу три кристали екзотичної матерії осторонь від сліду, біля каміння
+    if (plan.wh.includes(i)) { const s = U(.66), p = path(s); worm.push({ s, x: clamp(p[0], -3, 3), y: clamp(p[1], -1.8, 1.8), h: rnd(0, 6) }); [.1, .2, .3, .4, .5].forEach((u, j) => { const e = path(U(u)), x = clamp(e[0] + (e[0] > 0 ? -1 : 1) * rnd(1.6, 2.3), -4.4, 4.4), y = clamp(e[1] + rnd(-.8, .8), -3, 3); bub.push({ s: U(u), x, y, t: "exo" }); for (const q of [-1, 1]) guards.push(mk(U(u) + q * rnd(1, 3), x + q * 3.1, y + rnd(-1.2, 1.2), rnd(.7, 1), {})); }); }
+    if (plan.ship.includes(i)) ship.push({ s: U(id === "earth" ? .08 : .1), type: pick(sv.ships) });
   });
-  for (let s = 60; s < END; s += rnd(11, 24)) { const a = rnd(0, 6.283), d = rnd(27, 46); rock.push({ s, x: Math.cos(a) * d, y: Math.sin(a) * d, r: rnd(.5, 1.9), k: Math.random() * RK | 0, far: true, ax: new T3.Vector3(rnd(-1, 1), 1, rnd(-1, 1)).normalize(), w: rnd(-.7, .7), vx: 0, vy: 0 }); }
-  for (const l of [dust, rock, gate, gem, bub]) l.sort((p, q) => p.s - q.s);
-  // розчищаємо місце біля кілець і бонусів
-  const free = rock.filter(r => r.far || r.ice || !gate.concat(bub).some(g => Math.abs(g.s - r.s) < 7 && Math.hypot(g.x - r.x, g.y - r.y) < r.r + 2.6));
-  W = { dust, rock: free, gate, gem, bub, path };
+  const lane = o => !ship.some(h => o.s > h.s - 5 && o.s < h.s + 290);      // під час стикування дорога майже вільна
+  for (const h of hole) for (let i = 0; i < 12; i++) dust.push({ s: h.s - 9 + i * 1.5, x: 0, y: 0, h, a: i * .52 });
+  for (let s = zs[0].i ? zs[0].a : 60, e = zs[zs.length - 1].a + LEG; s < e; s += rnd(11, 24)) { const a = rnd(0, 6.283), d = rnd(27, 46); rock.push(mk(s, Math.cos(a) * d, Math.sin(a) * d, rnd(.5, 1.9), { far: true })); }
+  const big = hole.concat(worm), clear = o => !big.some(h => Math.abs(h.s - o.s) < 24) && !stn.some(h => Math.abs(h.s - o.s) < 16);
+  const free = rock.filter(r => r.far || r.wall || lane(r) || Math.random() < .22).filter(r => r.far || r.wall && clear(r) || clear(r) && !gate.concat(bub).some(g => Math.abs(g.s - r.s) < 7 && Math.hypot(g.x - r.x, g.y - r.y) < r.r + 2.6)).concat(guards);
+  const w = { dust, rock: free, gate, gem, bub: bub.filter(b => b.t === "exo" || b.t === "rec" || clear(b)), hole, worm, col: col.filter(clear).filter(lane), loop: loop.filter(clear).filter(lane), cloud: cloudy.filter(clear).filter(lane), front: front.filter(clear).filter(lane), ship, stn, tdust: [], path };
+  for (const k in w) if (Array.isArray(w[k])) w[k].sort((p, q) => p.s - q.s); return w;
 }
-function reset() {
-  track(); const max = 100 + lvl("light") * 25;
-  G = { lv: sv.lv, s: 0, x: 0, y: 0, tx: 0, ty: 0, v: 24, boost: 0, max, light: max, dust: 0, hits: 0, t: 0, inv: 0, shake: 0, zone: -1, pulse: 0, chain: 0, chainT: 0, mul: 1, maxMul: 1, ch: 1, chP: 0, need: 12 - lvl("flash") * 1.6, broken: 0, near: 0, gems: 0, moonRings: 0, boss: 0, win: false, mag: 0, star: 0, shield: lvl("shield"), boltT: 1.5, wind: 0, fog: 0, shots: [], B: null, stop: 0 };
-  for (const h of hist) h[0] = h[1] = 0; SP.forEach(s => s.l = 0); waves.forEach(w => w.on = false); bolts.forEach(b => b.on = false); boss.visible = false; applySkin();
+// виживання: добудовуємо дорогу попереду й забуваємо пройдене
+function zoneAt(q, i) { const z = Object.assign(Object.create(ZONES[q.id]), { i, a: 90 + i * LEG, mut: q.mut }), p = ZONES[q.id]; if (p.r) p.s = z.a + (q.id === "sun" ? LEG * .4 : i ? LEG * .5 : 110); return z; }
+function grow() {
+  const i = ZS.length, P = G.plan, q = wave(i, ZS.slice(-5).map(z => z.id)); P.z.push(q); P.h = 1 + i * .32; const boss1 = i % 5 === 4; if (!boss1 && i > 1 && Math.random() < .22 && !["saturn", "moon", "pulsar", "sgr", "sun"].includes(q.id)) P.bh.push(i); else if (!boss1 && Math.random() < .2 && !["saturn", "moon", "pulsar", "sgr"].includes(q.id)) P.wh.push(i); if (!boss1 && Math.random() < .34) P.ship.push(i);
+  const z = zoneAt(q, i); ZS.push(z); const w = track(P, [z]); for (const k in w) if (Array.isArray(w[k]) && k !== "tdust") W[k] = W[k].filter(o => o.s > G.s - 40).concat(w[k]);
 }
-
-/* ---------- звук: тихий, лише на події ---------- */
-let AC, out, muted = false; try { muted = localStorage.getItem("gra-mute") === "1"; } catch {}
-function audio() {
-  if (AC) { AC.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; AC = new C(); out = AC.createGain(); out.gain.value = muted ? 0 : .5; out.connect(AC.destination);
-  [55, 82.4, 110, 164.8].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(), l = AC.createOscillator(), d = AC.createGain(); o.type = "sine"; o.frequency.value = f; g.gain.value = .045 / (1 + i * .6); l.frequency.value = .05 + i * .03; d.gain.value = .018 / (1 + i); l.connect(d).connect(g.gain); o.connect(g).connect(out); o.start(); l.start(); });
+const zoneNew = tch => ({ tch, flash: 0, broken: 0, gems: 0, dust: 0, cold: 0, temp: 0, burnt: false, jet: false, devil: false, iceMiss: 0, loopMiss: 0, frontMiss: 0, slain: false, rings: 0 });      // що сталося на цій ділянці — для завдань медалей
+const KEEP = ["dust", "banked", "c", "t", "maxMul", "broken", "near", "gems", "bosses", "worms", "slings", "perfect", "rides", "picked", "fin", "record", "passed", "f", "newM", "closeBolt", "tch", "loops", "moonRings", "hits", "start", "rev", "ch", "eaten", "iceOk", "frontOk"];
+function reset(p = sv.sel, old = null) {
+  const plan = typeof p === "object" ? p : tripPlan(p, old ? old.ring : sv.rsel), ch = plan.ch, ring = plan.ring, ids = plan.z.map(q => q.id);
+  LEG = plan.len; END = plan.mode === "surv" ? Infinity : 90 + ids.length * LEG - 40; for (const q of PL) q.s = null; ZS = plan.z.map(zoneAt); if (ids[ids.length - 1] === "earth") ZONES.earth.s = END + 62; else ZONES.earth.s = null;
+  W = track(plan, ZS); const max = 100 + lvl("light") * 15;
+  G = { mode: plan.mode, lvl: plan.lvl, plan, hd: plan.h, eaten: 0, iceOk: 0, frontOk: 0, dustAll: W.dust.length, aimed: false, best: false, why: "", winT: 0, well: 40, ox: 0, oy: 0, T: null, mouse: matchMedia("(pointer:fine)").matches && !!(old || G || {}).mouse, chap: ch, ring, leg: old ? old.leg + 1 : 0, start: ch, s: 0, x: 0, y: 0, tx: 0, ty: 0, v: 20, boost: 0, max, light: max, dust: 0, banked: 0, hits: 0, hits0: 0, t: 0, t0: 0, inv: 0, shake: 0, zone: -1, pulse: 0, chain: 0, chainT: 0, mul: 1, maxMul: 1, ch: 1, chP: 0, broken: 0, near: 0, gems: 0, moonRings: 0, loops: 0, boss: 0, bosses: 0, win: false, clean: false, mag: 0, star: 0, shield: lvl("shield") + (perk("astro") ? 1 : 0), half: false, passed: [], f: new Set(), newM: [], closeBolt: 0, tch: 0, tch0: 0, z: zoneNew(0), low: false, fin: [], c: {}, picked: 0, picks: plan.mode === "trip" ? old ? 1 : ch : 0, rev: lvl("revive"), echo: 0,
+    boltT: 1.5, wind: 0, fog: 0, fogC: 0, shots: [], B: null, cold: 0, temp: 0, term: 0, press: 0, slow: 0, tun: 0, ts: 0, mirror: 0, spin: 0, worms: 0, slings: 0, perfect: 0, rides: 0, record: false, exo: 0, fell: false, autoT: 9, eatT: 10, last: "", mus: 0, dock: null, ride: null, fire: 0, dr: [], ray: { on: 0, a: 0, w: 1, t: 2 }, neb: 0 };
+  if (old) { for (const k of KEEP) G[k] = old[k]; G.hits0 = old.hits; G.tch0 = old.tch; G.z = zoneNew(old.tch); G.t0 = old.t; G.light = Math.min(max, old.light + max * .4); G.shield = Math.max(G.shield, old.shield); }
+  for (const h of hist) h[0] = h[1] = 0; SP.forEach(s => s.l = 0); waves.forEach(w => w.on = false); shotsM.forEach(m => m.on = false); bolts.forEach(b => b.on = false); boss.visible = false; setHero(sv.skin); dots();
 }
-function tone(f, d, a, type = "sine", f2 = f) { if (!AC || muted) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(a, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(out); o.start(t); o.stop(t + d + .05); }
-let nb; function noise(d, a, f) { if (!AC || muted) return; if (!nb) { nb = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const q = nb.getChannelData(0); for (let i = 0; i < q.length; i++) q[i] = Math.random() * 2 - 1; } const t = AC.currentTime, s = AC.createBufferSource(), l = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = nb; s.loop = true; l.type = "lowpass"; l.frequency.setValueAtTime(f, t); l.frequency.exponentialRampToValueAtTime(90, t + d); g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(l).connect(g).connect(out); s.start(t); s.stop(t + d); }
-const NOTE = [523.3, 587.3, 659.3, 784, 880, 1046.5, 1174.7, 1318.5];
-function setMute() { $("mute").classList.toggle("off", muted); if (out) out.gain.value = muted ? 0 : .5; }
-$("mute").onclick = () => { muted = !muted; try { localStorage.setItem("gra-mute", muted ? "1" : "0"); } catch {} setMute(); }; setMute();
+// у виживанні світло повертається дедалі слабше, а запас відновлення (well) обмежений: політ завжди колись скінчиться
+const heal = n => { if (G.mode === "surv") { n = Math.min(n / (1 + .04 * Math.max(0, G.zone)), G.well); G.well -= n; } G.light = Math.min(G.max, G.light + n); };
+const card1 = id => G.c[id] || 0, chMaxN = () => 3 + lvl("store") + card1("pack"), needN = () => 13 - lvl("flash") * 1.3, env = () => (1 - .12 * lvl("suit")) * (card1("warm") ? .5 : 1), riding = id => G.ride && G.ride.type === id;
 
 /* ---------- керування ---------- */
-const keys = {}, ptr = { id: null }; let mode = "start", paused = false;
+const keys = {}, ptr = { id: null }; let mode = "start", paused = false; const flip = () => G.mirror > 0 ? -1 : 1;
 $("c").addEventListener("pointerdown", e => { if (e.pointerType === "mouse") { if (mode === "fly") flash(); return; } if (ptr.id !== null) return; ptr.id = e.pointerId; ptr.x = e.clientX; ptr.y = e.clientY; try { $("c").setPointerCapture(e.pointerId); } catch {} });
 $("c").addEventListener("pointermove", e => {
-  if (mode !== "fly") return; const u = 21 / innerHeight;
-  if (e.pointerType === "mouse") { G.tx = (e.clientX - innerWidth / 2) * u; G.ty = -(e.clientY - innerHeight * .6) * u; }
-  else if (ptr.id === e.pointerId) { G.tx += (e.clientX - ptr.x) * u * 1.15; G.ty -= (e.clientY - ptr.y) * u * 1.15; ptr.x = e.clientX; ptr.y = e.clientY; }
-  G.tx = clamp(G.tx, -FX, FX); G.ty = clamp(G.ty, -FY, FY);
+  if (mode !== "fly") return; const u = 21 / innerHeight, f = flip();
+  G.mouse = e.pointerType === "mouse"; if (e.pointerType === "mouse") { G.tx = (e.clientX - innerWidth / 2) * u * f; G.ty = -(e.clientY - innerHeight * .6) * u; }
+  else if (ptr.id === e.pointerId) { G.tx += (e.clientX - ptr.x) * u * 1.15 * f; G.ty -= (e.clientY - ptr.y) * u * 1.15; ptr.x = e.clientX; ptr.y = e.clientY; }
+  bound();
 });
+function bound() { const w = FX - G.press * 2, h = FY - G.press * 1.5; G.tx = clamp(G.tx, -w, w); G.ty = clamp(G.ty, -h, h); }
 for (const n of ["pointerup", "pointercancel"]) addEventListener(n, e => { if (e.pointerId === ptr.id) ptr.id = null; });
 $("fl").addEventListener("pointerdown", e => { e.preventDefault(); flash(); });
 const KEY = { ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r", ArrowUp: "u", KeyW: "u", ArrowDown: "d", KeyS: "d" };
 addEventListener("keydown", e => { if (KEY[e.code]) { keys[KEY[e.code]] = 1; if (mode === "fly") e.preventDefault(); } if (e.code === "Space" && mode === "fly") { e.preventDefault(); if (!e.repeat) flash(); } }); addEventListener("keyup", e => { if (KEY[e.code]) keys[KEY[e.code]] = 0; });
-document.addEventListener("visibilitychange", () => { paused = document.hidden; if (AC) paused ? AC.suspend() : AC.resume(); });
+document.addEventListener("visibilitychange", () => { paused = document.hidden; SND.pause(paused); });
+$("mute").onclick = () => { SND.start(); SND.mute(!SND.muted); $("mute").classList.toggle("off", SND.muted); }; $("mute").classList.toggle("off", SND.muted);
+document.addEventListener("click", e => { if (e.target.closest("button") && e.target.closest("button").id !== "fl") { SND.start(); SND.play("click"); } });
 
 /* ---------- екрани ---------- */
-ZN.forEach(p => { const i = document.createElement("i"); i.style.left = Math.min(100, p.a / END * 100) + "%"; $("route").insertBefore(i, $("me")); p.dot = i; });
-let cardT; function card(n, a, f) { const c = $("card"); c.children[0].textContent = n; c.children[1].textContent = a; c.children[2].textContent = f; c.classList.add("on"); clearTimeout(cardT); cardT = setTimeout(() => c.classList.remove("on"), 4200); }
+function dots() { $("route").querySelectorAll("i").forEach(i => i.remove()); if (END < Infinity) ZS.forEach(z => { const i = document.createElement("i"); i.style.left = Math.min(100, z.a / END * 100) + "%"; $("route").insertBefore(i, $("me")); z.dot = i; }); }
+let cardT; function card(n, a, f) { const c = $("card"); c.children[0].textContent = n; c.children[1].textContent = a; c.children[2].textContent = f; c.classList.add("on"); clearTimeout(cardT); cardT = setTimeout(() => c.classList.remove("on"), 4400); }
 const pops = Array.from({ length: 7 }, () => { const e = document.createElement("div"); e.className = "pop"; $("hud").append(e); return e; }); let popi = 0; const PV = new T3.Vector3();
-function pop(txt, x = G.x, y = G.y + 1.6, big) { const e = big ? pops[6] : pops[popi++ % 6]; PV.set(x, y, 0).project(cam); e.textContent = txt; e.className = "pop"; e.style.left = clamp((PV.x + 1) * 50, 14, 86) + "%"; e.style.top = clamp((1 - PV.y) * 50, 22, 88) + "%"; void e.offsetWidth; e.className = "pop go" + (big ? " big" : ""); }
-const TX = {}; const put = (id, v) => { if (TX[id] !== v) { TX[id] = v; $(id).textContent = v; } };
+function pop(txt, x = G.x, y = G.y + 1.6, big) { const e = big ? pops[6] : pops[popi++ % 6]; PV.set(x, y, 0).project(cam); e.textContent = txt; e.className = "pop"; e.style.left = clamp((PV.x + 1) * 50, 14, 86) + "%"; e.style.top = clamp((1 - PV.y) * 50, 24, 88) + "%"; void e.offsetWidth; e.className = "pop go" + (big ? " big" : ""); }
+const TX = {}, put = (id, v) => { if (TX[id] !== v) { TX[id] = v; $(id).textContent = v; } }, css = (id, k, v) => { const n = id + k; if (TX[n] !== v) { TX[n] = v; $(id).style.setProperty(k, v); } };
+{ // іній по краях екрана: гілочки кристалів
+  const c = document.createElement("canvas"); c.width = 360; c.height = 640; const g = c.getContext("2d"), br = (x, y, a, l, w) => { if (l < 3) return; const x2 = x + Math.cos(a) * l, y2 = y + Math.sin(a) * l; g.lineWidth = w; g.strokeStyle = `rgba(226,242,255,${rnd(.35, .85)})`; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); for (let i = 1; i < 5; i++) for (const q of [-1.05, 1.05]) br(x + (x2 - x) * i / 5, y + (y2 - y) * i / 5, a + q, l * .36 * (1 - i / 7), w * .6); };
+  for (let i = 0; i < 74; i++) { const t = i / 74 * 4, u = t % 1, s = t | 0, [x, y, a] = s === 0 ? [u * 360, 0, 1.57] : s === 1 ? [360, u * 640, 3.14] : s === 2 ? [u * 360, 640, -1.57] : [0, u * 640, 0]; br(x, y, a + rnd(-.6, .6), rnd(28, 88), 1.6); }
+  $("frost").style.backgroundImage = `url(${c.toDataURL()})`; }
 function hud() {
-  const k = clamp(G.s / END, 0, 1) * 100 + "%"; $("done").style.width = $("me").style.left = k; $("bar").firstElementChild.style.width = clamp(G.light / G.max * 100, 0, 100) + "%"; $("bar").classList.toggle("low", G.light < G.max * .3);
-  put("dust", "✦ " + G.dust); put("mul", G.mul > 1 ? "×" + G.mul : ""); put("cn", String(G.ch)); $("fl").classList.toggle("rdy", G.ch > 0); $("fl").style.setProperty("--p", G.ch >= 3 ? 1 : G.chP / G.need);
-  $("boss").style.display = G.B && G.boss === 1 ? "block" : "none"; if (G.B) $("boss").firstElementChild.style.width = G.B.hp / 5 * 100 + "%";
+  const sv1 = G.mode === "surv", k = (sv1 ? clamp((G.s - 90) / LEG % 1, 0, 1) : clamp(G.s / END, 0, 1)) * 100 + "%"; if (sv1) put("wave", `Хвиля ${Math.max(1, G.zone + 1)} · ${Math.floor(G.s)}`); else if (G.mode === "lvl") { const l = LEVELS[G.lvl], A = AIM[l.a]; put("wave", l.a === "end" ? "Долети до фінішу" : `${A.s} ${Math.min(A.g(G), A.max ? 99 : l.k)} з ${l.k}` + (A.max ? " дозволених" : G.aimed ? " ✓" : "")); } else put("wave", ""); $("done").style.width = $("me").style.left = k; $("bar").firstElementChild.style.width = clamp(G.light / G.max * 100, 0, 100) + "%"; $("bar").classList.toggle("low", G.light < G.max * .3);
+  put("dust", "✦ " + G.dust); put("mul", G.mul > 1 ? "×" + G.mul * (G.mirror > 0 ? 2 : 1) : ""); put("cn", String(G.ch)); $("fl").classList.toggle("rdy", G.ch > 0); css("fl", "--p", G.ch >= chMaxN() ? 1 : (G.chP / needN()).toFixed(2)); put("extra", (G.exo ? "◈".repeat(G.exo) + "◇".repeat(Math.max(0, 3 - G.exo)) : "") + (G.shield > 1 ? "  щит " + G.shield : "")); css("ride", "display", G.ride ? "flex" : "none"); if (G.ride) { put("rideN", SH[G.ride.type].n + " " + "▮".repeat(G.ride.hp)); css("ride", "--v", (G.ride.t / G.ride.max * 100).toFixed(0) + "%"); }
+  css("boss", "display", G.B && G.boss === 1 ? "block" : "none"); if (G.B) $("boss").firstElementChild.style.width = G.B.hp / G.B.max * 100 + "%";
+  const id = G.zone >= 0 && !G.tun ? ZS[G.zone].id : "", th = id === "mercury", ic = (id === "uranus" || id === "comet") && G.boss !== 1; css("gauge", "display", th || ic ? "block" : "none"); if (th) { css("gauge", "--v", ((G.temp + 1) * 50).toFixed(0) + "%"); put("deg", `${Math.round(125 + G.temp * 305)} °C`.replace("-", "−")); } if (ic) { css("gauge", "--v", ((1 - G.cold) * 50).toFixed(0) + "%"); put("deg", G.cold > .75 ? "Замерзаєш!" : "Мороз"); }
+  css("frost", "opacity", (Math.max(G.cold, th ? clamp(-G.temp * 1.4 - .4, 0, 1) : 0)).toFixed(2)); css("heat", "opacity", (th ? clamp(G.temp * 1.4 - .4, 0, 1) : id === "sun" || id === "proxima" ? .3 : 0).toFixed(2)); css("tint", "opacity", (G.slow > 0 ? .8 : G.press * .85).toFixed(2)); css("tint", "--c", G.slow > 0 ? "8,2,20" : "70,48,6");
 }
-const show = id => { for (const e of ["start", "end", "shop"]) $(e).classList.toggle("on", e === id); };
-function begin() { audio(); reset(); ZN.forEach(p => p.dot.style.background = ""); mode = "fly"; show(""); $("hud").classList.add("on"); $("fl").classList.add("on"); $("card").classList.remove("on"); $("flash").style.cssText = ""; hud(); setTimeout(() => { if (mode === "fly" && G.zone < 1) pop(sv.told ? "Летимо!" : "Збирай пил", 0, 2.6, true); }, 300); }
+const show = id => { for (const e of ["start", "trip", "levels", "brief", "end", "shop", "pick"]) $(e).classList.toggle("on", e === id); $("mute").style.display = id === "shop" ? "none" : ""; }, calmFx = () => { for (const i of ["frost", "heat", "tint"]) css(i, "opacity", "0"); css("gauge", "display", "none"); css("boss", "display", "none"); };
+function launch(p, old) { SND.start(); reset(p, old); $("hud").classList.add("on"); $("fl").classList.add("on"); $("card").classList.remove("on"); $("flash").style.cssText = ""; mode = "fly"; hud(); if (G.picks > 0) choose(); else { show(""); setTimeout(() => { if (mode === "fly" && G.zone < 1) pop(G.mode === "lvl" ? aimOf(G.lvl) : sv.told ? "Летимо!" : "Збирай пил", 0, 2.6, true); }, 300); } }
+const begin = () => launch(sv.sel, null), aimOf = i => AIM[LEVELS[i].a].q(LEVELS[i].k), stars = i => sv.lvls[i] || 0, open1 = i => i === 0 || stars(i - 1) > 0, nextLvl = () => { const i = LEVELS.findIndex((l, i) => !stars(i)); return i < 0 ? LEVELS.length - 1 : i; };
+// станція: світ майже завмирає, гравець обирає одне з трьох підсилень
+const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+function choose() {
+  mode = "pick"; ptr.id = null; const heal = CARDS.find(c => c.id === "heal"); $("card").classList.remove("on"); SND.play("zone"); const l = mixed(CARDS.filter(c => card1(c.id) < c.m && c !== heal)).slice(0, G.light < G.max * .6 && Math.random() < .5 ? 2 : 3); if (l.length < 3) l.push(heal);      // усе інше вже взято — завжди лишається «Повне світло»
+  $("cards").replaceChildren(...l.map(c => { const b = el("button", "pcard"), n = card1(c.id); b.innerHTML = svg(c.i); const t = el("div"); t.append(el("b", "", c.n + (n ? ` · ${n + 1}-й` : "")), el("span", "", c.d)); b.append(t); b.onclick = () => { G.c[c.id] = n + 1; G.picked++; G.picks--; if (c.id === "heal") G.light = G.max; if (c.id === "pack") G.ch = chMaxN(); if (c.id === "drone") G.dr.push(0); SND.play("bonus"); if (G.picks > 0) return choose(); mode = "fly"; show(""); G.inv = 1.6; if (G.zone >= 0) pop(c.n + "!", 0, 2.6, true); }; return b; }));
+  $("pickN").textContent = G.zone < 0 && G.picks > 1 ? `Обери підсилення, лишилося ${G.picks}` : "Обери одне підсилення на цей політ"; show("pick");
+}
 const mmss = t => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0"); let shareText = "", back = "start";
-function goals() { const l = GOAL.filter(g => !sv.done.includes(g.id)).slice(0, 2); $("goals").replaceChildren(...l.map(g => { const e = document.createElement("li"), b = document.createElement("b"); e.textContent = g.n; b.textContent = "+" + g.w + " ✦"; e.append(b); return e; })); $("goals").style.display = l.length ? "" : "none"; $("bank0").textContent = "✦ " + sv.bank; }
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+const wealth = (w, k) => (w ? "+" + w + " ✦" : "") + (k ? ` +${k} ◆` : "");
+function home() {
+  $("bank0").textContent = `✦ ${sv.bank}  ◆ ${sv.cores}`; $("med0").textContent = `${sv.facts.length}/${MEDALS.length}`; const all = LEVELS.reduce((a, l, i) => a + stars(i), 0);
+  $("lvS").textContent = `★ ${all} з ${LEVELS.length * 3}`; $("suS").textContent = sv.surv.wave ? `Рекорд: хвиля ${sv.surv.wave}` : "Рекорду ще нема"; $("trS").textContent = `Відкрито розділів: ${sv.chMax + 1} з 4`; label();
+  const l = GOAL.filter(g => !sv.done.includes(g.id)).slice(0, 2); $("goals").replaceChildren(...l.map(g => { const e = el("li", "", g.n); e.append(el("b", "", wealth(g.w, g.k))); return e; })); $("goals").style.display = l.length ? "" : "none";
+  $("ways").replaceChildren(...CHAPTERS.map((c, i) => { const open = i <= sv.chMax, b = el("button", sv.sel === i ? "cur" : ""), t = el("div"); t.append(el("b", "", c.n), el("span", "", open ? c.d : "Пройди попередній розділ")); b.append(el("i", "", String(i + 1)), t); b.disabled = !open; b.setAttribute("aria-pressed", sv.sel === i); b.onclick = () => { sv.sel = i; save(); reset(); G.s = 40; home(); }; return b; }));
+  $("ringN").textContent = "Складність " + sv.rsel; $("ringM").disabled = sv.rsel <= 1; $("ringP").disabled = sv.rsel >= sv.ring; $("rings").style.display = sv.ring > 1 ? "" : "none";
+}
+const star3 = n => [0, 1, 2].map(i => `<i class="${i < n ? "on" : ""}">★</i>`).join("");
+function levels() {
+  $("map").replaceChildren(...WORLDS.map((w, k) => { const s = el("section"), h = el("header"), g = el("div", "grid"), mine = LEVELS.filter(l => l.w === k); s.style.setProperty("--w", w.c); h.append(el("i"), el("div")); h.lastChild.append(el("b", "", w.n), el("span", "", w.d)); h.append(el("em", "", `★ ${mine.reduce((a, l) => a + stars(l.i), 0)}/30`));
+    g.append(...mine.map(l => { const b = el("button", (open1(l.i) ? "" : "no") + (l.i === nextLvl() ? " cur" : "") + (l.a === "boss" ? " boss" : "")); b.disabled = !open1(l.i); b.setAttribute("aria-label", `Рівень ${l.i + 1}: ${l.n}`); b.append(el("b", "", String(l.i + 1))); const t = el("span"); t.innerHTML = star3(stars(l.i)); b.append(t); b.onclick = () => brief(l.i); return b; })); s.append(h, g); return s; })); show("levels"); const c = $("map").querySelector(".cur"); if (c) c.scrollIntoView({ block: "center" });
+}
+let onBrief = null;
+function brief(i) {      // i — номер рівня; null — виживання
+  const l = i === null ? null : LEVELS[i], li = (t, on) => { const e = el("li", on ? "on" : "", t); return e; }; $("bK").textContent = l ? `${WORLDS[l.w].n} · рівень ${i + 1}` : "Без кінця, лише на рекорд"; $("bN").textContent = l ? l.n : "Виживання"; $("bA").textContent = l ? aimOf(i) + (l.a === "end" || l.a === "boss" || l.a === "hits" ? "" : " і долети до фінішу") : "Протримайся якнайдовше";
+  $("bM").replaceChildren(...(l ? (l.m || []).map(m => { const e = el("p"); e.append(el("b", "", MUT[m].n), document.createTextNode(MUT[m].d)); return e; }) : [["Кожна хвиля міняє правила", "Темрява, задзеркалля, ковзанка, важке небо, рій, гроза та інші"], ["Кожна п'ята хвиля — велетень", "З кожним разом міцніший"], ["Станція кожні дві хвилі", "Обирай підсилення, вони складаються"]].map(([a, b]) => { const e = el("p"); e.append(el("b", "", a), document.createTextNode(b)); return e; })));
+  $("bS").replaceChildren(...(l ? [li("Виконай ціль", stars(i) > 0), li("Не більше 2 дотиків", stars(i) > 1), li(star3n(l), stars(i) > 2)] : [li(sv.surv.wave ? `Твій рекорд: хвиля ${sv.surv.wave}, відстань ${sv.surv.dist}` : "Перший політ стане рекордом", sv.surv.wave > 0)]));
+  onBrief = () => launch(l ? lvlPlan(i) : survPlan(), null); show("brief");
+}
+$("toLv").onclick = levels; $("toSu").onclick = () => brief(null); $("toTr").onclick = () => show("trip"); $("bGo").onclick = () => onBrief(); $("goT").onclick = begin; for (const b of ["bBack", "lBack", "tBack"]) $(b).onclick = () => { if (b === "bBack" && $("bK").textContent.includes("рівень")) return levels(); home(); show("start"); };
+for (const [b, d] of [["ringM", -1], ["ringP", 1]]) $(b).onclick = () => { sv.rsel = clamp(sv.rsel + d, 1, sv.ring); save(); home(); };
 function finish(win) {
-  mode = "end"; G.win = win; const z = ZN[Math.max(0, G.zone)], rec = G.dust > sv.best; if (rec) sv.best = G.dust; sv.bank += G.dust; sv.told = 1; const up = win && G.lv === sv.lv && sv.lv < 9; if (up) sv.lv++; const got = GOAL.filter(g => !sv.done.includes(g.id) && g.t(G)); for (const g of got) { sv.done.push(g.id); sv.bank += g.w; } save();
-  const cr = [["Долетіти до Землі", win], ["Розбити велетня", G.boss === 2], ["Не більше 3 ударів", win && G.hits <= 3]];
-  $("stars").replaceChildren(...cr.map(([n, ok]) => { const d = document.createElement("div"); d.className = ok ? "on" : ""; d.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 1.5l2.6 7.9 7.9 2.6-7.9 2.6L12 22.5l-2.6-7.9L1.5 12l7.9-2.6z"/></svg>'; const t = document.createElement("span"); t.textContent = n; d.append(t); return d; }));
-  $("title").textContent = win ? "Ти на Землі!" : "Світло згасло"; $("text").textContent = win ? `Політ тривав ${mmss(G.t)}.` + (up ? ` Відкрито рівень ${sv.lv}: швидше, але й пилу більше.` : "") : `Остання ділянка: ${z.n}. ${G.ch ? "У тебе ще лишався спалах!" : "Лови пил, він повертає світло."}`;
-  $("nD").textContent = "✦ " + G.dust; $("nK").textContent = "×" + G.maxMul; $("nR").textContent = G.broken; $("msg").textContent = got.length > 2 ? `Виконано цілей: ${got.length}. Нагорода +${got.reduce((a, g) => a + g.w, 0)} ✦` : got.length ? "Ціль виконано: " + got.map(g => `${g.n[0].toLowerCase() + g.n.slice(1)} (+${g.w} ✦)`).join(", ") : rec && G.dust ? "Новий рекорд!" : `Рекорд: ✦ ${sv.best}`;
-  shareText = (win ? `Моє світло долетіло від Нептуна до Землі за ${mmss(G.t)}! Зоряного пилу: ${G.dust}.` : `Моє світло згасло, остання ділянка — ${z.n}. Зоряного пилу: ${G.dust}.`) + " А ти долетиш? Гра «Політ зорі» — https://nebozvid.com.ua/gra/";
-  $("hud").classList.remove("on"); $("fl").classList.remove("on"); setTimeout(() => { label(); show("end"); $("flash").style.cssText = "opacity:0;transition:opacity 1.2s;background:" + (win ? "#ffe9c4" : "#04060c"); }, win ? 250 : 900);
+  if (G.mode !== "trip") return finish2(win);
+  mode = "end"; G.win = win; calmFx(); const z = ZS[Math.max(0, G.zone)], C = CHAPTERS[G.chap], rec = G.dust > sv.best; if (rec) sv.best = G.dust; sv.told = 1; let cores = 0;
+  if (win) { G.fin = [...new Set([...G.fin, G.chap])]; G.clean = G.hits === G.hits0; zoneDone(z.id); st1("c" + G.chap); if (G.tch === G.tch0) G.f.add("c" + G.chap); if (G.low) G.f.add("hole1"); cores = sv.fin.includes(G.chap) ? 1 : 3; if (!sv.fin.includes(G.chap)) sv.fin.push(G.chap); sv.chMax = Math.max(sv.chMax, Math.min(3, G.chap + 1)); if (G.chap === 3 && G.ring === sv.ring && sv.ring < 9) { sv.ring++; G.newRing = true; } }
+  const fresh = G.dust - G.banked, keep = win ? fresh : Math.round(fresh / 2); sv.bank += keep; G.banked = G.dust; const got = GOAL.filter(g => !sv.done.includes(g.id) && g.t(G)); for (const g of got) { sv.done.push(g.id); sv.bank += g.w; cores += g.k || 0; } sv.cores += cores; award(); toastQ.length = 0; $("toast").classList.remove("on"); save();
+  $("title").textContent = win ? C.end : "Світло згасло"; $("text").textContent = win ? `Розділ «${C.n}» пройдено за ${mmss(G.t - G.t0)}.` + (G.chap === 3 ? G.newRing ? ` Відкрито складність ${sv.ring}.` : " Далі подорож почнеться знову, але складніша." : ` Далі — «${CHAPTERS[G.chap + 1].n}».`) : `Остання ділянка: ${z.n}. Половину пилу цього розділу втрачено.`;
+  $("nD").textContent = "✦ " + G.dust; $("nK").textContent = "◆ " + cores; $("nR").textContent = "×" + G.maxMul; newMedals(); $("st3").style.display = "none";
+  $("msg").textContent = got.length > 1 ? `Виконано цілей: ${got.length}. Нагорода ${wealth(got.reduce((a, g) => a + g.w, 0), got.reduce((a, g) => a + (g.k || 0), 0))}` : got.length ? `Ціль виконано: ${got[0].n[0].toLowerCase() + got[0].n.slice(1)} (${wealth(got[0].w, got[0].k)})` : rec && G.dust ? "Новий рекорд!" : `Рекорд: ✦ ${sv.best}`;
+  $("hint").textContent = win ? `Полетиш далі: +40% світла, підсилення лишаються, пилу на ${15 * Math.min(6, G.leg + 1)}% більше.` : ""; shareText = (win ? `Розділ «${C.n}» у грі «Політ зорі» пройдено!` : `Моє світло згасло, остання ділянка — ${z.n}.`) + ` Зоряного пилу: ${G.dust}. А ти долетиш далі? https://nebozvid.com.ua/gra/`;
+  curtain(win);
 }
+// кінець рівня або виживання
+function finish2(win) {
+  mode = "end"; G.win = win; calmFx(); $("dockT").style.display = "none"; sv.told = 1; let cores = 0, sub = "", ttl = "", st = 0, msg = "", hint = ""; const lv = G.mode === "lvl", l = lv ? LEVELS[G.lvl] : null, A = lv ? AIM[l.a] : null;
+  if (lv) { if (win) { zoneDone(ZS[ZS.length - 1].id); st = starsOf(l, G); const was = stars(G.lvl); cores = Math.max(0, st - was) + (l.a === "boss" && !was ? 4 : 0); sv.lvls[G.lvl] = Math.max(was, st); if (!was) G.dust += 100 + 20 * G.lvl; sub = `Дотиків: ${G.tch}.` + (need3(l) ? ` Пилу зібрано ${Math.min(100, Math.round(G.eaten / Math.max(1, G.dustAll) * 100))}%.` : ""); hint = st === 3 ? "" : G.tch > 2 ? "Для двох зірок: не більше 2 дотиків" : "Для трьох зірок: " + star3n(l)[0].toLowerCase() + star3n(l).slice(1); } else sub = G.why || (G.light <= 0 ? `Світло згасло. Ціль: ${aimOf(G.lvl).toLowerCase()}.` : `Ціль не виконано: ${A.s.toLowerCase()} ${A.g(G)} з ${l.k}.`); ttl = win ? `Рівень ${G.lvl + 1} пройдено!` : `Рівень ${G.lvl + 1} не пройдено`; }
+  else { const w = Math.max(1, G.zone + 1), d = Math.floor(G.s), R0 = sv.surv, rec = d > R0.dist; if (rec) sv.surv = { wave: Math.max(w, R0.wave), dist: d }; st1("waves", w); sv.st.waveMax = Math.max(sv.st.waveMax || 0, w); cores = Math.floor(w / 5) * 2; ttl = rec ? "Новий рекорд!" : `Хвиля ${w}`; sub = `Хвиля ${w}, відстань ${d}, час ${mmss(G.t)}.` + (rec ? "" : ` Рекорд: хвиля ${R0.wave}, відстань ${R0.dist}.`); }
+  const keep = lv ? win ? G.dust : Math.round(G.dust / 2) : Math.round(G.dust * .4); if (!lv) hint = "У скарбничку йде 40% пилу: виживання — передусім заради рекорду"; sv.bank += keep; sv.best = Math.max(sv.best, G.dust); G.banked = G.dust; const got = GOAL.filter(g => !sv.done.includes(g.id) && g.t(G)); for (const g of got) { sv.done.push(g.id); sv.bank += g.w; cores += g.k || 0; } sv.cores += cores; award(); toastQ.length = 0; $("toast").classList.remove("on"); save(); if (got.length) msg = "Ціль виконано: " + got.map(g => g.n).join("; ");
+  $("title").textContent = ttl; $("text").textContent = sub; $("st3").innerHTML = lv ? star3(st) : ""; $("st3").style.display = lv && win ? "" : "none"; $("nD").textContent = "✦ " + keep; $("nK").textContent = "◆ " + cores; $("nR").textContent = "×" + G.maxMul; newMedals(); $("msg").textContent = msg; $("hint").textContent = hint;
+  shareText = (lv ? win ? `Рівень ${G.lvl + 1} «${l.n}» у грі «Політ зорі» пройдено на ${"★".repeat(st)}!` : `Рівень ${G.lvl + 1} «${l.n}» у грі «Політ зорі» поки не здається.` : `Виживання у грі «Політ зорі»: хвиля ${Math.max(1, G.zone + 1)}, відстань ${Math.floor(G.s)}.`) + " А ти зможеш? https://nebozvid.com.ua/gra/"; curtain(win || !lv && ttl === "Новий рекорд!");
+}
+const newMedals = () => { const nm = G.newM.map(i => MEDALS.find(m => m.id === i)); $("newM").replaceChildren(...nm.map(m => medalBtn(m, 66))); $("know").style.display = nm.length ? "" : "none"; $("factN").textContent = `${sv.facts.length} з ${MEDALS.length}`; G.newM = []; };
+const curtain = win => { SND.play(win ? "win" : "lose"); $("hud").classList.remove("on"); $("fl").classList.remove("on"); setTimeout(() => { label(); show("end"); $("end").scrollTop = 0; $("flash").style.cssText = "opacity:0;transition:opacity 1.2s;background:" + (win ? "#ffe9c4" : "#04060c"); }, win ? 250 : 900); };
+const label = () => { const n = nextLvl(); $("go").textContent = `Рівень ${n + 1}`; $("again").textContent = mode === "end" && G.win ? G.mode === "lvl" ? G.lvl + 1 < LEVELS.length ? `Рівень ${G.lvl + 2}` : "До рівнів" : "Летіти далі" : "Ще раз"; $("retry").style.display = mode === "end" && G.mode === "lvl" && G.win ? "" : "none"; };
+function goOn() { if (G.mode === "surv") return launch(survPlan(), null); if (G.mode === "lvl") return G.win ? G.lvl + 1 < LEVELS.length ? brief(G.lvl + 1) : levels() : launch(lvlPlan(G.lvl), null); if (!G.win) return launch(G.start, null); const o = G; if (o.chap === 3) o.ring = Math.min(9, o.ring + 1); launch((o.chap + 1) % 4, o); }
+// медаль: у колекції темна, поки не здобута; натиск відкриває факт
+function medalBtn(m, size, name) { const has = sv.facts.includes(m.id), b = el("button", "mb" + (has ? "" : " no")); b.setAttribute("aria-label", has ? m.n : "Ще не здобута: " + m.q); b.append(coin(m, size)); if (name) b.append(el("span", "", has ? m.n : "?")); b.onclick = () => openMedal(m); return b; }
+let mk = 0; const MT = ["Бронзова", "Срібна", "Золота", "Платинова"];
+function openMedal(m) {
+  mk = m.k; const has = sv.facts.includes(m.id), c = coin(m, 176); $("medal").classList.toggle("no", !has); $("mPic").replaceChildren(c); $("mN").textContent = has ? m.n : "Ще не здобута"; $("mK").textContent = `${MT[m.m]} медаль, ${m.k + 1} з ${MEDALS.length}`; $("mF").textContent = has ? m.fact : ""; $("mQ").textContent = m.q; const pr = m.st && !has; $("mBar").style.display = pr ? "" : "none"; if (pr) { const v = Math.min(stat(m.st), m.need); $("mBar").firstElementChild.style.width = v / m.need * 100 + "%"; $("mBar").lastElementChild.textContent = `${v} з ${m.need}`; } $("mR").textContent = has ? "" : `Нагорода: ${MCORE[m.m]} ◆ і науковий факт`;
+  $("medal").classList.add("on"); c.animate && !calm && c.animate([{ transform: "perspective(600px) rotateY(-200deg) scale(.6)", opacity: 0 }, { transform: "perspective(600px) rotateY(0) scale(1)", opacity: 1 }], { duration: 650, easing: "cubic-bezier(.2,.8,.3,1)" }); SND.play(has ? "gem" : "click", { vol: .6 });
+}
+// почати колекцію спочатку: лише за двома натисками
+function wipe() { const b = el("button", "alt wipe", "Почати колекцію спочатку"); let sure = false; b.onclick = () => { if (!sure) { sure = true; b.textContent = "Точно забрати всі медалі? Натисни ще раз"; return; } sv.facts = []; sv.st = {}; save(); shop(); }; return b; }
+const closeMedal = () => $("medal").classList.remove("on"); $("mX").onclick = closeMedal; $("medal").addEventListener("click", e => { if (e.target === $("medal")) closeMedal(); }); addEventListener("keydown", e => { if ($("medal").classList.contains("on")) { if (e.key === "Escape") closeMedal(); if (e.key === "ArrowLeft") $("mP").click(); if (e.key === "ArrowRight") $("mNx").click(); } });
+$("mP").onclick = () => openMedal(MEDALS[(mk + MEDALS.length - 1) % MEDALS.length]); $("mNx").onclick = () => openMedal(MEDALS[(mk + 1) % MEDALS.length]);
+let tab = "skins"; const TABS = { skins: "Герої", ships: "Кораблі", ups: "Покращення", facts: "Медалі" };
 function shop() {
-  $("bank").textContent = "✦ " + sv.bank; const btn = (txt, on, cls, f) => { const b = document.createElement("button"); b.textContent = txt; b.className = cls; b.disabled = !on; b.onclick = f; return b; };
-  $("ups").replaceChildren(...UP.map(u => { const l = lvl(u.id), full = l >= u.c.length, e = document.createElement("div"), t = document.createElement("div"), n = document.createElement("b"), d = document.createElement("span"); n.textContent = u.n; d.textContent = `${u.d} · ${l}/${u.c.length}`; t.append(n, d); e.append(t, btn(full ? "Готово" : "✦ " + u.c[l], !full && sv.bank >= u.c[l], "buy", () => { sv.bank -= u.c[l]; sv.up[u.id] = l + 1; save(); tone(659, .4, .1, "sine", 1318); shop(); })); return e; }));
-  $("skins").replaceChildren(...SKIN.map(k => { const own = sv.own.includes(k.id), b = btn("", own || sv.bank >= k.c, "skin" + (sv.skin === k.id ? " cur" : ""), () => { if (!own) { sv.bank -= k.c; sv.own.push(k.id); } sv.skin = k.id; save(); applySkin(); tone(784, .3, .08); shop(); }), i = document.createElement("i"), n = document.createElement("span"); i.style.background = k.h; n.textContent = k.n + (own ? "" : ` ✦ ${k.c}`); b.append(i, n); return b; }));
+  $("bank").textContent = `✦ ${sv.bank}   ◆ ${sv.cores}`; const btn = (txt, on, cls, f) => { const b = el("button", cls, txt); b.disabled = !on; b.onclick = f; return b; };
+  $("tabs").replaceChildren(...Object.keys(TABS).map(t => { const b = btn(TABS[t], true, tab === t ? "cur" : "", () => { tab = t; shop(); $("shop").scrollTop = 0; }); b.setAttribute("aria-pressed", tab === t); return b; }));
+  for (const t in TABS) $(t).style.display = tab === t ? "" : "none"; $("coreTip").style.display = tab === "skins" || tab === "ships" ? "" : "none"; $("coreTip").textContent = tab === "ships" ? "Як сісти: зореліт з'являється попереду й світить променем. Влети в зелене коло біля себе і тримайся в ньому, поки воно заповниться. Далі корабель несе тебе сам, а ти керуєш, як завжди." : "Зоряні ядра ◆ дають за медалі, розділи, велетнів, кротовини й ідеальні орбіти.";
+  const tile = (k, own, cur, img, buy, use) => { const b = btn("", own ? !!use : sv.cores >= k.c, "skin" + (cur ? " cur" : ""), () => { if (!own) { sv.cores -= k.c; buy(); SND.play("buy"); } if (use) use(); save(); shop(); }), i = picture(img, 104); b.append(i, el("b", "", k.n), el("span", "", k.p), el("em", "", cur ? "Обрано" : own ? (use ? "Обрати" : "В ангарі") : "◆ " + k.c)); if (own && !use) b.classList.add("own"); return b; };
+  $("skins").replaceChildren(...SKINS.map(k => tile(k, sv.own.includes(k.id), sv.skin === k.id, "skin_" + k.id, () => sv.own.push(k.id), () => { sv.skin = k.id; setHero(k.id); })));
+  $("ships").replaceChildren(...SHIPS.map(k => tile(k, sv.ships.includes(k.id), false, "ship_" + k.id, () => sv.ships.push(k.id), null)));
+  $("ups").replaceChildren(...UP.map(u => { const l = lvl(u.id), full = l >= u.m, c = Math.round(u.b * UPC[l] / 50) * 50, e = el("div"), t = el("div"), p = el("p", "pips"); for (let i = 0; i < u.m; i++) p.append(el("i", i < l ? "on" : "")); t.append(el("b", "", u.n), el("span", "", u.d), p); e.append(t, btn(full ? "Готово" : "✦ " + c, !full && sv.bank >= c, "buy", () => { sv.bank -= c; sv.up[u.id] = l + 1; save(); SND.play("buy"); shop(); })); return e; }));
+  $("facts").replaceChildren(el("p", "sum", `Зібрано ${sv.facts.length} з ${MEDALS.length}. Кожна — за особливе досягнення: натисни, щоб побачити завдання.`), ...MEDALS.map(m => medalBtn(m, 76, true)), ...(sv.facts.length ? [wipe()] : []));
 }
-$("go").onclick = begin; $("again").onclick = begin; const label = () => { $("go").textContent = "Летіти" + (sv.lv > 1 ? " · рівень " + sv.lv : ""); $("again").textContent = mode === "end" && G.win && sv.lv > G.lv ? "Рівень " + sv.lv : "Ще раз"; }; for (const b of ["toShop", "toShop2"]) $(b).onclick = () => { back = mode === "end" ? "end" : "start"; shop(); show("shop"); }; $("close").onclick = () => { goals(); show(back); };
+$("go").onclick = () => brief(nextLvl()); $("retry").onclick = () => launch(lvlPlan(G.lvl), null); $("again").onclick = goOn; for (const b of ["toShop", "toShop2", "toMed"]) $(b).onclick = () => { if (b === "toMed") tab = "facts"; else if (tab === "facts") tab = "skins"; back = mode === "end" ? "end" : "start"; shop(); show("shop"); $("shop").scrollTop = 0; }; $("close").onclick = () => { home(); show(back); }; $("toHome").onclick = () => { const lv = G.mode === "lvl"; mode = "start"; reset(); G.s = 40; home(); if (lv) levels(); else show("start"); };
 $("share").onclick = async () => { try { if (navigator.share) { await navigator.share({ text: shareText }); return; } } catch (e) { if (e.name === "AbortError") return; } try { await navigator.clipboard.writeText(shareText); $("msg").textContent = "Скопійовано — встав у повідомлення друзям"; } catch { $("msg").textContent = shareText; } };
-goals(); mgr.onProgress = (u, a, b) => { $("go").textContent = `Завантаження ${Math.round(a / b * 100)}%`; }; mgr.onLoad = () => { label(); $("go").disabled = false; }; mgr.onError = u => { console.warn("не завантажилось", u); };
+mgr.onProgress = (u, a, b) => { $("go").textContent = `Завантаження ${Math.round(a / b * 100)}%`; }; mgr.onLoad = () => { label(); $("go").disabled = false; }; mgr.onError = u => { console.warn("не завантажилось", u); };
 
 /* ---------- правила ---------- */
-function gain(n) { const v = Math.round(n * G.mul * (1 + .25 * (G.lv - 1))); G.dust += v; return v; }
-function charge(n) { if (G.ch >= 3) return; G.chP += n; while (G.chP >= G.need && G.ch < 3) { G.chP -= G.need; G.ch++; tone(440, .35, .08, "sine", 880); } if (G.ch >= 3) G.chP = 0; }
-function flash() { if (mode !== "fly") return; if (!G.ch) { pop("Збирай пил для спалаху"); return; } const w = waves.find(w => !w.on); if (!w) return; G.ch--; Object.assign(w, { on: true, z: -1, x: G.x, y: G.y, hit: 0 }); G.pulse = 1.6; burst(G.x, G.y, 22, 0xfff0c8, 10); tone(160, .5, .16, "sawtooth", 900); noise(.35, .1, 2400); }
-function smash(x, y, z, r) { G.broken++; burst(x, y, 16 + r * 8 | 0, 0xffc080, 8 + r * 3, z); burst(x, y, 8, 0x9a8672, 6, z); const v = gain(4); pop("+" + v, x * (z < -20 ? .5 : 1), y + 1); charge(1); G.light = Math.min(G.max, G.light + 1); noise(.4, .22, 900); }
-function hurt(d) {
-  if (G.inv || G.star) return; if (G.shield) { G.shield = 0; G.inv = 1; pop("Щит урятував!", G.x, G.y + 1.6, true); burst(G.x, G.y, 26, 0x9cc2ff, 12); tone(300, .4, .15, "triangle", 90); return; }
-  G.hits++; G.light -= d; G.inv = 1.4; G.shake = 1; G.boost = 0; G.v *= .6; if (G.mul > 1) pop("Серію втрачено"); G.chain = 0; G.mul = 1; burst(G.x, G.y, 34, 0xffa04a, 13); tone(130, .5, .3, "triangle", 45); noise(.3, .2, 700); if (navigator.vibrate) try { navigator.vibrate(60); } catch {}
+const mu = m => G.zone >= 0 && ZS[G.zone].mut.includes(m), hard = () => 1 + .12 * (G.hd - 1) + .06 * G.chap, pan = x => x / 6;
+function gain(n) { const v = Math.max(1, Math.round(n * G.mul * (G.mirror > 0 ? 2 : 1) * (mu("rush") ? 2 : 1) * (mu("gold") ? 3 : 1) * (1 + .15 * (G.ring - 1) + .15 * Math.min(6, G.leg)) * (1 + .06 * lvl("rich")) * (1 + .5 * card1("risk")) * (riding("reap") ? 2 : 1))); G.dust += v; st1("dust", v); return v; }
+function charge(n) { const m = chMaxN(), k = needN(); if (G.ch >= m || mu("mute")) return; G.chP += n; while (G.chP >= k && G.ch < m) { G.chP -= k; G.ch++; SND.play("mul", { vol: .45, semi: -5 }); } if (G.ch >= m) G.chP = 0; }
+function shoot(dz = 0, quiet) { const w = waves.find(w => !w.on); if (!w) return false; Object.assign(w, { on: true, z: -1 + dz, x: G.x, y: G.y, hit: 0, w: (perk("meteor") ? 1.35 : 1) * (1 + .08 * lvl("wide")) * (1 + .33 * card1("wave")) }); if (!quiet) { G.pulse = 1.6; burst(G.x, G.y, 22, 0xfff0c8, 10); SND.play("flash"); } return true; }
+function flash() { if (mode !== "fly" || G.tun) return; if (!G.ch) { pop("Збирай пил для спалаху"); return; } if (shoot()) { G.ch--; G.z.flash++; for (let i = 1; i <= card1("twin"); i++) shoot(9 * i, true); } }
+function smash(x, y, z, r) { G.broken++; if (++G.z.broken >= 30 && G.zone >= 0 && ZS[G.zone].id === "saturn") G.f.add("sat2"); burst(x, y, 16 + r * 8 | 0, 0xffc080, 8 + r * 3, z); burst(x, y, 8, 0x9a8672, 6, z); const v = gain(3); pop("+" + v, x * (z < -20 ? .5 : 1), y + 1); charge(.6); heal(1 + 3 * card1("thirst")); SND.play("smash", { vol: clamp(1 + z / 90, .35, 1), pan: pan(x), vary: .1, semi: 2 - r * 3 }); }
+function hurt(d, why) {
+  if (G.inv || G.star) return; G.tch++; if (G.ride) { G.ride.hp--; G.inv = .9; G.shake = .8; burst(G.x, G.y, 24, 0xffa04a, 12); SND.play("hit", { semi: 4 }); if (G.ride.hp <= 0) eject(true); else pop("Корабель пошкоджено!"); return; }
+  if (G.shield) { G.shield--; G.inv = 1; pop("Щит урятував!", G.x, G.y + 1.6, true); burst(G.x, G.y, 26, 0x9cc2ff, 12); SND.play("shield"); return; }
+  G.hits++; G.light -= d * (1 + .35 * card1("risk")) * (G.mode === "surv" ? 1 + .04 * Math.max(0, G.zone) : 1); G.inv = 1.4; G.shake = 1; G.boost = 0; G.v *= .6; pop(why || (G.mul > 1 ? "Серію втрачено" : "Удар!")); G.chain = 0; G.mul = 1; burst(G.x, G.y, 34, 0xffa04a, 13); SND.play("hit"); if (navigator.vibrate) try { navigator.vibrate(60); } catch {}
 }
-function combo() { G.chain++; G.chainT = 2.6; const m = Math.min(5, 1 + Math.floor(G.chain / 20)); if (m > G.mul) { G.mul = m; G.maxMul = Math.max(G.maxMul, m); pop("Серія ×" + m + "!", G.x, G.y + 2, true); tone(523, .5, .1, "sine", 1046); } }
-const BN = { magnet: "Магніт!", shield: "Щит!", star: "Супернова!", bolt: "+1 спалах" };
+function combo() { G.chain++; G.chainT = 2.4 + 1.2 * card1("chain"); const m = Math.min(5, 1 + Math.floor(G.chain / (26 - 5 * card1("chain")))); if (m > G.mul) { G.mul = m; G.maxMul = Math.max(G.maxMul, m); pop("Серія ×" + m + "!", G.x, G.y + 2, true); SND.play("mul", { semi: (m - 2) * 2 }); } }
+const PENTA = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22], BN = { magnet: "Магніт!", shield: "Щит!", star: "Супернова!", bolt: "+1 спалах" }, SH = Object.fromEntries(SHIPS.map(s => [s.id, s]));
+function eat(d) { d.got = true; if (!G.tun) G.eaten++; if (G.zone >= 0 && ZS[G.zone].id === "neptune" && !G.tun) { G.z.dust = G.chain ? G.z.dust + 1 : 1; if (G.z.dust >= 60 && G.ring >= 2) G.f.add("nep2"); } gain(1); charge(1); combo(); heal(.6); G.cold = Math.max(0, G.cold - .03); G.pulse = Math.max(G.pulse, .8); if (card1("echo") && ++G.echo >= 30 / card1("echo")) { G.echo = 0; shoot(); } burst(d.x, d.y, 3, HR.ice || HR.fire || 0xffd68c, 5); const c = G.chain % 20; SND.play("ping", { semi: PENTA[Math.min(9, c / 2 | 0)] - 12, pan: pan(d.x), vol: .75, gap: .04, vary: .004 }); }
+function edge(x, y, why) { G.near++; const v = gain(2 * (1 + 2 * card1("edge"))); if (card1("edge")) heal(3 * card1("edge")); pop(why + " +" + v, x, y); }
 
+// зореліт: летить попереду й світить променем; промінь малює коло просто біля гравця — треба влетіти в коло й утриматися
+const dockAt = k => [Math.sin(k.c * .95 + k.h) * 2.7, .2 + Math.sin(k.c * 1.1 + k.h * 2) * 1.3], novice = () => stat("rides") < 2;
+function docking(dt) {
+  const k = G.dock, b = 1 + .12 * lvl("dock"), away = k.t <= .8; k.t -= dt; k.c += dt * (novice() ? .5 : stat("rides") < 6 ? .72 : 1); k.z = mix(k.z, away ? -140 : -15 + 9 * k.p, 1 - Math.exp(-dt * (away ? 2 : 1.7))); const [x, y] = dockAt(k), d = Math.hypot(x - G.x, y - G.y), on = !away && k.z > -30 && d < 1.55 * b; k.on = on; k.p = clamp(k.p + (on ? dt * b / 1.6 : -dt * .22), 0, 1); if (on && (k.b = (k.b || 0) - dt) <= 0) { k.b = .26; SND.play("click", { semi: k.p * 14, vol: 1.3 }); }
+  if (on && !k.was) SND.play("gate", { vol: .5 }); k.was = on; if (k.z > -30 && !away) put("dockT", on ? `Тримайся в колі! ${Math.round(k.p * 100)}%` : k.p > .05 ? "Повернися в коло!" : "Влети в зелене коло"); $("dockT").classList.toggle("ok", on);
+  if (k.p >= 1) { G.dock = null; G.rides++; st1("rides"); const s = SH[k.type]; G.ride = { type: k.type, t: s.t + 2 * lvl("ship"), hp: 3 }; G.ride.max = G.ride.t; G.inv = 1.4; $("card").classList.remove("on"); pop("Ти на кораблі! " + s.p, G.x, G.y + 2, true); SND.play("shield"); SND.play("win", { vol: .35, semi: 5 }); burst(x, y, 40, 0x7fe0ff, 13); setShip(k.type); TL = SHIP[k.type].tl; }
+  else if (k.t <= 0) { G.dock = null; pop("Зореліт полетів. Наступний ще трапиться", G.x, G.y + 2); }
+}
+function eject(boom) { const n = SH[G.ride.type].n; if (!boom && G.ride.type === "sail" && G.ride.hp === 3) st1("sailOk"); G.ride = null; TL = HR.tl; G.inv = 1.8; if (boom) { burst(G.x, G.y, 70, 0xff9040, 18); SND.play("bosshit"); pop("Корабель знищено! Летиш далі", G.x, G.y + 2, true); } else { SND.play("gate", { semi: -5 }); pop(`«${n}» відстикувався`, G.x, G.y + 2); } }
+
+// у кротовині: лише сяйво й пил; наприкінці — один із трьох виходів
+function enter(w) {
+  w.got = true; G.worms++; st1("worms"); G.exo = 0; G.last = "wh"; G.tun = 6.4; G.ts = 0; G.exit = w.exit || pick(["gold", "gold", "mirror", "back"]); W.tdust = []; const ph = rnd(0, 6), two = G.exit === "gold"; for (let i = 0; i < 88; i++) for (let j = 0; j < (two ? 2 : 1); j++) { const a = ph + i * .17 + j * Math.PI, r = 2.6 + 1.2 * Math.sin(i * .19); W.tdust.push({ s: 26 + i * 3.1, x: r * Math.cos(a) * 1.15, y: r * Math.sin(a) }); }
+  sv.cores++; save(); G.inv = 0; SND.play("worm"); card("Кротовина", "+1 ◆  Лови пил — тут безпечно", "Справжніх ще не знайшли: поки це лише розв'язок рівнянь Ейнштейна"); $("flash").style.cssText = "background:#cfe2ff;opacity:.9"; requestAnimationFrame(() => $("flash").style.cssText = "background:#cfe2ff;opacity:0;transition:opacity .6s");
+}
+function leave() {
+  $("flash").style.cssText = "background:#cfe2ff;opacity:.95"; requestAnimationFrame(() => $("flash").style.cssText = "background:#cfe2ff;opacity:0;transition:opacity .8s"); SND.play("gate"); G.inv = 1.6; G.boost = 1.6; sv.st.exits = [...new Set([...(sv.st.exits || []), G.exit])];
+  if (G.exit === "gold") { G.light = G.max; const v = gain(40); pop("Скарбниця! Світло на повну +" + v, G.x, G.y + 2, true); }
+  if (G.exit === "mirror") { G.mirror = 9; pop("Задзеркалля! Ліво — це право, пил ×2", G.x, G.y + 2, true); }
+  if (G.exit === "back") { G.s = Math.max(ZS[G.zone].a + 5, G.s - 170); for (const l of [W.dust, W.gem]) for (const o of l) if (o.s > G.s && o.got) o.got = false; pop("Назад у часі! Пил знову на місці", G.x, G.y + 2, true); }
+}
+const holeAt = h => [h.x + Math.sin(G.t * .6 + h.h) * .8, h.y + Math.cos(G.t * .5 + h.h) * .4], wormAt = w => [w.x + Math.sin(G.t * .8 + w.h) * 1.1, w.y + Math.sin(G.t * 1 + w.h * 2) * .5], ORB = 2.55;
+
+function zoneDone(id) {
+  G.passed.push(id); const z = G.z, ok = G.tch === z.tch, h = G.ring >= 2, F = (k, at1, c) => { if (id === at1 && c) G.f.add(k); }, C = (k, at1, c) => { if (id === at1 && c) st1(k); };
+  C("nep1", "neptune", ok && !z.flash); C("ura2", "uranus", z.cold < .34); C("sat1", "saturn", !z.iceMiss); C("nJup", "jupiter", ok); C("calmMars", "mars", !z.devil); C("moon10", "moon", z.rings >= 10); C("ven1", "venus", G.light >= G.max * .95); C("com1", "comet", !z.jet);
+  F("belt1", "belt", h && ok && z.slain); F("mars1", "mars", G.ring >= 3 && ok); F("ven2", "venus", h && ok && !z.burnt); F("mer1", "mercury", z.temp <= .41); F("sun2", "sun", h && !z.loopMiss); F("plu1", "pluto", h && ok && !z.flash); F("voy1", "helio", h && !z.frontMiss); F("pul1", "pulsar", h && ok);
+  G.z = zoneNew(G.tch);
+}
+// медалі: перевіряємо завдання під час польоту; нагорода з'являється одразу
+function award() { for (const m of MEDALS) if (!sv.facts.includes(m.id) && earned(m)) { sv.facts.push(m.id); G.newM.push(m.id); sv.cores += MCORE[m.m]; save(); toastQ.push(m); } if (toastQ.length && !toastOn) toast(); }
+const toastQ = []; let toastOn = false;
+function toast() { const m = toastQ.shift(); if (!m) { toastOn = false; return; } toastOn = true; const e = $("toast"); e.replaceChildren(coin(m, 58), el("div", "", "")); e.lastChild.append(el("span", "", `Медаль! +${MCORE[m.m]} ◆`), el("b", "", m.n)); e.classList.add("on"); SND.play("win", { vol: .45, semi: 3 }); setTimeout(() => { e.classList.remove("on"); setTimeout(toast, 450); }, 2600); }
+
+const hpOf = (b, i) => G.mode === "lvl" ? G.plan.boss : G.mode === "surv" ? b.hp - 1 + Math.floor(i / 3) : b.hp + G.ring - 1;
 function rules(dt, s0) {
-  const near = (o, w = .8) => o.s > s0 - w && o.s <= G.s + w, zi = clamp(Math.floor((G.s - 90) / LEG), 0, 7), z = G.s < 90 ? null : ZN[zi], u = z ? (G.s - z.a) / LEG : 0;
-  if (z && zi > G.zone) { if (G.zone >= 0 && G.zone < 7) { const v = gain(20); pop("Ділянку пройдено +" + v, G.x, G.y + 2, true); } G.zone = zi; z.dot.style.background = z.col; card(z.n, z.do, z.f); }
-  const id = z ? z.id : "";
-  // пил
-  const pull = 2.1 + lvl("magnet") * .9 + (G.mag > 0 ? 7 : 0) + (G.star > 0 ? 2 : 0);
-  for (const d of W.dust) { if (d.s > G.s + 26) break; if (d.got || d.s < s0 - 1.5) continue; const a = Math.hypot(d.x - G.x, d.y - G.y), ah = d.s - G.s; if (a < pull && ah < 5 + pull * 2) { const e = 1 - Math.exp(-dt * (G.mag > 0 ? 7 : 9)); d.x = mix(d.x, G.x, e); d.y = mix(d.y, G.y, e); } if (near(d, 1) && a < 1.5) { d.got = true; gain(1); charge(1); combo(); G.light = Math.min(G.max, G.light + .7); G.pulse = Math.max(G.pulse, .8); burst(d.x, d.y, 3, 0xffd68c, 5); tone(NOTE[Math.min(7, G.chain % 20 / 2.5 | 0)], .24, .06); } }
-  // каміння й супутники
-  for (const r of W.rock) { if (r.s > G.s + 3) break; if (r.far || r.hit || !near(r)) continue; const d = Math.hypot(r.x - G.x, r.y - G.y), lim = (r.sat ? r.r * 1.15 : r.r * .85) + .55; if (d < lim) { r.hit = true; if (G.star > 0) smash(r.x, r.y, 0, r.r); else hurt(r.ice ? 16 : 22); } else if (d < lim + .75 && !r.seen && r.s <= G.s && !r.ice) { r.seen = true; G.near++; const v = gain(3); pop("Впритул! +" + v, r.x, r.y + 1); tone(990, .16, .05); } }
-  for (const g of W.gem) { if (g.s > G.s + 3) break; if (!g.got && near(g, 1) && Math.hypot(g.x - G.x, g.y - G.y) < 1.7 + (G.mag > 0 ? 3 : 0)) { g.got = true; G.gems++; const v = gain(10); pop("Діамант +" + v, g.x, g.y + 1.2, true); burst(g.x, g.y, 18, 0xa8ecff, 9); tone(1318, .5, .08, "sine", 1760); charge(3); } }
-  for (const b of W.bub) { if (b.s > G.s + 3) break; if (!b.got && near(b, 1) && Math.hypot(b.x - G.x, b.y - G.y) < 1.9) { b.got = true; pop(BN[b.t], G.x, G.y + 2, true); burst(b.x, b.y, 20, 0x9cc2ff, 9); tone(587, .5, .1, "sine", 1174); if (b.t === "magnet") G.mag = 8; if (b.t === "shield") G.shield = 1; if (b.t === "star") { G.star = 5; G.boost = 5; } if (b.t === "bolt") { if (G.ch < 3) G.ch++; else gain(10); } } }
-  for (const g of W.gate) if (!g.got && g.s > s0 && g.s <= G.s) { g.got = true; if (Math.hypot(g.x - G.x, g.y - G.y) < 2.4) { if (!g.ice) G.boost = g.moon ? 1.9 : 2.4; G.light = Math.min(G.max, G.light + 6); burst(g.x, g.y, 30, 0x9cc2ff, 12); tone(196 + (g.moon ? G.moonRings * 30 : 0), .8, .11, "sine", 784 + (g.moon ? G.moonRings * 70 : 0)); if (g.ice) { const v = gain(10); pop("Є просвіт! +" + v, G.x, G.y + 2); } if (g.moon) { G.moonRings++; const v = gain(5 + G.moonRings); pop(`Кільце ${G.moonRings} з 10  +${v}`, G.x, G.y + 2, G.moonRings === 10); } } }
-  // Нептун: пориви вітру
-  const ws = id === "neptune" && u > .12 && u < .95 ? Math.sin((G.t) * 1.25) : 0; G.wind = mix(G.wind, Math.abs(ws) > .45 ? Math.sign(ws) : 0, 1 - Math.exp(-dt * 4)); G.tx = clamp(G.tx + G.wind * 4.2 * dt, -FX, FX);
-  // Юпітер: притягання й блискавки, про які попереджає світла лінія
-  if (id === "jupiter" && u > .1 && u < .93) { G.tx = clamp(G.tx - .9 * dt, -FX, FX); G.boltT -= dt; if (G.boltT <= 0) { G.boltT = rnd(1.15, 1.75) / (1 + .15 * (G.lv - 1)); const b = bolts.find(b => !b.on); if (b) Object.assign(b, { on: true, t: 0, x: clamp(G.x + rnd(-1.2, 1.2), -FX, FX), y: G.y, a: rnd(-.9, .9) }); } }
-  for (const b of bolts) if (b.on) { const t0 = b.t; b.t += dt; if (t0 < 1.05 && b.t >= 1.05) { const d = Math.abs((G.x - b.x) * Math.cos(b.a) + (G.y - b.y) * Math.sin(b.a)); G.shake = Math.max(G.shake, .5); noise(.5, .3, 3200); if (d < 1.15) hurt(20); else if (d < 2.4) { G.near++; const v = gain(3); pop("Ухилився! +" + v); } } if (b.t > 1.4) b.on = false; }
-  G.fog = mix(G.fog, id === "mars" && u > .06 && u < .9 ? 1 : 0, 1 - Math.exp(-dt * 1.4));
-  // велетень
-  if (id === "belt" && !G.boss && u > .08) { G.boss = 1; G.B = { hp: 5, x: 0, y: 0, z: -150, t: 0, sh: 2, red: 0 }; }
-  const B = G.B; if (B && G.boss === 1) {
-    B.t += dt; B.red = Math.max(0, B.red - dt * 2); const gone = u > .92 || id !== "belt"; B.z = mix(B.z, gone ? -320 : -58, 1 - Math.exp(-dt * (gone ? .9 : 1.5))); B.x = Math.sin(B.t * .8) * 3.4; B.y = 1 + Math.sin(B.t * 1.15) * 2;
-    if (gone && B.z < -250) { G.boss = 3; pop("Велетень утік", G.x, G.y + 2); }
-    B.sh -= dt; if (B.sh <= 0 && !gone && B.z > -80) { B.sh = mix(1.05, 1.7, B.hp / 5) / (1 + .15 * (G.lv - 1)); const T = 1.25; G.shots.push({ x: B.x, y: B.y, z: B.z + 6, vx: (G.x - B.x) / T, vy: (G.y - B.y) / T, vz: -(B.z + 6) / T, r: rnd(.8, 1.15), k: Math.random() * RK | 0, ax: new T3.Vector3(rnd(-1, 1), 1, rnd(-1, 1)).normalize() }); tone(90, .3, .12, "triangle", 50); }
+  if (G.tun > 0) {
+    G.tun -= dt; const a0 = G.ts; G.ts += 44 * dt; for (const d of W.tdust) { if (d.s > G.ts + 20) break; if (d.got || d.s < a0 - 1.5) continue; const a = Math.hypot(d.x - G.x, d.y - G.y); if (a < 2.2 && d.s < G.ts + 12) { d.x = mix(d.x, G.x, 1 - Math.exp(-dt * 9)); d.y = mix(d.y, G.y, 1 - Math.exp(-dt * 9)); } if (d.s <= G.ts + 1 && a < 1.6) eat(d); }
+    if (G.tun <= 0) { G.tun = 0; leave(); } return;
   }
-  for (const q of G.shots) { const z0 = q.z; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (z0 < 0 && q.z >= 0) { const d = Math.hypot(q.x - G.x, q.y - G.y); if (d < q.r * .85 + .55) { q.dead = true; if (G.star > 0) smash(q.x, q.y, 0, q.r); else hurt(18); } else if (d < q.r + 1.3) { G.near++; const v = gain(3); pop("Ухилився! +" + v, q.x, q.y + 1); } } } G.shots = G.shots.filter(q => !q.dead && q.z < 14);
-  // хвиля спалаху летить уперед і трощить усе на шляху
+  const near = (o, w = .8) => o.s > s0 - w && o.s <= G.s + w, zi = clamp(Math.floor((G.s - 90) / LEG), 0, ZS.length - 1), z = G.s < 90 ? null : ZS[zi], u = z ? (G.s - z.a) / LEG : 0, id = z ? z.id : "", inn = u > .06 && u < .94, E = env();
+  if (G.mode === "surv") { while (zi >= ZS.length - 2) grow(); if (!G.best && sv.surv.dist > 300 && G.s > sv.surv.dist) { G.best = true; pop("Ти побив свій рекорд!", G.x, G.y + 2, true); SND.play("win", { vol: .5 }); } }
+  if (z && zi > G.zone) { if (G.zone >= 0) { zoneDone(ZS[G.zone].id); const v = gain(12); pop((G.mode === "surv" ? "Хвилю пройдено +" : "Ділянку пройдено +") + v, G.x, G.y - 2.4, true); if (card1("guard")) G.shield = Math.max(1, G.shield); } G.zone = zi; if (z.dot) z.dot.style.background = z.col; const ms = z.mut.map(m => MUT[m]); if (G.mode === "surv") { G.hd = 1 + zi * .32; G.ring = 1 + Math.floor(zi / 5); G.chap = Math.min(3, Math.floor(zi / 6)); if (zi && zi % 5 === 0) { sv.cores++; pop("Рубіж! +1 ◆", G.x, G.y + 2, true); } } const mn = ms.map(m => m.n).join(" + "); card(G.mode === "surv" ? `Хвиля ${zi + 1}: ${ms.length ? mn : z.n}` : ms.length ? `${z.n}: ${mn[0].toLowerCase() + mn.slice(1)}` : z.n, ms.length ? ms.map(m => m.d).join(". ") : z.do, ms.length ? (G.mode === "surv" ? z.n + ". " : "") + z.do : z.f); SND.play("zone"); if (perk("astro") && !G.half && zi >= ZS.length / 2) { G.half = true; G.shield++; } }
+  for (const q of W.stn) if (!q.got && q.s > s0 && q.s <= G.s) { q.got = true; G.picks = 1; heal(G.max * .15); return choose(); }
+  // зорельоти
+  for (const q of W.ship) if (!q.got && G.s >= q.s) { q.got = true; if (!G.ride) { G.dock = { type: q.type, t: 15, p: 0, z: -90, c: 0, h: rnd(0, 6) }; card("Зореліт «" + SH[q.type].n + "»", "Влети в зелене коло й тримайся в ньому", SH[q.type].p); SND.play("bonus", { semi: -5 }); } }
+  if (G.dock) docking(dt); if (G.ride && (G.ride.t -= dt) <= 0) eject(false);
+  if (riding("sail")) heal(5 * dt);
+  // пил
+  const pull = 1.7 + lvl("magnet") * .5 + card1("pull") * .9 + (perk("saturn") ? 1.2 : 0) + (G.mag > 0 ? 6 : 0) + (G.star > 0 ? 2 : 0) + (riding("reap") ? 6 : 0), fast = G.mag > 0 || riding("reap");
+  for (const d of W.dust) { if (d.s > G.s + 26) break; if (d.got || d.s < s0 - 1.5) continue; if (d.h) { const [x, y] = holeAt(d.h); d.x = x + ORB * Math.cos(d.a); d.y = y + ORB * Math.sin(d.a); } const a = Math.hypot(d.x - G.x, d.y - G.y), ah = d.s - G.s; if (a < pull && ah < 5 + pull * 2 && !d.h) { const e = 1 - Math.exp(-dt * (fast ? 7 : 9)); d.x = mix(d.x, G.x, e); d.y = mix(d.y, G.y, e); } if (near(d, 1) && a < 1.35) eat(d); }
+  // каміння й супутники; охоронці розбивають те, що от-от ударить
+  if (perk("hole")) G.eatT -= dt; for (let i = 0; i < G.dr.length; i++) G.dr[i] = Math.max(0, G.dr[i] - dt);
+  for (const q of W.rock) { if (q.s > G.s + 3) break; if (q.far || q.hit || !near(q)) continue; const d = Math.hypot(q.x - G.x, q.y - G.y), lim = (q.sat ? q.r * 1.15 : q.r * .85) + (G.ride ? .75 : .52); if (d < lim) { q.hit = true; const dn = G.dr.findIndex(t => !t); if (G.star > 0 || riding("ram")) smash(q.x, q.y, 0, q.r); else if (dn >= 0 && !G.inv) { G.dr[dn] = 7; smash(q.x, q.y, 0, q.r); pop("Охоронець прикрив!", G.x, G.y + 1.8); G.inv = .3; } else if (perk("hole") && G.eatT <= 0) { G.eatT = 10; const v = gain(12); pop("Поглинуто! +" + v, G.x, G.y + 1.6, true); SND.play("bosshit", { vol: .6, semi: 5 }); } else hurt(q.ice ? 16 : 21); } else if (d < lim + .7 && !q.seen && q.s <= G.s && !q.wall) { q.seen = true; edge(q.x, q.y + 1, "Впритул!"); SND.play("near", { pan: pan(q.x) }); } }
+  for (const g of W.gem) { if (g.s > G.s + 3) break; if (!g.got && near(g, 1) && Math.hypot(g.x - G.x, g.y - G.y) < 2 + (fast ? 3 : 0)) { g.got = true; G.gems++; st1("gems"); if (++G.z.gems >= 18 && id === "rogue") G.f.add("rog1"); G.cold = Math.max(0, G.cold - .35); const v = gain(8); pop("Діамант +" + v, g.x, g.y + 1.2, true); burst(g.x, g.y, 18, 0xa8ecff, 9); SND.play("gem", { pan: pan(g.x) }); charge(2); } }
+  for (const b of W.bub) { if (b.s > G.s + 3) break; if (!b.got && near(b, 1) && Math.hypot(b.x - G.x, b.y - G.y) < 2.1) { b.got = true; burst(b.x, b.y, 20, b.t === "exo" ? 0xc080ff : 0x9cc2ff, 9);
+    if (b.t === "exo") { G.exo = Math.min(3, G.exo + 1); pop(G.exo >= 3 ? "Екзотична матерія: 3 з 3. Кротовина відкриється!" : `Екзотична матерія: ${G.exo} з 3`, G.x, G.y + 2, true); SND.play("gem", { semi: G.exo * 3 - 8 }); gain(8); continue; }
+    if (b.t === "rec") { G.record = true; sv.cores++; save(); card("Золота платівка", "«Пересилаємо привіт із нашого світу, бажаємо щастя, здоров'я і многая літа»", "Це справжнє українське вітання з борту «Вояджера». +1 ◆"); SND.play("win", { vol: .7 }); gain(50); continue; }
+    const k = 1 + .15 * lvl("bonus"); pop(BN[b.t], G.x, G.y + 2, true); SND.play(b.t === "shield" ? "shield" : "bonus"); if (b.t === "magnet") G.mag = 8 * k; if (b.t === "shield") G.shield = Math.min(4, G.shield + 1); if (b.t === "star") { G.star = 4.5 * k; G.boost = 3; } if (b.t === "bolt") { if (G.ch < chMaxN()) G.ch++; else gain(8); } } }
+  for (const g of W.gate) if (!g.got && g.s > s0 && g.s <= G.s) { g.got = true; const in1 = Math.hypot(g.x - G.x, g.y - G.y) < 2.7; if (g.ice) in1 ? G.iceOk++ : G.z.iceMiss++; if (in1) { if (!g.ice) G.boost = g.moon ? 1.5 : 2; heal(5); burst(g.x, g.y, 30, 0x9cc2ff, 12); SND.play("gate", { semi: g.moon ? PENTA[G.moonRings % 10] - 5 : 0, vary: 0 }); if (g.ice) { const v = gain(8); pop("Є просвіт! +" + v, G.x, G.y + 2); } if (g.moon) { G.moonRings++; st1("rings"); G.z.rings++; const v = gain(4 + G.moonRings); pop(`Кільце ${G.moonRings}  +${v}`, G.x, G.y + 2, G.moonRings === 10); } } }
+  // Нептун: пориви вітру
+  const calmShip = riding("sail"), ws = id === "neptune" && u > .12 && u < .95 && !calmShip && !G.dock ? Math.sin(G.t * 1.25) : 0, w1 = Math.abs(ws) > .45 ? Math.sign(ws) : 0; if (w1 && Math.abs(G.wind) < .1 && w1 !== G.wl) { G.wl = w1; SND.play("gust", { pan: -w1 * .7 }); } if (!w1) G.wl = 0; G.wind = mix(G.wind, w1, 1 - Math.exp(-dt * 4)); G.tx += G.wind * 4.4 * E * dt;
+  // мороз сковує рухи; пил гріє
+  const icy = (id === "uranus" || id === "comet") && inn && !perk("comet") && !calmShip, c0 = G.cold; G.z.cold = Math.max(G.z.cold, G.cold); G.cold = clamp(G.cold + (icy ? .085 * E : -.35) * dt, 0, 1); if (c0 < .6 && G.cold >= .6) { SND.play("frost"); pop("Мороз сковує! Лови пил", G.x, G.y + 1.8); } if (G.cold > .9) G.light -= 5 * E * dt;
+  // Меркурій: межа дня й ночі пересувається; треба встигати і грітися, і холонути
+  if (id === "mercury" && inn) { G.term = 2.7 * Math.sin(G.t * .62) + .8 * Math.sin(G.t * 1.31); const hot = G.x < G.term, q = perk("meteor") && hot || perk("comet") && !hot ? .10 : .32 * (.4 + .6 * E); G.temp = clamp(G.temp + (hot ? q : -q) * dt * (G.temp * (hot ? 1 : -1) < 0 ? 1.7 : 1), -1, 1); G.z.temp = Math.max(G.z.temp, Math.abs(G.temp)); if (Math.abs(G.temp) > .85) { G.light -= 13 * E * dt; if ((G.warnT = (G.warnT || 0) - dt) <= 0) { G.warnT = 1.6; pop(G.temp > 0 ? "Спека! Тікай у тінь" : "Мороз! Лети на сонце", G.x, G.y + 1.8, true); SND.play(G.temp > 0 ? "warn" : "frost"); } } } else G.temp = mix(G.temp, 0, 1 - Math.exp(-dt * 2));
+  // Венера: тиск звужує простір; кислота й радіація роз'їдають світло
+  G.press = mix(G.press, (id === "venus" || mu("shrink")) && inn ? .35 + .65 * u : 0, 1 - Math.exp(-dt * 1.2)); let burn = null; for (const c of W.cloud) { if (c.s > G.s + 4) break; if (Math.abs(c.s - G.s) < 3 && Math.hypot(c.x - G.x, c.y - G.y) < c.r + .3) burn = c; } if (burn) G.z.burnt = true; if (burn && !G.star && !G.ride) { G.light -= 26 * E * dt; G.shake = Math.max(G.shake, .35); if ((G.warnT = (G.warnT || 0) - dt) <= 0) { G.warnT = .9; pop(burn.red ? "Радіація!" : "Кислота!", G.x, G.y + 1.7); SND.play("jet", { vol: .7, semi: 4 }); } }
+  // плазмові петлі й ударні хвилі: лише крізь середину
+  for (const l of W.loop) { if (l.s > G.s + 3) break; if (!l.got && l.s > s0 && l.s <= G.s) { l.got = true; const [x, y] = loopAt(l), d = Math.hypot(x - G.x, y - G.y); if (d > l.r * .87 - .3) G.z.loopMiss++; if (Math.abs(d - l.r) < l.r * .13 + .3) hurt(20, "Обпекло плазмою!"); else if (d < l.r) { G.loops++; const v = gain(10); pop("Крізь петлю! +" + v, G.x, G.y + 2, true); SND.play("gate", { semi: PENTA[G.loops % 8] - 7, vary: 0 }); } } }
+  for (const l of W.front) { if (l.s > G.s + 3) break; if (!l.got && l.s > s0 && l.s <= G.s) { l.got = true; const [x, y] = loopAt(l), d = Math.hypot(x - G.x, y - G.y); SND.play("gust", { semi: -3 }); if (d > l.r - .15) { G.z.frontMiss++; hurt(20, "Ударна хвиля!"); } else { G.frontOk++; const v = gain(10); pop("Точно в просвіт! +" + v, G.x, G.y + 2, true); SND.play("gate", { semi: 3 }); } } }
+  // вихори закручують; струмені комети й новонароджених зір штовхають
+  for (const c of W.col) { if (c.s > G.s + 5) break; if (Math.abs(c.s - G.s) > 2.4) continue; const x = colX(c); if (c.k === "devil" ? !c.got && Math.abs(x - G.x) < 1.5 : jetOn(c) && Math.abs(x - G.x) < 1.25) { if (c.k === "devil") { c.got = true; if (!G.star && !riding("ram")) { G.z.devil = true; G.spin = 1.7; G.light -= 7 * E; pop("Закрутило!", G.x, G.y + 1.8, true); SND.play("gust", { semi: 5, vol: 1.3 }); } } else { G.z.jet = true; G.ty += 21 * c.d * dt; if (id === "comet") G.cold = Math.min(1, G.cold + (perk("comet") ? 0 : .5 * E * dt)); else G.light -= 9 * E * dt; G.shake = Math.max(G.shake, .3); SND.play("jet", { gap: .7 }); } } }
+  if (G.spin > 0) { G.spin -= dt; G.tx += Math.cos(G.t * 9) * 15 * dt; G.ty += Math.sin(G.t * 9) * 13 * dt; }
+  // Юпітер: притягання й блискавки, про які попереджає світла лінія
+  if ((id === "jupiter" || mu("storm")) && u > .1 && u < .93) { if (id === "jupiter") G.tx -= .9 * dt; G.boltT -= dt; if (G.boltT <= 0) { G.boltT = (id === "jupiter" && G.mode !== "lvl" ? rnd(1.3, 2) : rnd(1.9, 2.8)) / hard(); const b = bolts.find(b => !b.on); if (b) { Object.assign(b, { on: true, t: 0, x: clamp(G.x + rnd(-1.2, 1.2), -FX, FX), y: G.y, a: rnd(-.9, .9) }); SND.play("warn", { pan: pan(b.x) }); } } }
+  for (const b of bolts) if (b.on) { const t0 = b.t; b.t += dt; if (t0 < 1.05 && b.t >= 1.05) { const d = Math.abs((G.x - b.x) * Math.cos(b.a) + (G.y - b.y) * Math.sin(b.a)); G.shake = Math.max(G.shake, .5); SND.play("thunder", { pan: pan(b.x), vary: .12 }); if (d < 1.15) hurt(20, "Блискавка!"); else st1("bolts"); if (d >= 1.15 && d < 2.4) { G.closeBolt++; edge(G.x, G.y + 1.6, "Ухилився!"); } } if (b.t > 1.4) b.on = false; }
+  // Пульсар: промінь обертається навколо центра — кружляй разом із ним
+  const Y = G.ray; if (id === "pulsar" && u > .07 && u < .92) { Y.t -= dt; if (Y.t <= 0) { if (Y.on === 2) { Y.on = 0; Y.t = 2.4; } else if (Y.on === 0) { Y.on = 1; Y.t = 1.3; Y.w = pick([-1, 1]) * (.62 + .07 * G.ring); Y.a = Math.atan2(G.y, G.x) + Math.PI / 2; SND.play("warn"); pop("Промінь! Кружляй разом із ним", G.x, G.y + 2, true); } else { Y.on = 2; Y.t = 6.5; SND.play("thunder", { vol: .5, semi: 5 }); } } if (Y.on === 2) { Y.a += Y.w * dt; const p = Math.abs(-Math.sin(Y.a) * G.x + Math.cos(Y.a) * G.y); if (p < .5) hurt(17, "Промінь пульсара!"); } } else Y.on = 0;
+  // серце Галактики: затягує в центр
+  if (id === "sgr" && inn) { const d = Math.hypot(G.x, G.y) || 1, f = (1.3 + 3.2 * u) * (1 - .08 * lvl("grav")) * (card1("hole") ? .6 : 1); G.tx -= G.x / d * f * dt; G.ty -= G.y / d * f * dt; if (d < 1.15) { G.light -= 20 * dt; G.shake = Math.max(G.shake, .5); if ((G.warnT = (G.warnT || 0) - dt) <= 0) { G.warnT = 1.2; pop("Геть від центра!", G.x, G.y + 1.8, true); SND.play("hole", { vol: .4, semi: 3 }); } } }
+  // тумани: Марс, Венера, темрява, туманність
+  if (mu("fall")) G.ty -= 3.4 * dt; if (mu("mirror") && inn) G.mirror = Math.max(G.mirror, .3); const fg = mu("dark") ? 2 : { mars: 0, venus: 1, pluto: 2, rogue: 2, orion: 3 }[id]; G.fog = mix(G.fog, fg !== undefined && u > .06 && u < .92 ? 1 : 0, 1 - Math.exp(-dt * 1.4)); if (fg !== undefined) G.fogC = fg; G.neb = mix(G.neb, id === "orion" ? 1 : G.chap === 3 ? .35 : 0, 1 - Math.exp(-dt * .8));
+  // чорна діра рухається й тягне; розгін — лише точно на зеленій орбіті
+  for (const h of W.hole) { const ds = h.s - G.s; if (ds > 85 || h.got) continue; const [hx, hy] = holeAt(h), dx = hx - G.x, dy = hy - G.y, d = Math.hypot(dx, dy) || 1; if (ds > 0) { if (!h.told) { h.told = true; G.last = "bh"; card("Чорна діра", "Утримайся на зеленій орбіті — буде розгін", "У Сонячній системі їх немає, це фантазія гри"); SND.play("hole", { vol: .55, semi: -4 }); } const f = (1 - ds / 85) ** 2 * (8.5 + .7 * G.ring) * (1 - .08 * lvl("grav")) * (card1("hole") ? .6 : 1) * Math.min(1, d / 1.2); G.tx += dx / d * f * dt; G.ty += dy / d * f * dt; G.shake = Math.max(G.shake, .32 * (1 - ds / 85) ** 3); }
+    else { h.got = true; const off = Math.abs(d - ORB); if (d < 1.75 && !G.star) { G.fell = true; G.tch++; if (G.light < G.max / 2) G.low = true; G.slow = 3.2; if (G.ride) eject(true); G.light -= 26; G.inv = 3.4; G.hits++; G.chain = 0; G.mul = 1; pop("Упав у чорну діру! Час сповільнився", G.x, G.y + 2, true); SND.play("hole", { vol: 1.1 }); G.shake = 1; } else if (off < .65) { const ok = off < .2, k = card1("hole") ? 2 : 1; G.slings++; st1("slings"); if (ok) st1("perfect"); G.boost = 3.2; heal(20 * k); const v = gain((ok ? 60 : 30) * k); if (ok) { G.perfect++; sv.cores++; save(); } pop(ok ? "Ідеальна орбіта! +1 ◆ +" + v : "Гравітаційний розгін! +" + v, G.x, G.y + 2, true); SND.play("gate", { semi: 5, vol: 1.2 }); SND.play("flash", { semi: -5, vol: .5 }); } else pop(d < ORB ? "Надто близько, ледь вирвався!" : "Повз орбіту", G.x, G.y + 2); } }
+  // кротовина гуляє й відкрита лише тому, хто зібрав три кристали
+  for (const w of W.worm) if (!w.got) { const ds = w.s - G.s, [wx, wy] = wormAt(w), op = G.exo >= 3; if (!w.told && ds < 80 && ds > 0) { w.told = true; if (op) pop("Кротовина відкрита! Влучай", 0, 4, true); else pop(`Кротовина закрита: кристалів ${G.exo} з 3`, 0, 4, true); } if (w.s > s0 && w.s <= G.s) { if (op && Math.hypot(wx - G.x, wy - G.y) < 2.7) { enter(w); return; } w.got = true; if (op) pop("Не влучив у кротовину!", G.x, G.y + 2); G.exo = 0; } }
+  // велетень
+  const Bz = z && z.boss; if (Bz && (!G.B || G.B.z0 !== zi) && u > .08 && u < .8) { G.boss = 1; G.B = { z0: zi, max: hpOf(Bz, zi), hp: hpOf(Bz, zi), x: 0, y: 0, z: -150, t: 0, sh: 2, red: 0, ice: !!Bz.ice, n: Bz.n }; boss.material.color.set(Bz.ice ? 0xa8d4ff : 0xa08a78); }
+  const B = G.B; if (B && G.boss === 1) {
+    B.t += dt; B.red = Math.max(0, B.red - dt * 2); const gone = u > .92 || zi !== B.z0; B.z = mix(B.z, gone ? -320 : -58, 1 - Math.exp(-dt * (gone ? .9 : 1.5))); B.x = Math.sin(B.t * .8) * 3.4; B.y = 1 + Math.sin(B.t * 1.15) * 2;
+    if (gone && B.z < -250) { G.boss = 3; pop("Велетень утік", G.x, G.y + 2); }
+    B.sh -= dt; if (B.sh <= 0 && !gone && B.z > -80) { B.sh = mix(1.1, 1.8, B.hp / B.max) / hard(); const T = 1.3; for (const q of B.ice ? [-1, 1] : [0]) { const ax = G.x + q * 1.9, ay = G.y + q * rnd(-1, 1); G.shots.push({ x: B.x, y: B.y, z: B.z + 6, vx: (ax - B.x) / T, vy: (ay - B.y) / T, vz: -(B.z + 6) / T, r: rnd(.8, 1.15), ice: B.ice, k: Math.random() * RK | 0, ax: new T3.Vector3(rnd(-1, 1), 1, rnd(-1, 1)).normalize() }); } SND.play("bosshit", { vol: .28, semi: 7 }); }
+  }
+  const wound = (n, x, y) => { B.hp -= n; B.red = Math.max(B.red, n > .5 ? 1 : .25); if (n > .5) { G.shake = .5; burst(B.x, B.y, 40, 0xffa050, 16, B.z + 7); SND.play("bosshit"); } if (B.hp > .01) { if (n > .5) pop("Влучно! Ще " + Math.ceil(B.hp), B.x * .4, 4.5, true); return; } G.boss = 2; G.bosses++; G.z.slain = true; if (B.ice) st1("ice"); sv.cores++; save(); boss.visible = false; for (let j = 0; j < 5; j++) burst(B.x + rnd(-4, 4), B.y + rnd(-4, 4), 46, [B.ice ? 0x9fdcff : 0xffa050, 0xfff0c8, 0x9a8672][j % 3], 24, B.z + 6); const v = gain(60); pop(`${B.n} розбито! +1 ◆ +${v}`, 0, 4, true); G.shake = 1; SND.play("bossdie"); $("flash").style.cssText = "background:#ffe9c4;opacity:.5"; requestAnimationFrame(() => $("flash").style.cssText = "background:#ffe9c4;opacity:0;transition:opacity .7s"); };
+  for (const q of G.shots) { const z0 = q.z; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (z0 < 0 && q.z >= 0) { const d = Math.hypot(q.x - G.x, q.y - G.y); if (d < q.r * .85 + .55) { q.dead = true; if (G.star > 0 || riding("ram")) smash(q.x, q.y, 0, q.r); else hurt(18); } else if (d < q.r + 1.3) { edge(q.x, q.y + 1, "Ухилився!"); SND.play("near", { pan: pan(q.x) }); } } } G.shots = G.shots.filter(q => !q.dead && q.z < 14);
+  // «Промінь» стріляє сам
+  if (riding("ray") && (G.fire -= dt) <= 0) { G.fire = .24; G.gun = -(G.gun || 1); const m = shotsM.find(m => !m.on); if (m) { Object.assign(m, { on: true, x: G.x + G.gun * 1.2, y: G.y, z: -2 }); SND.play("near", { vol: .35, semi: 7, gap: .1 }); } }
+  for (const m of shotsM) if (m.on) { const z0 = m.z; m.z -= 150 * dt; m.x = mix(m.x, m.x > G.x ? m.x - .6 * dt : m.x + .6 * dt, 1); for (const q of W.rock) { const rz = G.s - q.s; if (rz < m.z - 1.5) break; if (q.far || q.hit || rz > z0 + 1.5 || rz > 0) continue; const [x, y] = at(q, rz); if (Math.hypot(x - m.x, y - m.y) < q.r + .5) { q.hit = true; m.on = false; smash(x, y, rz, q.r); break; } } if (m.on) for (const q of G.shots) if (q.z < z0 + 3 && q.z > m.z - 3 && Math.hypot(q.x - m.x, q.y - m.y) < q.r + .5) { q.dead = true; m.on = false; smash(q.x, q.y, q.z, q.r); break; } if (m.on && B && G.boss === 1 && m.z < B.z + 7 && Math.hypot(B.x - m.x, B.y - m.y) < 6) { m.on = false; burst(m.x, m.y, 5, 0x7fe0ff, 8, B.z + 7); wound(.12); } if (m.z < -120) m.on = false; }
+  // хвиля спалаху летить уперед і трощить усе на шляху; пульсар стріляє сам
+  if (perk("pulsar") && (G.autoT -= dt) <= 0) { G.autoT = 9; shoot(); }
   for (const w of waves) if (w.on) {
-    const z0 = w.z; w.z -= (95 + G.v) * dt; const rr = 2.5 + Math.min(2.2, -w.z * .06);
-    for (const r of W.rock) { const rz = G.s - r.s; if (rz < w.z - 2) break; if (r.far || r.hit || rz > z0 + 2 || rz > 2) continue; const [x, y] = at(r, rz); if (Math.hypot(x - w.x, y - w.y) < rr + r.r * .6) { r.hit = true; smash(x, y, rz, r.r); } }
+    const z0 = w.z; w.z -= (95 + G.v) * dt; const rr = (2.5 + Math.min(2.2, Math.max(0, -w.z) * .06)) * w.w;
+    for (const q of W.rock) { const rz = G.s - q.s; if (rz < w.z - 2) break; if (q.far || q.hit || rz > z0 + 2 || rz > 2) continue; const [x, y] = at(q, rz); if (Math.hypot(x - w.x, y - w.y) < rr + q.r * .6) { q.hit = true; smash(x, y, rz, q.r); } }
     for (const q of G.shots) if (q.z < z0 + 5 && q.z > w.z - 5 && Math.hypot(q.x - w.x, q.y - w.y) < rr + q.r) { q.dead = true; smash(q.x, q.y, q.z, q.r); }
-    if (B && G.boss === 1 && !w.hit && w.z < B.z + 7) { w.hit = 1; if (Math.hypot(B.x - w.x, B.y - w.y) < 5.6) { B.hp--; B.red = 1; w.on = false; G.shake = .5; burst(B.x, B.y, 40, 0xffa050, 16, B.z + 7); noise(.7, .35, 700); if (B.hp > 0) pop("Влучно! Ще " + B.hp, B.x * .4, 4.5, true); else { G.boss = 2; boss.visible = false; for (let j = 0; j < 5; j++) burst(B.x + rnd(-4, 4), B.y + rnd(-4, 4), 46, [0xffa050, 0xfff0c8, 0x9a8672][j % 3], 24, B.z + 6); const v = gain(60); pop("Велетня розбито! +" + v, 0, 4, true); G.shake = 1; noise(1.6, .5, 1200); tone(262, 1.2, .14, "sine", 1046); $("flash").style.cssText = "background:#ffe9c4;opacity:.5"; requestAnimationFrame(() => $("flash").style.cssText = "background:#ffe9c4;opacity:0;transition:opacity .7s"); } } else pop("Повз! Ціляй у велетня", G.x, G.y + 2); }
+    if (B && G.boss === 1 && !w.hit && w.z < B.z + 7) { w.hit = 1; if (Math.hypot(B.x - w.x, B.y - w.y) < 5 * w.w) { w.on = false; wound(1); } else pop("Повз! Ціляй у велетня", G.x, G.y + 2); }
     if (w.z < -95) w.on = false;
   }
-  if (!sv.told && G.hint === undefined && G.ch && W.rock.some(r => !r.far && r.s - G.s > 14 && r.s - G.s < 40 && Math.abs(r.x - G.x) < 3)) { G.hint = 1; pop("Тисни «Спалах» — розбивай каміння", 0, 1.5, true); }
+  if (!sv.told && G.hint === undefined && G.ch && W.rock.some(q => !q.far && q.s - G.s > 14 && q.s - G.s < 40 && Math.abs(q.x - G.x) < 3)) { G.hint = 1; pop("Тисни «Спалах» — розбивай каміння", 0, 1.5, true); }
+  bound();
+  if (G.mode === "lvl") { const l = LEVELS[G.lvl], A = AIM[l.a], v = A.g(G); if (A.max && v > l.k) { G.why = `Забагато дотиків: дозволено ${l.k}.`; return finish(false); } if (!A.max && l.a !== "end" && !G.aimed && v >= l.k) { G.aimed = true; pop(l.a === "boss" ? "Перемога!" : "Ціль виконано! Тепер до фінішу", G.x, G.y + 2, true); SND.play("bonus"); if (l.a === "boss") G.winT = 2.6; } if (G.winT && (G.winT -= dt) <= 0) return finish(true); }
+}
+const loopAt = l => [l.x + Math.sin(G.t * l.m + l.h) * .8, l.y + Math.cos(G.t * l.m * .8 + l.h) * .4], colX = c => c.k === "devil" ? c.x + Math.sin(G.t * c.w + c.h) * 2.4 : c.x, jetPh = c => (G.t * .62 + c.h) % 2, jetOn = c => jetPh(c) > .75 && jetPh(c) < 1.75;
+
+/* ---------- наведення ---------- */
+// найближча важлива ціль для доведення: де вона пролетить (x, y) і наскільки широко її можна зловити (r)
+function target() {
+  if (G.tun || G.dock) return null; const w = W.worm.find(w => !w.got && w.s > G.s && w.s - G.s < 95); if (w && G.exo >= 3) { const [x, y] = wormAt(w); return { x, y, r: 2.6, ds: w.s - G.s, far: 95 }; }
+  let o = null; const see = (l, d, r, f) => { for (const q of l) { if (q.s > G.s + d) break; if (q.got || q.s <= G.s + .2) continue; if (!o || q.s < G.s + o.ds) { const [x, y] = f ? f(q) : [q.x, q.y]; o = { x, y, r: r || q.r * .8, ds: q.s - G.s, far: d }; } break; } };
+  see(W.bub, 46, 1.5); see(W.gate, 52, 2.2); see(W.loop, 52, 0, loopAt); see(W.front, 58, 0, loopAt); see(W.gem, 40, 1.5, q => [q.x, q.y + q.v * (q.s - G.s)]); return o;
+}
+// м'яке доведення до кристалів, кілець, просвітів і кротовини; пил гравець ловить сам
+function assist(dt) {
+  let c = null, k = 0; const T = G.T = target();
+  // не заважати, коли гравець ухиляється або цілиться у велетня
+  const busy = bolts.some(b => b.on && b.t < 1.05 && Math.abs((G.x - b.x) * Math.cos(b.a) + (G.y - b.y) * Math.sin(b.a)) < 2) || G.ray.on === 2 || Math.abs(G.temp) > .5 || G.boss === 1 && G.ch > 0 || W.col.some(q => q.s > G.s - 2 && q.s < G.s + 13 && (q.k === "devil" || jetOn(q)) && Math.abs(colX(q) - G.x) < 2);
+  if (!busy && T && T.ds < 34 && Math.hypot(T.x - G.x, T.y - G.y) < T.r + 1.7) { c = [T.x, T.y]; k = 3.4 * smooth(1.25 - T.ds / 34); }
+  const h = !G.tun && W.hole.find(h => !h.got && h.s > G.s && h.s - G.s < 42); if (h) { const [x, y] = holeAt(h), dx = G.x - x, dy = G.y - y, d = Math.hypot(dx, dy) || 1; if (d > 1 && d < ORB + 1.9) { c = [x + dx / d * ORB, y + dy / d * ORB]; k = 5; } else c = null; }
+  if (G.mouse) { const e = 1 - Math.exp(-dt * 6), f = c ? Math.min(1, k / 4) : 0; G.ox = mix(G.ox, c ? clamp((c[0] - G.tx) * f, -1.8, 1.8) : 0, e); G.oy = mix(G.oy, c ? clamp((c[1] - G.ty) * f, -1.8, 1.8) : 0, e); }
+  else { G.ox = G.oy = 0; if (c) { const e = 1 - Math.exp(-dt * k); G.tx = mix(G.tx, c[0], e); G.ty = mix(G.ty, c[1], e); } }
 }
 
 /* ---------- крок гри ---------- */
 const at = (r, z) => [r.x + r.vx * z, r.y + r.vy * z];      // рухомі камені прилітають збоку
-const M = new T3.Matrix4(), Q = new T3.Quaternion(), V = new T3.Vector3(), Z = new T3.Vector3(), col = new T3.Color(), UY = new T3.Vector3(.2, 1, 0).normalize(); let clock = 0, yaw = 0, roll = 0;
-function step(dt) {
-  const fly = mode === "fly"; clock += dt; G.t += fly ? dt : 0;
+const M = new T3.Matrix4(), Q = new T3.Quaternion(), V = new T3.Vector3(), Z = new T3.Vector3(), col = new T3.Color(), UY = new T3.Vector3(.2, 1, 0).normalize(), BG0 = new T3.Color(0x03050b), BGF = [0x3a1a0c, 0x4a3a12, 0x010206, 0x1a0818].map(c => new T3.Color(c)), FGF = [0x7a3818, 0x8a7030, 0x010206, 0x4a1c3c].map(c => new T3.Color(c)), FGN = [[14, 62], [14, 78], [7, 58], [26, 150]], STC = [0xb0592c, 0xb89a4a, 0, 0xb04a80]; let clock = 0, yaw = 0, roll = 0;
+function step(rdt) {
+  const fly = mode === "fly"; let dt = rdt; if (fly && G.dock && novice()) dt *= .7; if (fly && G.slow > 0) { G.slow = Math.max(0, G.slow - rdt); dt = rdt * .38; if (!G.slow) { G.boost = 1.2; SND.play("flash", { vol: .7, semi: -3 }); pop("Вирвався!", G.x, G.y + 2, true); } } clock += dt; G.t += fly ? dt : 0;
   if (fly) {
-    const kx = (keys.r || 0) - (keys.l || 0), ky = (keys.u || 0) - (keys.d || 0); if (kx || ky) { G.tx = clamp(G.tx + kx * 13 * dt, -FX, FX); G.ty = clamp(G.ty + ky * 13 * dt, -FY, FY); }
-    for (const n of ["boost", "inv", "mag", "star", "chainT"]) G[n] = Math.max(0, G[n] - dt); if (!G.chainT && G.chain) { G.chain = 0; G.mul = 1; }
-    G.light -= dt * .8; G.v = mix(G.v, (24 + 8 * G.s / END) * (1 + .13 * (G.lv - 1)) + (G.boost > 0 ? 18 : 0), 1 - Math.exp(-dt * 2.6));
-  } else if (mode === "end") G.v = mix(G.v, 5, 1 - Math.exp(-dt)); else { G.v = 13; G.tx = Math.sin(clock * .5) * 1.1; G.ty = 2.6 + Math.sin(clock * .8) * .4; if (G.s > 300) G.s = 40; }
-  const s0 = G.s; G.s += G.v * dt; const e = 1 - Math.exp(-dt * 12); G.x = mix(G.x, G.tx, e); G.y = mix(G.y, G.ty, e); G.shake = Math.max(0, G.shake - dt * 2.2); G.pulse = Math.max(0, G.pulse - dt * 3);
+    const f = flip(), kx = ((keys.r || 0) - (keys.l || 0)) * f, ky = (keys.u || 0) - (keys.d || 0); if (kx || ky) { G.tx += kx * 13 * dt; G.ty += ky * 13 * dt; bound(); }
+    for (const n of ["boost", "inv", "mag", "star", "chainT", "mirror"]) G[n] = Math.max(0, G[n] - dt); if (!G.chainT && G.chain) { G.chain = 0; G.mul = 1; }
+    const id = G.zone >= 0 ? ZS[G.zone].id : ""; if (!G.tun && !riding("sail")) G.light -= dt * (.75 + .1 * G.chap + (G.mode === "surv" ? .09 * Math.max(0, G.zone) + .002 * Math.max(0, G.zone) ** 2 : 0)) * (perk("voyager") ? .5 : 1); G.v = mix(G.v, ((G.mode === "surv" ? Math.min(37, 20.5 + .6 * Math.max(0, G.zone)) : G.mode === "lvl" ? 20 + .2 * G.lvl : (20.5 + 1.3 * G.chap + 5 * G.s / END) * (1 + .06 * (G.ring - 1))) + (id === "sun" ? 4 : 0) + (riding("sail") ? 5 : 0)) * (mu("rush") ? 1.33 : 1) * (1 - .08 * card1("slow")) + (G.boost > 0 ? 14 : 0), 1 - Math.exp(-dt * 2.6));
+  } else if (mode === "end") G.v = mix(G.v, 5, 1 - Math.exp(-dt)); else if (mode === "pick") G.v = mix(G.v, 3, 1 - Math.exp(-dt * 5)); else { G.v = 11; G.tx = Math.sin(clock * .5) * 1.1; G.ty = 2.6 + Math.sin(clock * .8) * .3; if (G.s > 300) G.s = 40; }
+  G.well = Math.min(40, G.well + 2.6 * dt); const s0 = G.s; if (!G.tun) G.s += G.v * dt; const e = 1 - Math.exp(-dt * 12 * (1 - .78 * smooth(G.cold)) * (riding("ram") ? .5 : 1) * (fly && mu("drift") ? .22 : 1)); G.x = mix(G.x, clamp(G.tx + G.ox, -FX, FX), e); G.y = mix(G.y, clamp(G.ty + G.oy, -FY, FY), e); G.shake = Math.max(0, G.shake - dt * 2.2); G.pulse = Math.max(0, G.pulse - dt * 3);
   hist[0][0] = G.x; hist[0][1] = G.y; const hk = 1 - Math.exp(-dt * 34); for (let i = 1; i < TS; i++) { hist[i][0] = mix(hist[i][0], hist[i - 1][0], hk); hist[i][1] = mix(hist[i][1], hist[i - 1][1], hk); }
   if (fly) {
-    rules(dt, s0);
-    if (G.light <= 0) { burst(G.x, G.y, 90, 0xffc070, 14); tone(220, 1.4, .2, "sine", 40); finish(false); }
-    else { const k = smooth((G.s - END + 62) / 62); if (k > 0) { G.tx = mix(G.tx, 0, dt * 3 * k); G.ty = mix(G.ty, 0, dt * 3 * k); $("flash").style.cssText = `background:#ffe9c4;opacity:${smooth((G.s - END + 22) / 22)}`; } if (G.s >= END) finish(true); }
+    rules(dt, s0); if (mode === "fly") assist(dt);
+    if (G.light <= 0 && (card1("spark") > 0 || G.rev > 0)) { const c = card1("spark") > 0, k = c ? .5 : .25 * G.rev; if (c) G.c.spark = 0; else G.rev = 0; G.light = G.max * k; G.inv = 2.5; burst(G.x, G.y, 90, 0xffe0a0, 18); SND.play("bonus", { semi: 5 }); SND.play("flash"); shoot(0, true); pop(c ? "Рятівна іскра!" : "Друге дихання!", G.x, G.y + 2, true); }
+    if (G.light <= 0) { burst(G.x, G.y, 90, 0xffc070, 14); finish(false); }
+    else if (!G.tun) { const k = smooth((G.s - END + 62) / 62); if (k > 0) { G.tx = mix(G.tx, 0, dt * 3 * k); G.ty = mix(G.ty, 0, dt * 3 * k); $("flash").style.cssText = `background:#ffe9c4;opacity:${smooth((G.s - END + 22) / 22)}`; } if (G.s >= END) { const l = G.mode === "lvl" ? LEVELS[G.lvl] : null; finish(!l || l.a === "end" || AIM[l.a].max || AIM[l.a].g(G) >= l.k); } }
     if (mode === "fly") hud();
   }
+  if ((G.mus -= rdt) <= 0) { G.mus = .25; if (fly) award(); const z = fly && G.zone >= 0 ? ZS[G.zone] : null; SND.music({ fly: fly || mode === "pick", h: fly ? (G.mul - 1) / 4 : 0, d: z && z.danger ? 1 : 0, cave: G.tun > 0 ? 1 : 0, slowed: fly && G.slow > 0 }); }
   draw(dt);
 }
 function draw(dt) {
-  const t = clock, z = s => G.s - s, dim = .5 + .5 * clamp(G.light / G.max / .6, 0, 1), dead = mode === "end" && !G.win, gone = mode === "end";
-  // дорога вигинається: далекі предмети зміщені, біля кулі зсуву нема
-  const bx = .00075 * Math.sin(G.s * .0085), by = .0004 * Math.sin(G.s * .006 + 1), X = (x, q) => x + bx * q * q, Y = (y, q) => y + by * q * q;
-  let ty = 0; for (const p of PL) { const pz = z(p.s); p.g.visible = pz > -760 && pz < 90 && !(G.win && p.id !== "earth"); if (!p.g.visible) continue; p.g.position.z = pz - (p.side ? 0 : 12); if (p.side) p.m.rotation.y += dt * .035; if (p.cl) p.cl.rotation.y += dt * .012; const d = -pz; if (p.side) ty -= p.side * .17 * smooth((150 - d) / 90) * smooth((d + 12) / 40); }
-  yaw = mix(yaw, ty, 1 - Math.exp(-dt * 2)); roll = mix(roll, calm ? 0 : clamp((G.tx - G.x) * .05, -.16, .16) + bx * 60, 1 - Math.exp(-dt * 5));
-  // куля
-  const big = G.star > 0 ? 1.35 + .08 * Math.sin(t * 16) : 1; orb.position.set(G.x, G.y, 0); orb.quaternion.copy(cam.quaternion); orb.scale.setScalar(big); const ff = (t * 9) % 30; orb.material.uniforms.f.value = ff < 15 ? ff : 30 - ff; orb.material.uniforms.k.value = dim * (G.inv > 0 ? .6 + .4 * Math.sin(t * 30) : 1) * (1 + G.pulse * .25) * (G.star > 0 ? 1.5 : 1); orb.visible = tail.visible = halo.visible = !gone;
-  halo.position.set(G.x, G.y, -.5); halo.scale.setScalar((5.2 + G.pulse * 1.2 + (G.boost > 0 ? 1.6 : 0)) * big * (G.star > 0 ? 1.7 : 1)); halo.material.opacity = (G.star > 0 ? .9 : .42) * dim; lamp.position.set(G.x, G.y, 1); lamp.intensity = 2.2 * dim * big; tail.material.opacity = dim; drawTail(t, clamp(G.boost, 0, 1));
-  shieldM.visible = !gone && G.shield > 0; shieldM.position.set(G.x, G.y, .1); shieldM.quaternion.copy(cam.quaternion); shieldM.scale.setScalar(1 + .03 * Math.sin(t * 5));
-  // туман марсіанської бурі
-  S.fog.near = mix(400, 14, G.fog); S.fog.far = mix(900, 62, G.fog); S.background.copy(BG0).lerp(BG1, G.fog * .9); for (const s of storm) { s.material.opacity = G.fog * .2; if (G.fog > .02) { s.position.z += G.v * 1.5 * dt; s.position.x += 9 * dt; if (s.position.z > 8) s.position.set(rnd(-34, 18), rnd(-18, 18), -130); } }
+  const t = clock, z = s => G.s - s, dim = .5 + .5 * clamp(G.light / G.max / .6, 0, 1), dead = mode === "end" && !G.win, gone = mode === "end", tun = G.tun > 0 && !gone;
+  // дорога вигинається: далекі предмети зміщені, біля героя зсуву нема
+  const bx = BEND[0] * Math.sin(G.s * .0085), by = BEND[1] * Math.sin(G.s * .006 + 1), X = (x, q) => x + bx * q * q, Y = (y, q) => y + by * q * q;
+  let ty = 0; for (const p of PL) { if (p.s === null || tun) { p.g.visible = false; continue; } const pz = z(p.s); p.g.visible = pz > -760 && pz < (p.id === "sun" ? 160 : 90) && !(G.win && p.id !== "earth"); if (!p.g.visible) continue; p.g.position.z = pz - (p.side ? 0 : 12); if (p.side) p.m.rotation.y += dt * .035; if (p.cl) p.cl.rotation.y += dt * .012; if (p.tail) p.tail.material.uniforms.t.value = t; const d = -pz; if (p.side) ty -= p.side * .17 * smooth((150 - d) / 90) * smooth((d + 12) / 40); }
+  yaw = mix(yaw, ty, 1 - Math.exp(-dt * 2)); roll = mix(roll, calm ? 0 : clamp((G.tx - G.x) * .05, -.16, .16) + bx * 60 + (G.spin > 0 ? .35 * Math.sin(G.t * 9) : 0) + (tun ? Math.sin(t * 1.1) * .22 : 0), 1 - Math.exp(-dt * 5));
+  // герой
+  const big = (G.star > 0 ? 1.35 + .08 * Math.sin(t * 16) : 1), blink = G.inv > 0 && !G.slow && !tun ? .6 + .4 * Math.sin(t * 30) : 1, st1 = G.slow > 0 ? 1 + .9 * Math.sin(Math.min(1, (3.2 - G.slow) / 1.2) * Math.PI) : 1, pl = !!HR.plane; const rd = !gone && !!G.ride; orb.visible = !gone && pl && !rd; hero.visible = !gone && !pl && !rd; tail.visible = halo.visible = !gone;
+  if (pl) { orb.position.set(G.x, G.y, 0); orb.quaternion.copy(cam.quaternion); const k = HR.plane / 1.9; orb.scale.set(big * k / Math.sqrt(st1), big * k * st1, 1); const ff = (t * 9) % 30; orb.material.uniforms.f.value = ff < 15 ? ff : 30 - ff; orb.material.uniforms.k.value = dim * blink * (1 + G.pulse * .25) * (G.star > 0 ? 1.5 : 1); }
+  else { hero.position.set(G.x, G.y, 0); hero.scale.set(big / Math.sqrt(st1), big * st1, big); hero.visible = !gone && !rd && blink > .35; heroStep(t); }
+  // зореліт: у стикуванні летить попереду, потім несе нас
+  const dk = G.dock, SG = shipG; SG.visible = rd && blink > .35 || !!dk && !gone && !tun; if (dk && shipNow !== dk.type) setShip(dk.type); if (SG.visible) { const [x, y] = rd ? [G.x, G.y] : dockAt(dk); SG.position.set(x, y, rd ? 0 : dk.z); SG.rotation.set(rd ? (G.ty - G.y) * .10 : Math.cos(dk.c * 1.3) * .12, rd ? -(G.tx - G.x) * .09 : 0, rd ? clamp(-(G.tx - G.x) * .30, -.9, .9) : -Math.cos(dk.c * .95 + dk.h) * .4, "YXZ"); SG.scale.setScalar(rd ? 1.0 : 1.5); const b = shipB[shipNow]; b.j.forEach((q, i) => q.scale.setScalar(q.userData.s * (1 + .18 * Math.sin(t * 31 + i)) * (G.boost > 0 ? 1.5 : 1))); if (b.g.userData.f) b.g.userData.f.material.uniforms.t.value = t; }
+  const dv = !!dk && !gone && !tun && dk.z > -30 && dk.t > .8; dockM.visible = beamM.visible = dv; $("dockT").style.display = dv && mode === "fly" ? "block" : "none"; if (dv) { const [x, y] = dockAt(dk), b = (1 + .12 * lvl("dock")) * (1 + (dk.on ? 0 : .06 * Math.sin(t * 7))); dockM.position.set(x, y, .15); dockM.scale.setScalar(b); dockM.material.uniforms.f.value = dk.p; dockM.material.uniforms.on.value = dk.on ? 1 : 0; dockM.material.uniforms.t.value = t; beamM.position.set(x, y, dk.z / 2); beamM.scale.set(b, -dk.z, b); beamM.material.uniforms.t.value = t; beamM.material.uniforms.k.value = dk.on ? 1 : .6; }
+  if (!gone && !rd && mode === "fly" && (HR.ice || HR.fire) && Math.random() < dt * 34) Object.assign(SP[spi++ % 320], { x: G.x + rnd(-.5, .5), y: G.y + rnd(-.4, .4), z: .3, vx: rnd(-1.4, 1.4), vy: rnd(-2.6, .4), vz: rnd(0, 5), l: rnd(.5, 1), c: HR.ice || HR.fire });
+  halo.position.set(G.x, G.y, -.5); halo.scale.setScalar((5.2 + G.pulse * 1.2 + (G.boost > 0 ? 1.6 : 0)) * big * (G.star > 0 ? 1.7 : 1)); halo.material.opacity = (G.star > 0 ? .9 : rd ? .16 : .42) * dim * (HR.haloK || 1); lamp.position.set(G.x, G.y, pl && !rd ? 1 : -2.6); lamp.intensity = 2.2 * dim * big; tail.material.opacity = dim; drawTail(t, clamp(G.boost, 0, 1));
+  shieldM.visible = !gone && G.shield > 0; shieldM.position.set(G.x, G.y, .1); shieldM.quaternion.copy(cam.quaternion); shieldM.scale.setScalar((rd ? 1.5 : 1.06) + .03 * Math.sin(t * 5)); shieldM.material.opacity = Math.min(1, .5 + .2 * G.shield);
+  drones.forEach((g, i) => { g.visible = !gone && !tun && i < G.dr.length && G.dr[i] < 6.6; if (g.visible) { const a = t * 1.9 + i * 6.283 / Math.max(1, G.dr.length); g.position.set(G.x + Math.cos(a) * 1.75, G.y + Math.sin(a) * 1.75, .2); g.rotation.set(t, t * 1.3, 0); g.scale.setScalar(G.dr[i] ? .55 : 1); } });
+  shotsM.forEach(m => { m.m.visible = m.on; if (m.on) m.m.position.set(m.x, m.y, m.z); });
+  // бурі: на Марсі руда, на Венері жовта
+  const fg = tun ? 0 : G.fog; S.fog.near = mix(400, FGN[G.fogC][0], fg); S.fog.far = mix(900, FGN[G.fogC][1], fg); S.fog.color.copy(FGF[G.fogC]); S.background.copy(BG0).lerp(BGF[G.fogC], fg * .9); nebM.visible = G.neb > .02 && !tun; nebM.material.uniforms.k.value = G.neb * (1 - (G.fogC === 2 ? fg * .8 : 0)); nebM.material.uniforms.t.value = t; for (const s of storm) { s.material.opacity = G.fogC === 2 ? 0 : fg * (G.fogC === 3 ? .13 : .2); if (fg > .02) { s.material.color.set(STC[G.fogC]); s.position.z += G.v * 1.5 * dt; s.position.x += 9 * dt; if (s.position.z > 8) s.position.set(rnd(-34, 18), rnd(-18, 18), -130); } }
   // каміння, супутники
   const cnt = [0, 0, 0, 0]; let sn = 0; const lay = (r, x, y, rz, a, c, w) => { Q.setFromAxisAngle(r.ax, w); M.compose(V.set(x, y, rz), Q, Z.setScalar(Math.max(.001, a))); if (r.sat) { if (sn < 30) sats.setMatrixAt(sn++, M); return; } if (cnt[r.k] >= RC) return; const im = rocks[r.k], i = cnt[r.k]++; im.setMatrixAt(i, M); im.setColorAt(i, col.set(c)); };
-  for (const r of W.rock) { const rz = z(r.s); if (rz > 14) continue; if (rz < -230) break; if (r.hit) continue; const [x, y] = at(r, rz); lay(r, X(x, rz), Y(y, rz), rz, smooth((rz + 230) / 50) * r.r, r.ice ? 0xdcf0ff : r.far ? 0x8a8078 : 0xb9a48e, r.w * t); }
-  for (const q of G.shots) lay(q, q.x, q.y, q.z, q.r, 0xff9a62, t * 3);
+  if (!tun) { for (const r of W.rock) { const rz = z(r.s); if (rz > 14) continue; if (rz < -230) break; if (r.hit) continue; const [x, y] = at(r, rz); lay(r, X(x, rz), Y(y, rz), rz, smooth((rz + 230) / 50) * r.r, r.ice ? 0xdcf0ff : r.far ? 0x8a8078 : 0xb9a48e, r.w * t); } for (const q of G.shots) lay(q, q.x, q.y, q.z, q.r, q.ice ? 0x9fd8ff : 0xff9a62, t * 3); }
   rocks.forEach((im, k) => { im.count = cnt[k]; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }); sats.count = sn; sats.instanceMatrix.needsUpdate = true;
-  boss.visible = G.boss === 1; if (G.B) { const B = G.B; boss.position.set(B.x, B.y, B.z); boss.scale.setScalar(7.5 + B.red * .5); boss.rotation.set(t * .25, t * .35, 0); boss.material.emissiveIntensity = (5 - B.hp) * .16 + B.red * 1.6; }
-  let gn = 0; for (const g of W.gem) { const gz = z(g.s); if (gz > 12 || g.got) continue; if (gz < -190 || gn >= 24) break; const x = X(g.x, gz), y = Y(g.y - g.v * gz, gz); Q.setFromAxisAngle(UY, t * 2 + g.s); gems.setMatrixAt(gn, M.compose(V.set(x, y, gz), Q, Z.setScalar(1.05))); const b = .55 + .35 * Math.sin(t * 6 + g.s); gemGlow.p.setXYZ(gn, x, y, gz); gemGlow.c.setXYZ(gn, .3 * b, .75 * b, b); gn++; } gems.count = gn; gems.instanceMatrix.needsUpdate = true; gemGlow.m.geometry.setDrawRange(0, gn); gemGlow.p.needsUpdate = gemGlow.c.needsUpdate = true;
+  boss.visible = G.boss === 1 && !tun; if (G.B) { const B = G.B; boss.position.set(B.x, B.y, B.z); boss.scale.setScalar(7.5 + B.red * .5); boss.rotation.set(t * .25, t * .35, 0); boss.material.emissive.set(B.ice ? 0x2a7aff : 0xff4a12); boss.material.emissiveIntensity = (1 - B.hp / B.max) * .8 + B.red * 1.6; }
+  let gn = 0; if (!tun) for (const g of W.gem) { const gz = z(g.s); if (gz > 12 || g.got) continue; if (gz < -190 || gn >= 24) break; const x = X(g.x, gz), y = Y(g.y - g.v * gz, gz); Q.setFromAxisAngle(UY, t * 2 + g.s); gems.setMatrixAt(gn, M.compose(V.set(x, y, gz), Q, Z.setScalar(1.05))); const b = .55 + .35 * Math.sin(t * 6 + g.s); gemGlow.p.setXYZ(gn, x, y, gz); gemGlow.c.setXYZ(gn, .3 * b, .75 * b, b); gn++; } gems.count = gn; gems.instanceMatrix.needsUpdate = true; gemGlow.m.geometry.setDrawRange(0, gn); gemGlow.p.needsUpdate = gemGlow.c.needsUpdate = true;
   // пил
-  let i = 0; for (const d of W.dust) { const dz = z(d.s); if (dz > 12 || d.got) continue; if (dz < -200 || i >= 260) break; const b = smooth((dz + 200) / 60) * (.8 + .2 * Math.sin(t * 5 + d.s)), x = X(d.x, dz), y = Y(d.y, dz); dustC.p.setXYZ(i, x, y, dz); dustC.c.setXYZ(i, b, b * .62, b * .22); dustK.p.setXYZ(i, x, y, dz); dustK.c.setXYZ(i, b, b, b * .9); i++; }
+  let i = 0; for (const d of tun ? W.tdust : W.dust) { const dz = tun ? G.ts - d.s : z(d.s); if (dz > 12 || d.got) continue; if (dz < -200 || i >= 260) break; const b = smooth((dz + 200) / 60) * (.8 + .2 * Math.sin(t * 5 + d.s)), x = tun ? d.x : X(d.x, dz), y = tun ? d.y : Y(d.y, dz); dustC.p.setXYZ(i, x, y, dz); dustC.c.setXYZ(i, b, b * .62, b * .22); dustK.p.setXYZ(i, x, y, dz); dustK.c.setXYZ(i, b, b, b * .9); i++; }
   for (const c of [dustC, dustK]) { c.m.geometry.setDrawRange(0, i); c.p.needsUpdate = c.c.needsUpdate = true; }
   SP.forEach((s, j) => { if (s.l > 0) { s.l -= dt * 1.5; s.x += s.vx * dt; s.y += s.vy * dt; s.z += (s.vz + G.v * .3) * dt; } const b = Math.max(0, s.l); col.set(s.c || 0); spark.p.setXYZ(j, s.x || 0, s.y || 0, b ? s.z : 99); spark.c.setXYZ(j, col.r * b, col.g * b, col.b * b); }); spark.p.needsUpdate = spark.c.needsUpdate = true;
-  let gi = 0; for (const o of W.gate) { const gz = z(o.s); if (o.got || gz > 6) continue; if (gz < -240 || gi >= 6) break; const g = gates[gi++]; g.visible = true; g.position.set(X(o.x, gz), Y(o.y, gz), gz); g.rotation.z = t * .7; g.scale.setScalar((o.ice ? 1.22 : 1) + .04 * Math.sin(t * 4)); } while (gi < 6) gates[gi++].visible = false;
-  let bi = 0; for (const o of W.bub) { const gz = z(o.s); if (o.got || gz > 6) continue; if (gz < -170 || bi >= 6) break; const g = bubs[bi++]; g.visible = true; if (g.material.map !== BT[o.t]) { g.material.map = BT[o.t]; g.material.needsUpdate = true; } g.position.set(X(o.x, gz), Y(o.y, gz) + .15 * Math.sin(t * 3 + o.s), gz); g.scale.setScalar(2.5); } while (bi < 6) bubs[bi++].visible = false;
-  for (const w of waves) { w.g.visible = w.on; if (w.on) { w.g.position.set(w.x, w.y, w.z); w.g.scale.setScalar(2.5 + Math.min(2.2, -w.z * .06)); const o = clamp(1 + w.z / 110, 0, 1); w.g.children[0].material.opacity = o; w.g.children[1].material.opacity = o * .2; } }
-  for (const b of bolts) { b.g.visible = b.on && !gone; if (!b.on) continue; const hit = b.t >= 1.05; b.g.position.set(b.x, b.y, 0); b.g.rotation.z = b.a; b.w.material.opacity = hit ? .6 * (1 - (b.t - 1.05) / .35) : (.45 + .5 * b.t) * (.7 + .3 * Math.sin(b.t * 30)); b.w.material.color.set(hit ? 0xa8c4ff : 0xff7a3a); b.w.scale.x = hit ? 1.5 : .8; b.l.visible = true; b.l.material.color.set(hit ? 0xf2f6ff : 0xffb07a); b.l.material.opacity = hit ? 1 : .35 + .5 * b.t; if (!hit) { const P = b.l.geometry.attributes.position; for (let k = 0; k <= b.n; k++) { P.setX(k * 2, -.05); P.setX(k * 2 + 1, .05); } P.needsUpdate = true; } if (hit) { const P = b.l.geometry.attributes.position; let q = 0; for (let k = 0; k <= b.n; k++) { q = q * .6 + rnd(-.55, .55); const w = rnd(.06, .16); P.setX(k * 2, q - w); P.setX(k * 2 + 1, q + w); } P.needsUpdate = true; } }
-  st.forEach((s, j) => { s.z += G.v * dt; s.x += G.wind * 26 * dt; if (s.z > 12 || Math.abs(s.x) > 40) { const a = rnd(0, 6.283), r = rnd(5, 26); s.x = Math.cos(a) * r - G.wind * 14; s.y = Math.sin(a) * r; s.z = -rnd(60, 180) * (1 - Math.abs(G.wind) * .6); } const l = G.v * .055; sp.set([s.x, s.y, s.z, s.x - G.wind * 3.2, s.y, s.z - l], j * 6); }); sg.attributes.position.needsUpdate = true; streak.material.opacity = .16 + clamp((G.v - 24) / 26, 0, 1) * .4 + Math.abs(G.wind) * .5;
-  // камера вища за кулю: куля внизу екрана, а дорога попереду відкрита
-  const sh = calm ? 0 : G.shake * G.shake * .5, wide = innerWidth > innerHeight, d = wide ? 15 : 17.5, up = mode === "start" ? 1.2 : wide ? 4.4 : 5.6; cam.position.set(G.x * .66 + Math.sin(yaw) * d + rnd(-sh, sh), G.y * .62 + up + rnd(-sh, sh), Math.cos(yaw) * d); cam.rotation.set(-.085, yaw, -roll, "YXZ");
-  const fv = (wide ? 52 : 64) + (calm ? 0 : clamp((G.v - 30) / 20, 0, 1) * 9); if (Math.abs(cam.fov - fv) > .05) { cam.fov = mix(cam.fov, fv, 1 - Math.exp(-dt * 3)); cam.updateProjectionMatrix(); }
+  // пул предметів: показати найближчі, решту сховати
+  const pool = (list, objs, far, keep, f) => { let n = 0; if (!tun) for (const o of list) { const gz = z(o.s); if (o.got && !keep || gz > 7) continue; if (gz < -far || n >= objs.length) break; const g = objs[n++]; (g.m || g).visible = true; f(o, g, gz); } while (n < objs.length) { const g = objs[n++]; (g.m || g).visible = false; } };
+  pool(W.gate, gates, 240, 0, (o, g, gz) => { g.position.set(X(o.x, gz), Y(o.y, gz), gz); g.rotation.z = t * .7; g.scale.setScalar((o.ice ? 1.22 : 1) + .04 * Math.sin(t * 4)); });
+  pool(W.bub, bubs, 170, 0, (o, g, gz) => { if (g.material.map !== BT[o.t]) { g.material.map = BT[o.t]; g.material.needsUpdate = true; } g.position.set(X(o.x, gz), Y(o.y, gz) + .15 * Math.sin(t * 3 + o.s), gz); g.scale.setScalar(o.t === "exo" ? 2.9 + .3 * Math.sin(t * 6) : 2.4); });
+  pool(W.loop, loopsM, 230, 1, (o, g, gz) => { const [x, y] = loopAt(o); g.position.set(X(x, gz), Y(y, gz), gz); g.scale.setScalar(o.r); g.rotation.z = o.h; g.material.uniforms.t.value = t + o.h; g.material.uniforms.k.value = smooth((gz + 230) / 60); });
+  pool(W.cloud, acid, 200, 1, (o, g, gz) => { g.position.set(X(o.x, gz), Y(o.y, gz), gz); g.scale.setScalar(o.r * .62 * (1 + .05 * Math.sin(t * 2 + o.s))); g.children.forEach((s, j) => s.material.color.set(o.red ? j % 2 ? 0xd03a2a : 0xa01e3a : j % 2 ? 0xc9b94a : 0x9fae3a)); g.children.forEach(s => s.material.opacity = .55 * smooth((gz + 200) / 60) * smooth((8 - gz) / 7)); });
+  orbit2.visible = false; if (mode === "fly" && !tun) { const h = W.hole.find(h => !h.got && z(h.s) < 0 && z(h.s) > -80); if (h) { const [x, y] = holeAt(h), k = smooth((80 + z(h.s)) / 30), off = Math.abs(Math.hypot(G.x - x, G.y - y) - ORB); orbit2.visible = true; orbit2.position.set(x, y, .1); orbit2.scale.setScalar(ORB); orbit2.material.opacity = k * (off < .65 ? 1 : .55); } }
+  orbitM.visible = false; pool(W.hole, holesM, 420, 1, (o, g, gz) => { const [hx, hy] = holeAt(o), k = smooth((gz + 420) / 300); g.position.set(X(hx, gz) * k + hx * (1 - k), Y(hy, gz), gz); g.quaternion.copy(cam.quaternion); g.scale.setScalar(13); g.material.uniforms.t.value = t; g.material.uniforms.k.value = 1.1; if (!orbitM.visible && gz < 3 && gz > -120) { orbitM.visible = true; orbitM.position.set(X(hx, gz), Y(hy, gz), gz + .5); orbitM.scale.setScalar(ORB); orbitM.material.opacity = .22 + .12 * Math.sin(t * 5); } });
+  pool(W.worm, wormsM, 300, 0, (o, g, gz) => { const [wx, wy] = wormAt(o), op = G.exo >= 3; g.position.set(X(wx, gz), Y(wy, gz), gz); g.quaternion.copy(cam.quaternion); g.scale.setScalar((op ? 5.8 : 2.2) * (1 + .03 * Math.sin(t * 3))); g.material.uniforms.t.value = t; g.material.uniforms.k.value = op ? 1 : .35; });
+  pool(W.front, frontsM, 210, 1, (o, g, gz) => { const [x, y] = loopAt(o); g.position.set(X(x, gz), Y(y, gz), gz); g.scale.setScalar(o.r); g.material.uniforms.t.value = t + o.h; g.material.uniforms.k.value = smooth((gz + 210) / 60) * smooth((7 - gz) / 5); });
+  { const q = tun ? null : W.stn.find(q => z(q.s) < 9 && z(q.s) > -330); station.visible = !!q && !gone; if (q) { const gz = z(q.s); station.position.set(X(0, gz), Y(.6, gz), gz); station.rotation.z = t * .12; } }
+  const sz = ZS.find(q => q.id === "sgr" && G.s > q.a - 420 && G.s < q.a + LEG), sgOn = !tun && !G.win && !!sz; sgrM.visible = sgOn; if (sgOn) { const k = sz.a + LEG - 40 - G.s; sgrM.position.set(0, 0, -k - 60); sgrM.quaternion.copy(cam.quaternion); sgrM.scale.setScalar(330); sgrM.material.uniforms.t.value = t * .5; sgrM.material.uniforms.k.value = END === Infinity || sz.i < ZS.length - 1 ? smooth((k - 20) / 130) : 1; }
+  const ry = G.ray; rayM.g.visible = ry.on > 0 && !gone && !tun; if (ry.on) { rayM.g.rotation.z = ry.a - Math.PI / 2; const w = ry.on === 1; rayM.w.material.color.set(w ? 0xff8a4a : 0x8ab4ff); rayM.w.material.opacity = w ? .3 + .2 * Math.sin(t * 24) : .85; rayM.l.material.opacity = w ? .5 : 1; }
+  pool(W.col, columns, 190, 1, (o, c, gz) => { const dv = o.k === "devil", x = X(colX(o), gz), on = dv ? 1 : jetOn(o) ? 1 : .22; for (let j = 0; j < VN; j++) { const [a, h, r] = colS[j], u = (h + t * (dv ? .22 : on > .5 ? 1.5 : .3)) % 1, H = (-8 + u * 17) * (o.d || 1), R = dv ? (.35 + u * 1.5) * r : .28 + u * .55 * r, an = a + (dv ? t * 7 - u * 5 : u * 2), b = (dv ? .5 : .75 * on) * Math.sin(Math.PI * Math.min(1, u * 1.05)) * smooth((gz + 190) / 60); if (!dv && on < .5 && u > .3) { c.p.setXYZ(j, x, -99, gz); continue; } c.p.setXYZ(j, x + Math.cos(an) * R, Y(H, gz), gz + Math.sin(an) * R); dv ? c.c.setXYZ(j, b, b * .55, b * .3) : c.c.setXYZ(j, b * .6, b * .82, b); } c.p.needsUpdate = c.c.needsUpdate = true; });
+  const mz = !gone && !tun && G.zone >= 0 && ZS[G.zone].id === "mercury"; wall.visible = mz; if (mz) { wall.position.set(G.term, 0, -72); wall.material.uniforms.t.value = t; }
+  tube.visible = tun; if (tun) { tube.material.uniforms.v.value = G.ts * .09; tube.material.uniforms.t.value = t; }
+  for (const w of waves) { w.g.visible = w.on && !tun; if (w.on) { w.g.position.set(w.x, w.y, w.z); w.g.scale.setScalar((2.5 + Math.min(2.2, -w.z * .06)) * w.w); const o = clamp(1 + w.z / 110, 0, 1); w.g.children[0].material.opacity = o; w.g.children[1].material.opacity = o * .2; } }
+  for (const b of bolts) { b.g.visible = b.on && !gone && !tun; if (!b.on) continue; const hit = b.t >= 1.05, P = b.l.geometry.attributes.position; b.g.position.set(b.x, b.y, 0); b.g.rotation.z = b.a; b.w.material.opacity = hit ? .6 * (1 - (b.t - 1.05) / .35) : (.45 + .5 * b.t) * (.7 + .3 * Math.sin(b.t * 30)); b.w.material.color.set(hit ? 0xa8c4ff : 0xff7a3a); b.w.scale.x = hit ? 1.5 : .8; b.l.material.color.set(hit ? 0xf2f6ff : 0xffb07a); b.l.material.opacity = hit ? 1 : .35 + .5 * b.t; let q = 0; for (let k = 0; k <= b.n; k++) { q = hit ? q * .6 + rnd(-.55, .55) : 0; const w = hit ? rnd(.06, .16) : .05; P.setX(k * 2, q - w); P.setX(k * 2 + 1, q + w); } P.needsUpdate = true; }
+  streak.visible = !tun; st.forEach((s, j) => { s.z += G.v * dt; s.x += G.wind * 26 * dt; if (s.z > 12 || Math.abs(s.x) > 40) { const a = rnd(0, 6.283), r = rnd(5, 26); s.x = Math.cos(a) * r - G.wind * 14; s.y = Math.sin(a) * r; s.z = -rnd(60, 180) * (1 - Math.abs(G.wind) * .6); } const l = G.v * .055; sp.set([s.x, s.y, s.z, s.x - G.wind * 3.2, s.y, s.z - l], j * 6); }); sg.attributes.position.needsUpdate = true; streak.material.opacity = .16 + clamp((G.v - 24) / 26, 0, 1) * .4 + Math.abs(G.wind) * .5;
+  // камера вища за героя: він унизу екрана, а дорога попереду відкрита
+  const sh = calm ? 0 : G.shake * G.shake * .5, wide = innerWidth > innerHeight, d = wide ? 15 : 17.5, up = mode === "start" ? !wide && innerHeight > 740 ? -1.9 : 1.2 : wide ? 3.7 : 4.4; cam.position.set(G.x * .8 + Math.sin(yaw) * d + rnd(-sh, sh) + (wide && mode === "start" ? 9.5 : 0), G.y * .8 + up + rnd(-sh, sh), Math.cos(yaw) * d); cam.rotation.set(mode === "start" ? -.085 : -.055, yaw, -roll, "YXZ");
+  const fv = (wide ? 52 : 64) + (calm ? 0 : clamp((G.v - 30) / 20, 0, 1) * 9 + (tun ? 12 : 0) - (G.slow > 0 ? 14 : 0)); if (Math.abs(cam.fov - fv) > .05) { cam.fov = mix(cam.fov, fv, 1 - Math.exp(-dt * 3)); cam.updateProjectionMatrix(); }
   R.render(S, cam);
 }
-let last = 0, slow = 0, frames = 0;
-function loop(now) { requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (paused || raw <= 0) return; if (raw < .3) { frames++; slow += raw; if (frames === 60) { if (slow / 60 > .026 && q > 1) { q = Math.max(1, q - .5); size(); } frames = slow = 0; } } let dt = Math.min(raw, .1); while (dt > 1e-4) { const h = Math.min(dt, .034); dt -= h; dt > 1e-4 ? stepQuiet(h) : step(h); } }
+let last = 0, slowF = 0, frames = 0;
+function loop(now) { requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (paused || raw <= 0) return; if (raw < .3) { frames++; slowF += raw; if (frames === 60) { if (slowF / 60 > .026 && q > 1) { q = Math.max(1, q - .5); size(); } frames = slowF = 0; } } let dt = Math.min(raw, .1); while (dt > 1e-4) { const h = Math.min(dt, .034); dt -= h; dt > 1e-4 ? stepQuiet(h) : step(h); } }
 const realRender = R.render.bind(R); function stepQuiet(h) { R.render = () => {}; step(h); R.render = realRender; }
-size(); reset(); G.s = 40; requestAnimationFrame(loop);
-window.gra = { quiet: stepQuiet, get G() { return G; }, get W() { return W; }, get sv() { return sv; }, bolts, step, ZN, END, begin, flash, get mode() { return mode; }, stop() { paused = true; } };   // для перевірок
-}
+size(); reset(); G.s = 40; home(); requestAnimationFrame(loop);
+window.gra = { quiet: stepQuiet, lvlPlan, survPlan, levels, brief, home, get G() { return G; }, get W() { return W; }, get ZS() { return ZS; }, get END() { return END; }, get sv() { return sv; }, bolts, step, begin, launch, flash, reset, setHero, enter, loopAt, colX, jetOn, holeAt, wormAt, dockAt, ORB, get mode() { return mode; }, set mode(m) { mode = m; }, stop() { paused = true; } };   // для перевірок
