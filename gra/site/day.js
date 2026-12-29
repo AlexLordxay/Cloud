@@ -28,7 +28,7 @@ function dayWeek() {
 /* ---------- пауза ---------- */
 let cntT = 0;
 function pauseShow() {
-  if (mode !== "fly" || G.light <= 0) return; mode = "pick"; G.hold = 2; ptr.id = null; $("dockT").style.display = "none"; const l = lvNow(), d = G.day; $("paN").textContent = l ? l.n : d ? "Політ дня" : G.mode === "surv" ? "Виживання" : CHAPTERS[G.chap].n; $("paA").textContent = l ? aimOf(G.lvl) : G.mode === "surv" ? `Хвиля ${Math.max(1, G.zone + 1)}, відстань ${sp3(Math.floor(G.s))}` : `Ділянка: ${ZS[Math.max(0, G.zone)].n}`;
+  if (mode !== "fly" || G.light <= 0) return; mode = "pick"; G.hold = 2; ptr.id = null; $("paF").textContent = factText(); $("dockT").style.display = "none"; const l = lvNow(), d = G.day; $("paN").textContent = l ? l.n : d ? "Політ дня" : G.mode === "surv" ? "Виживання" : CHAPTERS[G.chap].n; $("paA").textContent = l ? aimOf(G.lvl) : G.mode === "surv" ? `Хвиля ${Math.max(1, G.zone + 1)}, відстань ${sp3(Math.floor(G.s))}` : `Ділянка: ${ZS[Math.max(0, G.zone)].n}`;
   $("paS").replaceChildren(...(l ? [starChips(G.lvl)] : [])); $("paR").textContent = d ? "Нова спроба" : "Спочатку"; $("paQ").textContent = "На головну"; show("pause"); SND.play("click");
 }
 // після паузи — три удари годинника, щоб устигнути повернути палець

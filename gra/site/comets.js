@@ -33,7 +33,7 @@ function comRules(dt) {
 }
 function comCaught(e) {
   const i = COMETS.findIndex(c => c.id === e.id), c = COMETS[i], nw = !sv.coms.includes(c.id); G.comC++; st1("comC"); if (nw) { sv.coms.push(c.id); sv.cores += 2; sv.caps.s++; G.capN++; G.newK.push(c.n); } else sv.cores++; save(); const v = gain(nw ? 60 : 30); heal(20); G.boost = Math.max(G.boost, 1.2); G.shake = .5; G.pulse = 1.6; burst(G.x, G.y, 90, 0x9fd8ff, 17); burst(G.x, G.y, 40, 0xffe0a0, 11); SND.play("win", { vol: .7, step: 1 }); SND.play("frost");
-  pop(`Упіймано! +${v}  +${nw ? 2 : 1} ◆`, G.x, G.y + 2.2, true); if (nw) readLater({ k: `Нова комета, ${sv.coms.length} з ${COMETS.length}`, n: c.n, t: c.t, pic: () => comPic(i, 168), rw: "+2 ◆ і срібна капсула" }); else card(c.n, "Давня знайома", c.t);
+  pop(`Упіймано! +${v}  +${nw ? 2 : 1} ◆`, G.x, G.y + 2.2, true); if (nw) readLater({ k: `Нова комета, ${sv.coms.length} з ${COMETS.length}`, n: c.n, t: c.t, pic: () => comPic(i, 168), rw: "+2 ◆ і срібна капсула" }); else (G.fact = [c.n, c.t], say(`Давня знайома: ${c.n}`));
 }
 
 /* ---------- малюнок комети в погоні: ядро, сяйво й хвіст, у якому летиш ---------- */
