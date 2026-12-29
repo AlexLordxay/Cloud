@@ -47,7 +47,7 @@ const bubs = Array.from({ length: 6 }, () => { const s = new T3.Sprite(new T3.Sp
 const shieldM = new T3.Mesh(new T3.RingGeometry(1.12, 1.19, 64), add(0x5f9cff, .8)); S.add(shieldM);
 
 /* ---------- спалах, блискавки, буря ---------- */
-const waves = Array.from({ length: 4 }, () => { const g = new T3.Group(); g.add(new T3.Mesh(new T3.TorusGeometry(1, .06, 8, 72), add(0xfff0c8)), new T3.Mesh(new T3.CircleGeometry(1, 48), add(0xffa040, .16))); g.visible = false; S.add(g); return { g, on: false }; });
+const waves = Array.from({ length: 10 }, () => { const g = new T3.Group(); g.add(new T3.Mesh(new T3.TorusGeometry(1, .06, 8, 72), add(0xfff0c8)), new T3.Mesh(new T3.CircleGeometry(1, 48), add(0xffa040, .16))); g.visible = false; S.add(g); return { g, on: false }; });
 const bandT = canvasTex(64, 4, c => { const a = c.createLinearGradient(0, 0, 64, 0); a.addColorStop(0, "rgba(255,255,255,0)"); a.addColorStop(.5, "rgba(255,255,255,1)"); a.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = a; c.fillRect(0, 0, 64, 4); });
 const bolts = Array.from({ length: 3 }, () => { const g = new T3.Group(), n = 26, m = add(0x7fa6ff); m.map = bandT; const w = new T3.Mesh(new T3.PlaneGeometry(3.4, 28), m), l = new T3.Mesh(new T3.PlaneGeometry(.22, 26, 1, n), add(0xf2f6ff)); g.add(w, l); g.visible = false; S.add(g); return { g, w, l, n, on: false }; });
 const storm = Array.from({ length: 22 }, () => { const s = new T3.Sprite(new T3.SpriteMaterial({ map: glowT, color: 0xb0592c, transparent: true, opacity: 0, depthWrite: false, fog: false })); s.scale.setScalar(rnd(12, 26)); s.position.set(rnd(-24, 24), rnd(-18, 18), rnd(-120, 0)); s.renderOrder = 2; S.add(s); return s; });

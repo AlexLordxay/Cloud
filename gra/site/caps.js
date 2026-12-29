@@ -33,9 +33,9 @@ const METS = [
   { id: "syl", n: "Силакога", p: "США, 1954", t: "Пробив дах будинку й набив синець Енн Ходжес. Це єдиний задокументований випадок, коли метеорит улучив у людину." } ];
 
 /* ---------- підсилення на наступний політ ---------- */
-const BOOST = { shield: { n: "Щит на старті", i: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" }, hot: { n: "Старт із серією ×3", i: "M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-6 1-10z" }, full: { n: "Усі спалахи заряджено", i: "M13 2L5 14h6l-1 8 8-12h-6z" }, rev: { n: "Друге дихання", i: "M12 20C5 15 3 11 4 8c1.5-4 6-4 8 0 2-4 6.5-4 8 0 1 3-1 7-8 12" } };
+const BOOST = { shield: { n: "Щит на старті", i: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" }, hot: { n: "Старт із серією ×3", i: "M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-6 1-10z" }, full: { n: "Ще чотири спалахи на старті", i: "M13 2L5 14h6l-1 8 8-12h-6z" }, rev: { n: "Друге дихання", i: "M12 20C5 15 3 11 4 8c1.5-4 6-4 8 0 2-4 6.5-4 8 0 1 3-1 7-8 12" } };
 function applyBoost() {
-  const l = Object.keys(sv.boost).filter(k => sv.boost[k] > 0); if (!l.length) return; for (const k of l) { sv.boost[k]--; if (k === "shield") G.shield++; if (k === "hot") { G.chain = 2 * (26 - 5 * card1("chain")) + 4; G.chainT = 7; G.mul = G.maxMul = 3; G.nextCom = comNeed(); } if (k === "full") G.ch = chMaxN(); if (k === "rev") G.rev += 2; } save();
+  const l = Object.keys(sv.boost).filter(k => sv.boost[k] > 0); if (!l.length) return; for (const k of l) { sv.boost[k]--; if (k === "shield") G.shield++; if (k === "hot") { G.chain = 2 * serN() + 4; G.chainT = 7; G.mul = G.maxMul = 3; G.nextCom = comNeed(); } if (k === "full") G.ch += 4; if (k === "rev") G.rev += 2; } save();
   setTimeout(() => { if (mode === "fly") pop("З капсули: " + l.map(k => BOOST[k].n).join(", "), 0, -1, true); }, 1500);
 }
 
