@@ -2,7 +2,7 @@
 "use strict";
 EVT.frk = { n: "Розвилка", a: "", f: "", len: 150 };
 const FKA = 26, FKB = 136, FKW = 1.25;      // де починається й кінчається скеля, найменша відстань героя від середини
-const fkOk = z => !z.boss && !z.mut.some(m => ["fronts", "loops", "holes", "shrink"].includes(m)) && !["moon", "saturn", "sgr", "pulsar", "sun", "proxima", "helio"].includes(z.id), fkOdds = (plan, l) => plan.mode === "surv" ? .13 : l ? plan.lvl < 4 || AIM[l.a].run || ["boss", "rescue", "tail", "tun"].includes(l.a) ? 0 : .42 : .5;
+const fkOk = z => !z.boss && !z.mut.some(m => ["fronts", "loops", "holes", "shrink"].includes(m)) && !["moon", "saturn", "sgr", "pulsar", "sun", "proxima", "helio", "venus"].includes(z.id), fkOdds = (plan, l) => plan.mode === "surv" ? .13 : l ? plan.lvl < 4 || AIM[l.a].run || ["boss", "rescue", "tail", "tun"].includes(l.a) ? 0 : .42 : .5;
 const fkRoad = (e, s, side) => { const u = s - e.s; return [side * (3.05 + .85 * Math.sin(u * .085 + e.h)), 1.7 * Math.sin(u * .062 + e.h * 2 + side)]; };
 BUILD.frk = (e, T) => {
   e.d = e.q; for (let i = T.dust.length - 1; i >= 0; i--) { const d = T.dust[i]; if (!d.ev && d.s > e.s + 4 && d.s < e.e + 4) T.dust.splice(i, 1); }
