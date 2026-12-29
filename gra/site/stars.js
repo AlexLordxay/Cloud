@@ -20,7 +20,7 @@ function starsSave() { sv.seen = sv.seen || []; if (!sv.win) { sv.win = {}; sv.m
 /* ---------- розставити ---------- */
 function placeStars(T, ev, prb, busy) {
   const out = []; if (T.plan.mode !== "lvl") return out; const L = LSTAR[T.plan.lvl], last = Math.min(END - 40, T.zs[T.zs.length - 1].a + LEG - 40), bossAt = T.zs.find(z => z.boss), lim = bossAt ? bossAt.a - 10 : last, lo = Math.min(215, lim * .25);
-  const again = LEVELS[T.plan.lvl].a === "rescue" && prb[1] ? prb[1].s : -99, P1 = prb.filter(p => p.s !== again), free1 = busy.filter(b => b[0] !== again - 10), hard = ev.filter(e => e.k === "tun" || e.k === "wre").map(e => [e.s - 20, e.e + 12]).concat(P1.map(p => [p.s - 6, p.e]), T.ship.map(h => [h.s - 6, h.s + 285]), T.hole.map(h => [h.s - 90, h.s + 20]), T.worm.map(h => [h.s - 40, h.s + 20])), walls = T.gate.filter(g => g.ice || g.moon).concat(T.loop, T.front).map(g => [g.s - 8, g.s + 6]), took = [];
+  const again = LEVELS[T.plan.lvl].a === "rescue" && prb[1] ? prb[1].s : -99, P1 = prb.filter(p => p.s !== again), free1 = busy.filter(b => b[0] !== again - 10), hard = ev.filter(e => e.k === "tun" || e.k === "wre" || e.k === "frk").map(e => [e.s - 20, e.e + 12]).concat(P1.map(p => [p.s - 6, p.e]), T.ship.map(h => [h.s - 6, h.s + 285]), T.hole.map(h => [h.s - 90, h.s + 20]), T.worm.map(h => [h.s - 40, h.s + 20])), walls = T.gate.filter(g => g.ice || g.moon).concat(T.loop, T.front).map(g => [g.s - 8, g.s + 6]), took = [];
   [...L].forEach((k, i) => {
     if (k === "v") { out.push({ i, k, s: 1e9, x: 0, y: 0 }); return; } const roam = k === "r" || k === "b", n = SK[k].len, u0 = [.14, .50, .84][i]; let best = null;
     for (const pass of [0, 1, 2]) { for (let j = 0; j < 46 && best === null; j++) { const s = lo + (lim - n - lo) * clamp(u0 + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * .021, 0, 1), a = s - 8, b = s + n; if (took.some(q => a < q[1] && b > q[0])) continue; const B = pass === 0 && !roam ? free1.concat(walls) : pass < 2 ? hard.concat(k === "t" || roam ? [] : walls) : []; if (B.some(q => a < q[1] && b > q[0])) continue; best = s; } if (best !== null) break; }
@@ -46,7 +46,7 @@ function catchStar(q, z = 0) {
   if (sv.mask[l] === 7) { sv.caps[LEVELS[l].a === "boss" ? "g" : "b"]++; G.capN++; setTimeout(() => mode === "fly" && pop("Усі три зорі! Тримай капсулу", G.x, G.y + 2.4, true), 1400); } save();
 }
 // зоря попереду: першого разу пояснюємо, як її впіймати, далі — короткий напис
-function meet(q, z = -99) { const kn = sv.seen.includes(q.k); if (kn && z !== -99 && $("card").classList.contains("on")) { if (z > -28) q.met = true; return; } q.met = true; if (maskOf(G.lvl) & 1 << q.i) return; const n = `${SCOL[q.i].n} зоря: ${SK[q.k].n}`; SND.play("bonus", { semi: 7, vol: .7 }); if (kn) return pop(n + "!", 0, 12, true); sv.seen.push(q.k); save(); card(n, SK[q.k].h, ""); }
+function meet(q, z = -99) { if (G.tut) return; const kn = sv.seen.includes(q.k); if (z < -28 && z !== -99 && $("card").classList.contains("on")) return; if (kn && $("card").classList.contains("on")) { q.met = true; return; } q.met = true; if (maskOf(G.lvl) & 1 << q.i) return; const n = `${SCOL[q.i].n} зоря: ${SK[q.k].n}`; SND.play("bonus", { semi: 7, vol: .7 }); if (kn) return pop(n + "!", 0, 12, true); sv.seen.push(q.k); save(); card(n, SK[q.k].h, ""); }
 const lostStar = q => { q.done = true; if (!(maskOf(G.lvl) & 1 << q.i)) pop(q.k === "t" ? "Обрис не склався" : "Зоря втекла", G.x, G.y + 2); };
 function starRules(dt, s0) {
   for (const q of W.star) { if (q.done) continue; const z = G.s - q.s;
