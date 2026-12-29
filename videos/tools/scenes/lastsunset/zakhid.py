@@ -6,6 +6,11 @@ from evening import E, W, H, F3, K, RE, RT, BR0, BR1, BR2, BMIE, BM
 from look import chans, rgba
 from zcam import sst, LEV, CAM0
 S = {}
+def palette(x, ks):
+    """плавна (без зламів) крива кольору за кутом від Сонця"""
+    k = ('pal',) + tuple(map(tuple, ks))
+    if k not in S: from scipy.interpolate import PchipInterpolator; from scipy.ndimage import gaussian_filter1d; u = np.linspace(0, ks[0][-1], 1200); S[k] = (u, [gaussian_filter1d(PchipInterpolator(ks[0], c)(u), 70, mode='nearest') for c in ks[1:]])
+    u, T = S[k]; return np.stack([np.interp(x, u, c) for c in T], -1).astype(F3)
 def ease(x): x = min(1.0, max(0.0, x)); return x ** 3 * (x * (6 * x - 15) + 10)
 # ---------------------------------------------------------------- небо й диск
 @nb.njit(parallel=True, fastmath=True, cache=True)
@@ -103,8 +108,8 @@ def frame(t, dbg=None):
         b, db = warp(L - 1, c); w = float(sst(1.22, 1.05, fv / lo)); yy, xx = np.mgrid[:H, :W]; e = np.clip(np.minimum(np.minimum(xx, W - xx) / (W * .5), np.minimum(yy, H - yy) / (H * .5)) * 3.0 - .35 + w, 0, 1)[..., None].astype(F3) * w; a = a * (1 - e) + b * e; d = np.where(e[..., 0] > .5, db, d)
     es = sun_el(t); sd = np.array([0, math.cos(math.radians(es)), math.sin(math.radians(es))]); al = np.clip(a[..., 3:4], 0, 1); yy, xx = np.mgrid[:H, :W].astype(F3); X = (xx + .5 - W / 2) / c[4]; Y = -(yy + .5 - H / 2) / c[4]; q = [c[1][i] + X * c[2][i] + Y * c[3][i] for i in range(3)]; n = np.sqrt(sum(v * v for v in q)); elp = np.degrees(np.arcsin(q[2] / n)); azp = np.degrees(np.arctan2(q[0], q[1]))
     tb = sky_tab(round(es, 2)); sk = cv2.remap(tb, (np.abs(azp) / 9 * 179).astype(F3), ((elp + 1.5) / 15.5 * 311).astype(F3), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) * 3.4 * F3((1.0, .86, .74))
-    ex = float(np.interp(math.log(fv), (math.log(1.05), math.log(4), math.log(15)), (.50, .85, 1.75))); an = np.sqrt(azp ** 2 + ((elp - es) * .85) ** 2); lm = sk @ F3((.30, .58, .12)); up_ = np.clip((elp - .8) / 11, 0, 1); pal = lambda x, ks: np.stack([np.interp(x, ks[0], c_) for c_ in ks[1:]], -1).astype(F3)      # колір — як на знімках ясного зимового заходу
-    sk = lm[..., None] * pal(an, ((0, .5, 1.6, 4.0, 7.5, 11.5), (1.38, 1.36, 1.32, 1.22, .98, .72), (.56, .52, .48, .60, .82, .96), (.13, .11, .13, .34, .86, 1.50))); sk = sk * float(np.interp(math.log(fv), (0, math.log(15)), (.86, 1.12))) * (1 + .55 * float(sst(4, 15, fv)) * np.clip((an - 3) / 8, 0, 1))[..., None]
+    ex = float(np.interp(math.log(fv), (math.log(1.05), math.log(4), math.log(15)), (.50, .85, 1.75))); an = np.sqrt(azp ** 2 + ((elp - es) * .85) ** 2); lm = sk @ F3((.30, .58, .12)); up_ = np.clip((elp - .8) / 11, 0, 1); pal = palette      # колір — як на знімках ясного зимового заходу
+    sk = lm[..., None] * pal(an, ((0, .5, 1.6, 4.0, 7.5, 11.5), (1.38, 1.36, 1.32, 1.22, .98, .72), (.56, .52, .48, .60, .82, .96), (.13, .11, .13, .34, .86, 1.50))); sk = sk * float(np.interp(math.log(fv), (0, math.log(15)), (.88, 1.42))) * (1 + .55 * float(sst(4, 15, fv)) * np.clip((an - 3) / 8, 0, 1))[..., None]
     # диск: сплюснутий заломленням, темніший до краю, тремтить у теплому повітрі
     r0 = .2666; px = c[4] * math.pi / 180; g = max(0.0, 1 - fv / 6); wb = (np.interp(yy[:, 0], np.arange(-60, H + 60, 9), cv2.GaussianBlur(np.random.default_rng(1).normal(0, 1, ((H + 120) // 9 + 1, 400)).astype(F3), (0, 0), 1.6)[:, int(t * 26) % 380][:len(np.arange(-60, H + 60, 9))]))[:, None] * 2.4 * g / px; de = (elp - es) / .955; da = azp + wb; rr = np.sqrt(da * da + de * de) / r0; ed = 1.3 / (r0 * px); dk = np.clip((1 - rr) / ed + .5, 0, 1); mu = np.sqrt(np.clip(1 - np.minimum(rr, 1) ** 2, 0, 1)); T = np.array([V.lut(V.TT(), CAM0[2] / 1000, math.sin(math.radians(es + v))) for v in (-.27, .27)], F3); v = np.clip((de / r0 + 1) / 2, 0, 1)[..., None]; colr = T[0] * (1 - v) + T[1] * v; colr = colr / colr[..., :1]; q_ = (mu ** .75)[..., None] * (.30 + .70 * v); disc = dk[..., None] * (F3((1, .36, .07)) * (1 - q_) + F3((1, .80, .40)) * q_) * (.62 + 1.55 * mu[..., None] ** .7 * (.45 + .55 * v))
     # тонкі смуги хмар біля обрію
