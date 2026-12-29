@@ -6,7 +6,7 @@ function questReset() { const l = lvNow(); G.run = !!l && !!AIM[l.a].run; G.guar
 const guardAt = s => { const p = W.path(s); return [clamp(p[0] * .9, -4, 4), clamp(p[1] * .9, -3, 3)]; };
 // камені, що летять просто в зонд: палають, щоб їх було видно здалеку
 function guardRocks(T) { for (let s = 185, n = 0; s < END - 50; s += rnd(46, 58) + (n++ < 2 ? 26 : 0)) { const p = T.path(s), px = clamp(p[0] * .9, -4, 4), py = clamp(p[1] * .9, -3, 3), a = rnd(0, 6.283), v = rnd(.13, .20), vx = Math.cos(a) * v, vy = Math.sin(a) * v; T.guards.push(T.mk(s, px + 13 * vx, py + 13 * vy, rnd(.8, 1.05), { evt: 1, met: 1, grd: 1, vx, vy })); } }
-const lose = why => { G.why = why; finish(false); };
+const lose = why => { if (revAsk(why)) return; G.why = why; finish(false); };
 function questRules(dt, s0) {
   G.x5t = G.mul >= 5 ? G.x5t + dt : 0; G.x5m = Math.max(G.x5m, G.x5t); const l = lvNow(); if (!l) return; const A = AIM[l.a], z = ZS[Math.max(0, G.zone)];
   if (G.run) G.rush *= Math.exp(-dt * .3);
