@@ -61,8 +61,9 @@ function goldLine(s, T) {
   return at1(s + 39);
 }
 const BUILD = {
-  met(e, T) { const vx = -e.q * rnd(.62, .85), vy = -rnd(.46, .62); for (let s = e.s + 6; s < e.e; s += rnd(5, 8)) { const n = T.rock.length; T.stone(s, rnd(.6, 1.1), { met: 1, evt: 1, vx: vx * rnd(.85, 1.15), vy: vy * rnd(.85, 1.15) }); if (T.rock.length === n) continue; }
-    for (let i = 0; i < 34; i++) { const a = rnd(0, 6.283), d = rnd(8, 26); T.rock.push(T.mk(e.s + rnd(0, 130), Math.cos(a) * d, Math.sin(a) * d, rnd(.5, 1.2), { far: true, met: 1, evt: 1, vx, vy })); } },
+  // небезпечних — небагато, летять положисто й лишають широку смугу довкола сліду пилу; уся пишнота — далеко по боках
+  met(e, T) { const vx = -e.q * rnd(.62, .85), vy = -rnd(.46, .62); for (let s = e.s + 14; s < e.e; s += rnd(11, 16)) T.stone(s, rnd(.55, .95), { met: 1, evt: 1, sf: 2.7, vx: vx * rnd(.5, .62), vy: vy * rnd(.5, .62) });
+    for (let i = 0; i < 44; i++) { const a = rnd(0, 6.283), d = rnd(9.5, 26); T.rock.push(T.mk(e.s + rnd(0, 130), Math.cos(a) * d, Math.sin(a) * d, rnd(.5, 1.2), { far: true, met: 1, evt: 1, vx, vy })); } },
   wre(e, T) { for (let s = e.s + 6; s < e.e - 4; s += rnd(4.4, 7)) if (Math.abs(s - e.s - 42) > 5) T.stone(s, rnd(.85, 1.25), { sat: true, evt: 1, vx: rnd(-.05, .05), vy: rnd(-.04, .04) }); for (let i = 0; i < 26; i++) { const a = rnd(0, 6.283), d = rnd(8.5, 20); T.rock.push(T.mk(e.s + rnd(0, 84), Math.cos(a) * d, Math.sin(a) * d, rnd(.8, 2), { far: true, sat: true, evt: 1 })); } const p = T.path(e.s + 42); T.bub.push({ s: e.s + 42, x: clamp(p[0] + e.q * 1.6, -4, 4), y: clamp(p[1], -3, 3), t: pick(["star", "shield", "bolt"]), evt: 1 }); },
   tun(e, T) { e.a0 = rnd(0, 6.283); const L = e.e - e.s; for (let i = 0; i < 20; i++) { if (i % 7 > 4) continue; const s = e.s + 10 + i * 4.2, [cx, cy] = tunC(e, s), a = e.a0 + e.q * i * .36; T.dust.push({ s, x: cx + 2.35 * Math.cos(a), y: cy + 2.35 * Math.sin(a), g: 1 }); }
     for (let j = 0; j < 6; j++) { const s = e.s + 16 + j * (L - 26) / 6, [cx, cy] = tunC(e, s), i = (s - e.s - 10) / 4.2, a = e.a0 + e.q * i * .36 + Math.PI + rnd(-.7, .7), r = rnd(1.5, 1.9); T.guards.push(T.mk(s, cx + 3.9 * Math.cos(a), cy + 3.9 * Math.sin(a), r, { evt: 1, w: 0 })); }
@@ -137,6 +138,8 @@ function evRules(dt, s0) {
   // стіни тунелю
   G.cave = 0; for (const e of W.ev) if (e.k === "tun" && G.s > e.s - 36 && G.s < e.e + 34) { G.cave = smooth((G.s - e.s + 34) / 28) * (1 - smooth((G.s - e.e - 9) / 24)); if (G.s < e.s || G.s > e.e) continue; const [cx, cy] = tunC(e, G.s), dx = G.x - cx, dy = G.y - cy, d = Math.hypot(dx, dy) || 1, m = TR - 1.25; if (d > m) { const k = (m - .1) / d; G.x = cx + dx * k; G.y = cy + dy * k; G.tx = cx + dx * (m - .7) / d; G.ty = cy + dy * (m - .7) / d; hurt(12, "Стіна!"); } }
   comRules(dt); forkRules(dt);
+  // метеор, що здалеку летить просто в героя, ледь відхиляється: влучає лише той, під який кинешся в останню мить
+  for (const q of W.rock) { const z = G.s - q.s; if (z < -52) break; if (!q.met || q.grd || q.far || q.hit || z > -13) continue; const dx = q.x - G.x, dy = q.y - G.y, d = Math.hypot(dx, dy) || .01, r = q.r * .66 + 1.7; if (d < r) { const f = Math.min(r - d, dt * 2.6); q.x += (dx || .01) / d * f; q.y += dy / d * f; } }
   // зонд, що втратив зв'язок: летіти поруч, поки сигнал не відновиться
   for (const q of W.prb) if (!q.got && G.s >= q.s) { q.got = true; const lr = lvNow(); if (lr && lr.a === "rescue" && G.probes >= lr.k) continue; const p = PROBES.find(p => p.id === q.id); G.prb = { id: q.id, p: 0, t: 11.5, c: 0, h: rnd(0, 6), z: -80, x: 0, y: 2, fly: 0, n: 0 }; if (stat("probes") < 3) card(`Зонд «${p.n}» мовчить`, "Лети поруч, щоб повернути зв'язок"); else say(sv.probes.includes(p.id) ? `Зонд «${p.n}» мовчить. Лети поруч` : `Новий зонд «${p.n}»! Лети поруч`); SND.play("warn", { semi: 5 }); }
   const Q = G.prb; if (Q) {
