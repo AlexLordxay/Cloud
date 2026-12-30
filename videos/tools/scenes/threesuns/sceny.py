@@ -24,7 +24,12 @@ def real(t):
 def macro(n, t):
     import OpenEXR; p = os.path.join(K, 'exr', n, f'f_{int(round(t * 30)):05d}.exr'); c = OpenEXR.File(p, separate_channels=True).channels(); a = np.nan_to_num(np.stack([np.asarray(c[k].pixels, F3) for k in 'RGB'], -1)); a = a if a.shape[:2] == (H, W) else np.maximum(cv2.resize(a, (W, H), interpolation=cv2.INTER_CUBIC), 0); return np.minimum(a, 60)
 def pyl_post(a, t): return post(np.minimum(a * 1.18, 40), t, bloom=.42)
-def pyl(t): return pyl_post(macro('pyl', t), t), {}
+def pyl(t):
+    """на переході несправжнє Сонце стоїть там само, де й у попередньому кадрі, далі камера плавно відступає"""
+    a = macro('pyl', t); v = 1 - ease((t - 12.45) / 1.7)
+    if v > 0:
+        import kcam as KC; q = KC.cam('pyl', t); c = E.cam_dir((0, 0, 0), np.array(q[1]), (0, 0, 1), q[2]); x, y, _ = E.project(c, np.array(T.d(22.6, 11.0))[None]); R = labs(cam(T.YS + pk(t, ((5.6, 0), (7.9, 0), (9.5, 22.0), (11.0, 23.5), (12.6, 23.8))), pk(t, ((5.6, 13.98), (6.15, 13.98), (7.9, 11.8), (10, 11.2), (12.6, 11.6))), pk(t, ((5.6, 85.2), (6.15, 85.0), (7.9, 56), (9.6, 34), (11.0, 28), (12.6, 15)))))['R']; x, y = float(x[0]), float(y[0]); X, Y = x + (R[0] - x) * v, y + (R[1] - y) * v; s = max(1.0, X / x, Y / y, (W - X) / (W - x), (H - Y) / (H - y)); a = np.maximum(cv2.warpAffine(a, np.float32([[s, 0, X - s * x], [0, s, Y - s * y]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE), 0)
+    return pyl_post(a, t), {}
 def odna(t):
     import kcam as KC; from promin import beam; img = macro('odna', t) * 1.9; q = KC.cam('odna', t); c = E.cam_dir(np.array(q[0]), np.array(q[1]), (0, 0, 1), q[2]); L = beam(img, c, t); return post(img, t, expo=1.0, bloom=.50, thr=.8, vig=.30, sat=1.12), L
 # ---------------------------------------------------------------- 25,2…37,1: на одній висоті; 22° — розчепірена долоня

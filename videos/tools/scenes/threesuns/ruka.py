@@ -6,16 +6,17 @@ import bpy, bl, ridge as R, tcam as T
 from folk import mesh as sdf, cap, ell, smin, N as Noise, folds
 K = os.path.join(HERE, '..', '..', 'work', 'threesuns')
 # права рука тильним боком до нас; x — праворуч, z — угору, y — від нас; сантиметри
-def fingers(p):
-    if p == 1: A = (-88, 118, 97, 79, 47); L = (6.6, 7.4, 8.0, 7.6, 6.2); return [((-3.9, 0, -1.6), 156, 7.6, 1.36), ((-2.75, 0, 4.1), 112, 7.7, 1.16), ((-.75, 0, 4.7), 95, 8.4, 1.20), ((1.4, 0, 4.2), 76, 7.8, 1.15), ((3.2, 0, 2.8), 45, 7.4, 1.02)]
-    return [((-3.6, .5, -1.8), 118, 6.4, 1.34), ((-2.75, 0, 4.2), 96, 7.6, 1.15), ((-.85, 0, 4.7), 91, 8.3, 1.18), ((1.10, 0, 4.3), 87, 7.7, 1.13), ((2.95, 0, 3.2), 81, 6.4, 1.0)]
+from ruka_pts import FIN
 def hand(p):
+    """кисть: долоня + пальці з трьох фаланг; обхват — як у справжньої руки в рукавичці (вказівний 2,2 см, середній 2,25, підмізинний 2,15, мізинець 1,9, великий 2,3)"""
     n = Noise(8)
     def f(P):
-        x, y, z = P; d = cap(P, (-1.7, 0, -1.9), (-1.75, 0, 3.0), 2.2, 2.15, (1, .56, 1)); d = smin(d, cap(P, (1.35, 0, -2.0), (1.75, 0, 2.6), 2.2, 2.05, (1, .54, 1)), 1.1); d = smin(d, cap(P, (0, .1, -5.2), (0, 0, -2.6), 2.75, 2.7, (1, .72, 1)), 1.2)
-        for (b, a, L, r) in fingers(p):
-            u = np.array([math.cos(math.radians(a)), 0, math.sin(math.radians(a))]); b = np.array(b); q = b + u * L * .46 + np.array([0, .30, 0]); e = b + u * L + np.array([0, 1.25, 0]); g = smin(cap(P, b, q, r * 1.02, r * .97, (1, .92, 1)), cap(P, q, e, r * .97, r * .84, (1, .92, 1)), .25); d = smin(d, g, .80)
-        nw = np.sin(x * 2 * math.pi / .34) * np.sin(z * 2 * math.pi / .27 + .9 * np.sin(x * 2 * math.pi / .34)); d = d - .050 * nw + .070 * n(P, (.7, .7, .9)) + .17 * np.clip(np.abs(n(P, (.35, .35, .6), 1)) - .9, -.6, 1); return np.maximum(d, -6.3 - z)
+        x, y, z = P; d = cap(P, (-1.7, 0, -1.9), (-1.75, 0, 3.0), 2.15, 2.10, (1, .56, 1)); d = smin(d, cap(P, (1.35, 0, -2.0), (1.75, 0, 2.6), 2.15, 2.0, (1, .54, 1)), 1.1); d = smin(d, cap(P, (0, .1, -5.2), (0, 0, -2.6), 2.65, 2.6, (1, .72, 1)), 1.2)
+        for i, (J, r) in enumerate(FIN[p]):
+            Y = (.25, .20, .30, .55) if i == 0 else (0, .10, .45, 1.05); g = None
+            for k in range(3): c = cap(P, (J[k][0], Y[k], J[k][1]), (J[k + 1][0], Y[k + 1], J[k + 1][1]), r[k], r[k + 1], (1, .94, 1)); g = c if g is None else smin(g, c, .22)
+            d = smin(d, g, 1.05 if i == 0 else .62)
+        nw = np.sin(x * 2 * math.pi / .34) * np.sin(z * 2 * math.pi / .27 + .9 * np.sin(x * 2 * math.pi / .34)); d = d - .046 * nw + .030 * n(P, (.7, .7, .9)); return np.maximum(d, -6.3 - z)
     return f
 def cuff(P): x, y, z = P; r = np.sqrt((x / 1.0) ** 2 + (y / .74) ** 2); d = np.maximum(r - (3.05 + .10 * np.clip(-z - 6, 0, 4)), np.abs(z + 8.0) - 2.6); d = np.maximum(d, -(r - 2.2)); a = np.arctan2(x, y / .74); return d * .85 - .09 * np.sin(a * 34)
 def sleeve(P):

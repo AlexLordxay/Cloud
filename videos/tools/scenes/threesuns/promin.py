@@ -42,9 +42,12 @@ def beam(img, c, t):
         gg = np.random.default_rng(77); n = 900; X = (gg.random(n) * (W + 200) + (t - 20) * gg.uniform(-18, 26, n)) % (W + 200) - 100; Y = (gg.random(n) * (H + 200) + (t - 20) * gg.uniform(12, 44, n)) % (H + 200) - 100; ok = (X > 2) & (X < W - 3) & (Y > 2) & (Y < H - 3); X, Y = X[ok], Y[ok]; tw = np.clip(np.sin(t * gg.uniform(3, 9, n)[ok] + gg.uniform(0, 6.28, n)[ok]), 0, 1) ** 3; lv = g1[Y.astype(int), X.astype(int)]; sz = gg.uniform(.9, 2.3, n)[ok]; wt = tw * 5.0
         for i in np.where(lv.sum(-1) * wt > .06)[0]:
             r = int(sz[i] * 3) + 2; x0, y0 = int(X[i]), int(Y[i]); ya, yb, xa, xb = max(0, y0 - r), min(H, y0 + r + 1), max(0, x0 - r), min(W, x0 + r + 1); yy, xx = np.mgrid[ya:yb, xa:xb]; img[ya:yb, xa:xb] += (np.exp(-((xx - X[i]) ** 2 + (yy - Y[i]) ** 2) / (2 * sz[i] ** 2)) * wt[i])[..., None].astype(F3) * lv[i]
-    # куди пішов би промінь без льоду — для кута 22°
+    return angle(c, t)
+def angle(c, t):
+    """куди пішов би промінь без льоду — для кута 22°"""
+    o, k, C, z = paths(t); P = lambda v: np.array([C[0] + v[0], C[1] + v[1], z]); L = {}
     m = [q for q in o if q[4] == 15]
     if m:
-        a, b, u, cl, j, g = m[len(m) // 2]; x, y, d = E.project(c, np.stack([P(b), P(b + k * 1.55), P(b + u * 1.55), P(b + (k + u) / np.linalg.norm(k + u) * 1.72)])); L = {'pB': [round(float(v), 1) for v in (x[0], y[0])], 'pK': [round(float(v), 1) for v in (x[1], y[1])], 'pU': [round(float(v), 1) for v in (x[2], y[2])], 'pM': [round(float(v), 1) for v in (x[3], y[3])], 'ang': round(math.degrees(math.acos(np.clip(k @ u, -1, 1))), 2)}
-        ar = [b + np.array([math.cos(q), math.sin(q)]) * 1.45 for q in np.linspace(math.atan2(k[1], k[0]), math.atan2(k[1], k[0]) + ((math.atan2(u[1], u[0]) - math.atan2(k[1], k[0]) + math.pi) % (2 * math.pi) - math.pi), 25)]; X, Y, _ = E.project(c, np.stack([P(v) for v in ar])); L['arc'] = [[round(float(p), 1), round(float(q), 1)] for p, q in zip(X, Y)]
+        a, b, u, cl, j, g = m[len(m) // 2]; x, y, d = E.project(c, np.stack([P(b), P(b + k * .54), P(b + u * .54), P(b + (k + u) / np.linalg.norm(k + u) * .40)])); L = {'pB': [round(float(v), 1) for v in (x[0], y[0])], 'pK': [round(float(v), 1) for v in (x[1], y[1])], 'pU': [round(float(v), 1) for v in (x[2], y[2])], 'pM': [round(float(v), 1) for v in (x[3], y[3])], 'ang': round(math.degrees(math.acos(np.clip(k @ u, -1, 1))), 2)}
+        ar = [b + np.array([math.cos(q), math.sin(q)]) * .40 for q in np.linspace(math.atan2(k[1], k[0]), math.atan2(k[1], k[0]) + ((math.atan2(u[1], u[0]) - math.atan2(k[1], k[0]) + math.pi) % (2 * math.pi) - math.pi), 25)]; X, Y, _ = E.project(c, np.stack([P(v) for v in ar])); L['arc'] = [[round(float(p), 1), round(float(q), 1)] for p, q in zip(X, Y)]
     return L
