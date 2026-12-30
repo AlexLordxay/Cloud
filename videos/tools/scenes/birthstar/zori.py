@@ -33,17 +33,19 @@ def halo(img, x, y, rp, L, col, w=.16):
     yy, xx = np.ogrid[:H, :W]; d = np.maximum(np.sqrt((xx + .5 - x).astype(F3) ** 2 + (yy + .5 - y).astype(F3) ** 2) - rp, 0); img += ((.26 / (1 + (d / (rp * w * .35)) ** 1.8) + .055 / (1 + (d / (rp * w * 2.4)) ** 2)) * L * np.where(d > 0, 1, .07))[..., None] * F3(col)
 def glow(img, m, rp, L, col, w=.16):
     """те саме для будь-якої форми: m — маска зорі"""
-    q = 4; P = 60; s = cv2.resize(m, (W // q, H // q), interpolation=cv2.INTER_AREA); s = cv2.copyMakeBorder(s, P, P, P, P, cv2.BORDER_REPLICATE); d = cv2.distanceTransform((s < .5).astype(np.uint8), cv2.DIST_L2, 5)[P:-P, P:-P] * q; d = cv2.resize(cv2.GaussianBlur(d, (0, 0), 1.2), (W, H), interpolation=cv2.INTER_LINEAR); rp = min(rp, 700); di = cv2.distanceTransform((s >= .5).astype(np.uint8), cv2.DIST_L2, 5)[P:-P, P:-P] * q; di = cv2.resize(cv2.GaussianBlur(di, (0, 0), 1.2), (W, H), interpolation=cv2.INTER_LINEAR); ins = .05 + .95 * np.exp(-di / max(2.0, rp * .035)); img += ((.26 / (1 + (d / (rp * w * .35)) ** 1.8) + .055 / (1 + (d / (rp * w * 2.4)) ** 2)) * L * ins)[..., None] * F3(col)
+    q = 4; P = 60; s = cv2.resize(m, (W // q, H // q), interpolation=cv2.INTER_AREA); 
+    if not (s >= .5).any() or L <= 0: return
+    s = cv2.copyMakeBorder(s, P, P, P, P, cv2.BORDER_REPLICATE); d = cv2.distanceTransform((s < .5).astype(np.uint8), cv2.DIST_L2, 5)[P:-P, P:-P] * q; d = cv2.resize(cv2.GaussianBlur(d, (0, 0), 1.2), (W, H), interpolation=cv2.INTER_LINEAR); rp = min(rp, 700); di = cv2.distanceTransform((s >= .5).astype(np.uint8), cv2.DIST_L2, 5)[P:-P, P:-P] * q; di = cv2.resize(cv2.GaussianBlur(di, (0, 0), 1.2), (W, H), interpolation=cv2.INTER_LINEAR); ins = .05 + .95 * np.exp(-di / max(2.0, rp * .035)); img += ((.26 / (1 + (d / (rp * w * .35)) ** 1.8) + .055 / (1 + (d / (rp * w * 2.4)) ** 2)) * L * ins)[..., None] * F3(col)
 def approach(t, sp):
     """камера, відстань (радіусів зорі), видимий радіус (пікс.)"""
-    ta, tn, tb = sp['T']; n = E.radec(*sp['rd']); up = nrm(np.array([0, 0, 1.0]) - n * n[2]); rt = np.cross(n, up); a0 = sp.get('roll', 0.0); d = pk(t, ((ta - .3, 3e8), (tn - .50, 4e6), (tn - .12, 6e2), (tn + .28, sp['d'][0]), (tb + .3, sp['d'][1])), True)
+    ta, tn, tb = sp['T']; n = E.radec(*sp['rd']); up = nrm(np.array([0, 0, 1.0]) - n * n[2]); rt = np.cross(n, up); a0 = sp.get('roll', 0.0); d = pk(t, ((ta - .3, 3e8), (tn - .50, 4e6), (tn - .20, 9e2), (tn + .06, 42), (tn + .28, sp['d'][0] * 2.0), (tn + .55, sp['d'][0]), (tb + .3, sp['d'][1])), True)
     w = ease((t - tn + .35) / .8); yaw = math.radians(pk(t, ((tn - .3, sp['yaw'][0]), (tb + .3, sp['yaw'][1])))) * w; el = math.radians(pk(t, ((tn - .3, sp['el'][0]), (tb + .3, sp['el'][1])))) * w; v = (n * math.cos(yaw) + rt * math.sin(yaw)) * math.cos(el) - up * math.sin(el)
     o = -d * v; fov = pk(t, ((ta - .3, sp.get('fov0', 46)), (tn - .1, 30), (tn + .5, sp['fov']), (tb + .3, sp['fov']))); q = 1 - ease((t - ta) / (tn - ta)); ox, oy = sp['off']; lx, ly = sp['look']; f = v; r_ = nrm(np.cross(f, up)); u_ = np.cross(r_, f); g = math.tan(math.radians(fov / 2)); f = nrm(f + r_ * g * (ox * q + lx * w) + u_ * g * (oy * q + ly * w)); c = E.cam_dir(o, f, up, fov, a0); rp = c[4] * math.tan(math.asin(min(.999, 1 / d))); return c, d, rp, w, n, up, rt
 def zoria(t, sp):
     ta, tn, tb = sp['T']; c, d, rp, w, n, up, rt = approach(t, sp); img = np.zeros((H, W, 3), F3); E.sky(img, c, gain=1.25 - .85 * w, band=.9 - .45 * w); fa = ease((t - ta + .15) / .5) * (1 - ease((t - tn + .55) / .4)); figure(img, c, sp['con'], .34 * fa); x, y, z = [float(v[0]) for v in E.project(c, np.zeros(3))]; L = {'n': [x, y, rp], 'fig': fa}
     if 'pre' in sp: sp['pre'](img, c, t, sp, L)
     kd = float(sm((rp - .8) / 1.6))
-    if kd < 1 or rp < 46: g = 1 - float(sm((rp - 5) / 40)); spark(img, x, y, (.8 + 1.5 * ease((t - ta) / (tn - ta))) * g, sp['col'], 1.0 + 1.3 * ease((t - ta) / (tn - ta)) + min(3.5, rp * .10))
+    if kd < 1 or rp < 128: g = 1 - float(sm((rp - 4) / 122)); spark(img, x, y, (.8 + 1.5 * ease((t - ta) / (tn - ta))) * g, sp['col'], 1.0 + 1.3 * ease((t - ta) / (tn - ta)) + min(4.5, rp * .10))
     if rp > .8: b = np.zeros_like(img); zk.star(b, c, (0, 0, 0), 1.0, t, **sp['star'](t)); m = np.clip(b.max(-1) * 40, 0, 1); b *= 1 + 5 * (1 - float(sm((rp - 5) / 34))); img = img * (1 - (m * kd)[..., None]) + b * kd; L['m'] = m
     if rp > 5: glow(img, m, rp, sp.get('hk', 1.0) * float(sm((rp - 5) / 40)), sp['col'])
     if 'add' in sp: img = sp['add'](img, c, t, sp, L)
@@ -63,24 +65,24 @@ def k_disc(out, o, f, r, u, k, ax, t, gain):
             X = (i + .5 - Ww / 2) / k; Y = -(j + .5 - Hh / 2) / k; dx = f[0] + X * r[0] + Y * u[0]; dy = f[1] + X * r[1] + Y * u[1]; dz = f[2] + X * r[2] + Y * u[2]; q = math.sqrt(dx * dx + dy * dy + dz * dz); dx /= q; dy /= q; dz /= q; cz = dx * ax[0] + dy * ax[1] + dz * ax[2]
             if h * cz >= 0: continue
             s = -h / cz; px = o[0] + dx * s; py = o[1] + dy * s; pz = o[2] + dz * s; a = px * e1x + py * e1y; b = px * e2x + py * e2y + pz * e2z; R = math.sqrt(a * a + b * b)
-            if R > 330 or R < .5: continue
+            if R > 330 or R < 1e-3: continue
             an = math.atan2(b, a); fp = s / k / max(.08, abs(cz)); belt = math.exp(-((R - 112) / 34) ** 2) if R < 112 else math.exp(-((R - 112) / 62) ** 2); inn = math.exp(-((R - 26) / 20) ** 2) * .85; gap = 1 - .42 * math.exp(-((R - 62) / 9) ** 2); rho = (belt + inn + .22 * math.exp(-R / 95)) * gap
             nz = zk.fbm3(a * .055, b * .055, 3.0, 5) - .5; rg = zk.fbm3(R * .30, 7.0 + .35 * math.cos(an), .6 * math.sin(an), 4) - .5; fine = (zk.fbm3(a * .5, b * .5, 9.0, 4) - .5) * min(1.0, max(0.0, 1.6 - fp * .9)); rho *= 1 + .16 * nz + .42 * rg + .16 * fine
-            mu = (dx * px + dy * py + dz * pz) / max(R, 1e-6); g = .55; ph = .45 + .75 * (1 - g * g) / (1 + g * g + 2 * g * mu) ** 1.5; v = gain * max(0.0, rho) * ph * (45.0 / (R + 22)) ** 1.25 / max(.24, abs(cz)) ** .7; w = min(1.0, max(0.0, (330 - R) / 90)) ; v *= w
+            mu = (dx * px + dy * py + dz * pz) / max(R, 1e-6); g = .55; ph = .45 + .75 * (1 - g * g) / (1 + g * g + 2 * g * mu) ** 1.5; v = gain * max(0.0, rho) * ph * (45.0 / (R + 22)) ** 1.25 / max(.24, abs(cz)) ** .7; w = min(1.0, max(0.0, (330 - R) / 90)) * (R / (R + 9.0)) ** 1.5 ; v *= w
             out[j, i, 0] += v * (.90 + .10 * inn); out[j, i, 1] += v * .86; out[j, i, 2] += v * (.86 - .14 * inn)
 def dust(img, c, t, sp, L):
     k = float(sm((np.linalg.norm(c[0]) - 60) / 900))
-    if k <= 0: return
-    ax = memo('vax', lambda: nrm(-E.radec(*sp['rd']) + .10 * np.array([.3, .5, .2]))); a = lambda v: np.ascontiguousarray(np.asarray(v, float)); k_disc(img, a(c[0] / AUV), a(c[1]), a(c[2]), a(c[3]), float(c[4]), ax, t, .105 * k)
+    if k <= 0 or t < sp['T'][1] + .3: return
+    ax = memo('vax', lambda: nrm(-E.radec(*sp['rd']) + .10 * np.array([.3, .5, .2]))); a = lambda v: np.ascontiguousarray(np.asarray(v, float)); k_disc(img, a(c[0] / AUV), a(c[1]), a(c[2]), a(c[3]), float(c[4]), ax, t, .150 * k)
     # окремі пилинки й крижинки поруч із камерою
     g = memo('gr', lambda: np.random.default_rng(4)); P = memo('gp', lambda: (lambda n: (np.sqrt(g.uniform(20 ** 2, 260 ** 2, n)), g.uniform(0, 6.283, n), g.normal(0, 7, n), g.random(n)))(26000)); e1 = nrm(np.cross(ax, [0, 0, 1.0])); e2 = np.cross(ax, e1); X = (P[0] * np.cos(P[1]))[:, None] * e1 + (P[0] * np.sin(P[1]))[:, None] * e2 + P[2][:, None] * ax; x, y, z = E.project(c, X * AUV); ok = (z > 0) & (x > 0) & (x < W) & (y > 0) & (y < H); zz = z[ok] / AUV; l = np.clip(1.3 / zz ** 1.15, 0, .8) * (.25 + P[3][ok] ** 3) * k * np.clip((zz - 1.0) / 4, 0, 1); E.points(img, x[ok], y[ok], .55 + np.clip(9 / zz, 0, 1.3), l[:, None] * F3((1, .90, .78)))
 VEG = dict(T=(15.0, 16.62, 19.05), rd=(279.235, 38.784), con='Lyr', d=(4.5, 4.5), yaw=(0, 0), el=(0, 0), fov=44, off=(.02, .02), look=(0, .12), fov0=34, col=(.74, .84, 1.0), hk=1.2, pre=dust, post=dict(bloom=.42),
            star=lambda t: dict(T=10000, q=.89, beta=.23, w2=.38, axis=memo('vax2', lambda: nrm(-E.radec(279.235, 38.784) + .10 * np.array([.3, .5, .2]))), G=70, gc=.62, big=.42, spin=.5 * t, gain=3.4, ld=.86, wr=.14, sat=1.9, pw=2.2))
 def vega(t):
     global approach; ap = approach; tn, tb = VEG['T'][1:]
-    if t < tn + .25: return zoria(t, VEG)
+    if t < tn + .55: return zoria(t, VEG)
     def far(t, sp):      # відходимо від зорі назад і вбік: відкривається диск пилу
-        c0, d0, rp0, w, n, up, rt = ap(tn + .25, sp); fv0 = math.degrees(2 * math.atan(H / 2 / c0[4])); d = pk(t, ((tn + .25, d0), (tn + .75, 6.0), (tn + 1.25, 6e2), (tn + 1.7, 1.15e4), (tb + .35, 1.75e4)), True); a = math.radians(pk(t, ((tn + .25, 0), (tn + .9, 18), (tn + 1.7, 58), (tb + .35, 66)))); v = nrm(n * math.cos(a) - up * math.sin(a)); b = math.radians(14) * ease((t - tn - .3) / 1.5); v = E.rot_axis(up, b) @ v; upp = nrm(up * math.cos(a) + n * math.sin(a)); fov = pk(t, ((tn + .25, fv0), (tn + 1.7, 52), (tb + .35, 50))); q0 = ease((t - tn - .25) / 1.3); f = nrm(v + upp * (math.tan(math.radians(fov / 2)) * (.12 * .896 * (1 - q0) + .03 * q0))); c = E.cam_dir(-d * v, f, upp, fov, .22 * ease((t - tn - .5) / 1.3)); return c, d, c[4] * math.tan(math.asin(min(.999, 1 / d))), 1.0, n, up, rt
+        c0, d0, rp0, w0, n, up, rt = ap(tn + .55, sp); fv0 = math.degrees(2 * math.atan(H / 2 / c0[4])); d = pk(t, ((tn + .55, d0), (tn + .95, 6.6), (tn + 1.38, 6e2), (tn + 1.78, 1.15e4), (tb + .35, 1.75e4)), True); a = math.radians(pk(t, ((tn + .55, 0), (tn + 1.05, 14), (tn + 1.75, 58), (tb + .35, 66)))); v = nrm(n * math.cos(a) - up * math.sin(a)); b = math.radians(14) * ease((t - tn - .55) / 1.3); v = E.rot_axis(up, b) @ v; upp = nrm(up * math.cos(a) + n * math.sin(a)); fov = pk(t, ((tn + .55, fv0), (tn + 1.75, 52), (tb + .35, 50))); q0 = ease((t - tn - .55) / 1.2); f = nrm(v + upp * (math.tan(math.radians(fov / 2)) * (.12 * w0 * (1 - q0) + .03 * q0))); c = E.cam_dir(-d * v, f, upp, fov, .22 * ease((t - tn - .55) / 1.25)); return c, d, c[4] * math.tan(math.asin(min(.999, 1 / d))), 1.0, n, up, rt
     approach = far
     try: return zoria(t, VEG)
     finally: approach = ap
