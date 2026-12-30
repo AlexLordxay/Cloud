@@ -23,7 +23,8 @@ def real(t):
 # ---------------------------------------------------------------- 12,3…25,2: крижинки зблизька
 def macro(n, t):
     import OpenEXR; p = os.path.join(K, 'exr', n, f'f_{int(round(t * 30)):05d}.exr'); c = OpenEXR.File(p, separate_channels=True).channels(); a = np.nan_to_num(np.stack([np.asarray(c[k].pixels, F3) for k in 'RGB'], -1)); a = a if a.shape[:2] == (H, W) else np.maximum(cv2.resize(a, (W, H), interpolation=cv2.INTER_CUBIC), 0); return np.minimum(a, 60)
-def pyl(t): return post(macro('pyl', t) * 1.55, t, expo=1.0, bloom=.55, thr=.75, vig=.30, sat=1.12), {}
+def pyl_post(a, t): return post(np.minimum(a * 1.18, 40), t, bloom=.42)
+def pyl(t): return pyl_post(macro('pyl', t), t), {}
 def odna(t):
     import kcam as KC; from promin import beam; img = macro('odna', t) * 1.9; q = KC.cam('odna', t); c = E.cam_dir(np.array(q[0]), np.array(q[1]), (0, 0, 1), q[2]); L = beam(img, c, t); return post(img, t, expo=1.0, bloom=.50, thr=.8, vig=.30, sat=1.12), L
 # ---------------------------------------------------------------- 25,2…37,1: на одній висоті; 22° — розчепірена долоня
