@@ -9,7 +9,7 @@ def ell(P, c, r): r = np.array(r); q = np.sqrt(sum(((P[i] - c[i]) / r[i]) ** 2 f
 def box(P, c, h, r): q = [np.abs(P[i] - c[i]) - h[i] + r for i in range(3)]; return np.sqrt(sum(np.maximum(v, 0) ** 2 for v in q)) + np.minimum(np.maximum(np.maximum(q[0], q[1]), q[2]), 0) - r
 class N:
     def __init__(s, seed): s.g = [gaussian_filter(np.random.default_rng(seed + i).standard_normal((48,) * 3), 1.0, mode='wrap') for i in range(3)]; s.g = [v / v.std() for v in s.g]
-    def __call__(s, P, f, i=0): return map_coordinates(s.g[i], [(P[j] * f[j]).ravel() % 47 for j in range(3)], order=1, mode='wrap').reshape(P[0].shape)
+    def __call__(s, P, f, i=0): return map_coordinates(s.g[i], [(P[j] * f[j]).ravel() for j in range(3)], order=1, mode='grid-wrap').reshape(P[0].shape)
 def mesh(f, lo, hi, st): ax = [np.arange(l, h + st, st) for l, h in zip(lo, hi)]; P = np.stack(np.meshgrid(*ax, indexing='ij')); v, t, _, _ = marching_cubes(f(P).astype(np.float32), 0.0, spacing=(st,) * 3); return v + np.array(lo), t[:, ::-1]
 def folds(P, n, a, f=(20, 20, 46)): return a * (np.abs(n(P, f)) - .8) + a * .5 * n(P, (60, 60, 90), 1)
 def adult(st=.0045):
