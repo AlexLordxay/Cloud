@@ -9,7 +9,7 @@ from mathutils import Vector, Euler
 import kcam as C
 K = os.path.join(HERE, '..', '..', 'work', 'threesuns')
 def env(n='odna'):
-    a = np.load(os.path.join(K, 'env_p.npy' if n == 'pyl' else 'env.npy')); h, w = a.shape[:2]; im = bpy.data.images.new('env', w, h, float_buffer=True, alpha=False); q = np.ones((h, w, 4), np.float32); q[..., :3] = a[::-1]; im.pixels.foreach_set(q.ravel()); N = bl.S.world.node_tree; t = N.nodes.new('ShaderNodeTexEnvironment'); t.image = im; t.interpolation = 'Cubic'; N.links.new(t.outputs[0], N.nodes['Background'].inputs[0]); N.nodes['Background'].inputs[1].default_value = 1.0
+    a = np.load(os.path.join(K, 'env_p.npy' if n == 'pyl' else 'env_o.npy')); h, w = a.shape[:2]; im = bpy.data.images.new('env', w, h, float_buffer=True, alpha=False); q = np.ones((h, w, 4), np.float32); q[..., :3] = a[::-1]; im.pixels.foreach_set(q.ravel()); N = bl.S.world.node_tree; t = N.nodes.new('ShaderNodeTexEnvironment'); t.image = im; t.interpolation = 'Cubic'; N.links.new(t.outputs[0], N.nodes['Background'].inputs[0]); N.nodes['Background'].inputs[1].default_value = 1.0
     tc = N.nodes.new('ShaderNodeTexCoord'); mp = N.nodes.new('ShaderNodeMapping'); mp.inputs['Rotation'].default_value = (0, 0, 0); N.links.new(tc.outputs['Generated'], mp.inputs[0]); N.links.new(mp.outputs[0], t.inputs[0]); return mp
 def ice():
     m = bpy.data.materials.new('ice'); m.use_nodes = True; N = m.node_tree; [N.nodes.remove(n) for n in list(N.nodes) if n.type == 'BSDF_PRINCIPLED']; g = N.nodes.new('ShaderNodeBsdfGlass'); g.inputs['IOR'].default_value = 1.31; g.inputs['Roughness'].default_value = 0.0; g.inputs['Color'].default_value = (.965, .985, 1, 1); N.links.new(g.outputs[0], N.nodes['Material Output'].inputs[0]); return m
