@@ -33,9 +33,9 @@ def build(root, js):
     ex = (sL - sR); ex /= np.linalg.norm(ex); uz = up / np.linalg.norm(up); ey = np.cross(uz, ex); H = np.linalg.norm(up)
     for side in (1, -1):
         for lr in (1, -1):
-            n = 7; P = []
+            n = 6; P = []
             for i in range(n):
-                xx = lr * (.014 + i * .0195); z = np.linspace(.02, .90 - .05 * (i > 4), 60); z = z if i % 2 == 0 else z[::-1]; P += [hip + uz * H * q + ex * xx + ey * side * .22 for q in z]
+                xx = lr * (.014 + i * .030); z = np.linspace(.03, .99 - .05 * (i > 3), 60); z = z if i % 2 == 0 else z[::-1]; P += [hip + uz * H * q + ex * xx + ey * side * .22 for q in z]
             P = np.array(P); k = np.linspace(0, 1, 9); k = np.exp(-np.linspace(-2, 2, 9) ** 2); k /= k.sum(); P = np.stack([np.convolve(np.pad(P[:, i], 4, 'edge'), k, 'valid') for i in range(3)], 1); T.append(snap(P))
     w = bl.mat('voda', (.02, .30, .75), .12); b = w.node_tree.nodes['Principled BSDF']; b.inputs['Coat Weight'].default_value = .7; at = bl.node(w, 'ShaderNodeAttribute', attribute_name='s'); ad = bl.node(w, 'ShaderNodeMath', operation='ADD'); ad.name = 'FLOW'; bl.link(w, at.outputs['Fac'], ad.inputs[0]); wv = bl.node(w, 'ShaderNodeMath', operation='SINE'); ml = bl.node(w, 'ShaderNodeMath', operation='MULTIPLY'); ml.inputs[1].default_value = 62.0; bl.link(w, ad.outputs[0], ml.inputs[0]); bl.link(w, ml.outputs[0], wv.inputs[0]); mr = bl.node(w, 'ShaderNodeMapRange'); mr.inputs[1].default_value = -1; mr.inputs[3].default_value = .0; mr.inputs[4].default_value = 1; bl.link(w, wv.outputs[0], mr.inputs[0]); mx = bl.node(w, 'ShaderNodeMix', data_type='RGBA'); mx.inputs[6].default_value = (.01, .16, .55, 1); mx.inputs[7].default_value = (.10, .55, .95, 1); bl.link(w, mr.outputs[0], mx.inputs[0]); bl.link(w, mx.outputs[2], b.inputs['Base Color']); bl.link(w, mx.outputs[2], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = .22
     for P in T:

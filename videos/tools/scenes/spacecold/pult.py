@@ -64,10 +64,11 @@ for i in range(5):
     x = -2.4 + i * 1.2; cyl(.27, .12, (x, -.2, -2.55), steel, .03); cyl(.22, .42, (x, -.36, -2.55), blk, .05, 24); k = box((.035, .02, .17), (x, -.58, -2.47), cream, 0); k.rotation_euler[1] = rnd.uniform(-1, 1)
 # прилади згори
 panel(3.9, 5.0)
+ND = {}
 def dial(x, z, r, q):
     cyl(r * 1.12, .30, (x, -.2, z), blk, .07, 96); bpy.ops.mesh.primitive_plane_add(size=2 * r, location=(x, -.365, z), rotation=(math.pi / 2, 0, 0)); o = bpy.context.object; o.data.materials.append(dm)
     bpy.ops.mesh.primitive_torus_add(major_radius=r * 1.03, minor_radius=r * .075, location=(x, -.40, z), rotation=(math.pi / 2, 0, 0), major_segments=96, minor_segments=20); add(bpy.context.object, steel)
-    A = math.radians(225 - 270 * q); e = box((r * 1.0, .018, .05 * r), (x + .3 * r * math.cos(A), -.41, z + .3 * r * math.sin(A)), red, 0); e.rotation_euler[1] = -A; cyl(.09 * r, .06, (x, -.42, z), blk, .01)
+    A = math.radians(225 - 270 * q); e = ND[len(ND)] = box((r * 1.0, .018, .05 * r), (x + .3 * r * math.cos(A), -.41, z + .3 * r * math.sin(A)), red, 0); e.rotation_euler[1] = -A; cyl(.09 * r, .06, (x, -.42, z), blk, .01)
 dt = Image.open(T + '/dial.png'); mk = Image.new('L', dt.size, 0); ImageDraw.Draw(mk).ellipse((4, 4, 996, 996), fill=255); dt.putalpha(mk); dt.save(T + '/dial.png')
 dm = mat('dial', (1, 1, 1), .6, tex=T + '/dial.png'); t = [q for q in dm.node_tree.nodes if q.type == 'TEX_IMAGE'][0]; dm.node_tree.links.new(t.outputs[1], dm.node_tree.nodes['Principled BSDF'].inputs['Alpha'])
 red = mat('red', (.45, .02, .012), .4)
@@ -86,4 +87,17 @@ light((-9, -7, 11), (0, 0, 3), 2600, 3.0, (1, .80, .56)); light((10, -5, 1), (0,
 W = bpy.data.worlds.new('w'); S.world = W; W.use_nodes = True; W.node_tree.nodes['Background'].inputs[0].default_value = (.02, .025, .03, 1)
 import mathutils
 cd = bpy.data.cameras.new('c'); cam = bpy.data.objects.new('c', cd); C.objects.link(cam); S.camera = cam; p, t = mathutils.Vector((-2.7, -17.5, 2.3)), mathutils.Vector((0, 0, .95)); cam.location = p; cam.rotation_euler = (t - p).to_track_quat('-Z', 'Y').to_euler(); cd.sensor_fit = 'VERTICAL'; cd.sensor_height = 36; cd.lens = 46; cd.dof.use_dof = True; cd.dof.focus_distance = (t - p).length; cd.dof.aperture_fstop = .35
-S.render.engine = 'CYCLES'; S.cycles.samples = spp; S.cycles.use_denoising = True; S.cycles.max_bounces = 6; S.render.resolution_x, S.render.resolution_y = 1080, 1920; S.render.resolution_percentage = res; S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Medium High Contrast'; S.render.filepath = os.path.abspath(out); bpy.ops.render.render(write_still=True)
+ANIM = len(sys.argv) > 8      # … <тиск> <t0> <t1> <крок>: кадри сцени з падінням тиску -> вихід = тека
+def needle(k, x, z, r, q): A = math.radians(225 - 270 * q); e = ND[k]; e.location = (x + .3 * r * math.cos(A), e.location[1], z + .3 * r * math.sin(A)); e.rotation_euler[1] = -A
+def sm_(x): x = min(1, max(0, x)); return x * x * (3 - 2 * x)
+S.render.engine = 'CYCLES'; S.cycles.samples = spp; S.cycles.use_denoising = True; S.cycles.max_bounces = 6; S.render.resolution_x, S.render.resolution_y = 1080, 1920; S.render.resolution_percentage = res; S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Medium High Contrast'; S.cycles.adaptive_threshold = .04
+if not ANIM: S.render.filepath = os.path.abspath(out); bpy.ops.render.render(write_still=True)
+else:
+    sys.path.insert(0, os.path.join(HERE, '..', 'events2026', 'd3')); S.view_settings.view_transform = 'Raw'; S.view_settings.look = 'None'; S.render.image_settings.file_format = 'OPEN_EXR'; S.render.image_settings.color_depth = '16'; S.render.use_persistent_data = True; lamp = [bpy.data.materials[f'l{i}'].node_tree.nodes['Principled BSDF'] for i in range(4)]; os.makedirs(out, exist_ok=True)
+    for f in range(round(float(sys.argv[6]) * 30), round(float(sys.argv[7]) * 30) + 1, int(sys.argv[8])):
+        fp = os.path.join(out, f'f_{f:05d}.exr'); u = f / 30
+        if os.path.exists(fp): continue
+        w = sm_((u - 50.0) / 5.6); pr = 3.8 if u < 51.3 else .1 + 3.7 * math.exp(-((u - 51.3) / .75) ** 1.5); needle(0, -1.95, 5.0, 1.35, pr / 4); needle(1, 1.35, 5.55, .78, .62 - .05 * sm_((u - 51.5) / 2)); on = u > 51.9 and (u * 2.2) % 1 < .55
+        for i, n in enumerate(lamp): n.inputs['Emission Color'].default_value = (1, .10, .03, 1) if i < 2 else (1, .55, .08, 1); n.inputs['Emission Strength'].default_value = (5 if i < 2 and on else 2.0 if i == 2 and u < 51.9 else 0)
+        p = mathutils.Vector((-2.7, -17.5, 2.5)).lerp(mathutils.Vector((-.5, -11.6, .55)), w); t = mathutils.Vector((0, 0, 1.6)).lerp(mathutils.Vector((0, 0, .45)), w); cam.location = p; cam.rotation_euler = (t - p).to_track_quat('-Z', 'Y').to_euler(); cd.dof.focus_distance = (t - p).length; S.render.filepath = fp + '.part.exr'; bpy.ops.render.render(write_still=True); os.replace(fp + '.part.exr', fp)
+    print('PULT_OK')

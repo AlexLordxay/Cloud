@@ -10,9 +10,9 @@ def gachok(t):
 SH = {
     'gachok': dict(pos=gachok, sun=60, col=(1, .80, .58), env='gachok', ek=2.2, fill=24, glare=1, pose=lambda t: t + .5),
     'shlem': dict(pos=lambda t: ((.005, .62 - .05 * sm((t - 10) / 2.6), -.005), (-13 + 1.0 * math.sin(t), 2, 184 + 3 * (t - 11.2)), .52), sun=5.5, col=(1, .96, .90), env='shlem', ek=.62, fill=0, glare=0, pose=lambda t: t - 9),
-    'noch': dict(pos=lambda t: ((.16, 2.15 - .12 * sm((t - 35) / 6), .03), (-5 + 2 * math.sin(t * .5), -5, 152 + 3.0 * (t - 35)), ez((t - 36.0) / 4.6) * 1.05), sun=10, col=(1, .94, .86), env='noch', env2='noch2', ek=1.0, fill=15, glare=0, pose=lambda t: t - 34),
-    'podykh': dict(pos=lambda t: ((0, .50 - .05 * sm((t - 41) / 6), -.004), (-9, 1.5 * math.sin(t * .6), 180 + 1.2 * (t - 44)), .50), sun=12, col=(1, .78, .55), env='podykh', ek=1.3, fill=9, glare=0, pose=lambda t: t - 40),
-    'vody': dict(pos=lambda t: ((.03, 2.30 - .16 * sm((t - 60) / 7), .27), (-3 + 1.5 * math.sin(t * .5), 3, 196 - 3.4 * (t - 60)), 0), sun=9, col=(1, .96, .90), env='vody', ek=.55, fill=10, glare=0, pose=lambda t: t - 59)}
+    'noch': dict(pos=lambda t: ((.16, 2.15 - .12 * sm((t - 35) / 6), .03), (-5 + 2 * math.sin(t * .5), -5, 152 + 3.0 * (t - 35)), ez((t - 36.0) / 4.4) * 2.0), sun=5.5, col=(1, .94, .86), env='noch', env2='noch2', ek=1.0, fill=26, glare=0, pose=lambda t: t - 34),
+    'podykh': dict(pos=lambda t: ((0, .50 - .05 * sm((t - 41) / 6), -.004), (-9, 1.5 * math.sin(t * .6), 180 + 1.2 * (t - 44)), .50), sun=8, col=(1, .78, .55), env='podykh', ek=1.3, fill=9, glare=0, pose=lambda t: t - 40),
+    'vody': dict(pos=lambda t: ((.03, 2.30 - .16 * sm((t - 60) / 7), .27), (-3 + 1.5 * math.sin(t * .5), 3, 196 - 3.4 * (t - 60)), 0), sun=7, col=(1, .96, .90), env='vody', ek=.55, fill=10, glare=0, pose=lambda t: t - 59)}
 def world(z, ek, S_=None, glare=0):
     S = bl.S; EN = z * 1.0; h, w, _ = EN.shape
     if glare: an = np.degrees(np.arccos(np.clip(tlo.dirs(h, w) @ S_, -1, 1)))[..., None]; EN = EN + (2.6 * np.exp(-an / 9) + .34 * np.exp(-an / 34)) * F3((1, .66, .34))
@@ -22,7 +22,7 @@ def breath():
     m = bpy.data.materials['a25']; N = m.node_tree; L = N.links.new; out = N.nodes['Material Output']; src = out.inputs[0].links[0].from_socket; mp = bl.node(m, 'ShaderNodeMapRange', data_type='FLOAT_VECTOR'); L(Q.rest(m), mp.inputs['Vector']); mp.inputs[7].default_value = tuple(Q.VIS['lo']); mp.inputs[8].default_value = tuple(Q.VIS['hi']); sp = bl.node(m, 'ShaderNodeSeparateXYZ'); L(mp.outputs['Vector'], sp.inputs[0])
     def mth(op, a, c=0.0): n = bl.node(m, 'ShaderNodeMath', operation=op); [(L(v, n.inputs[i]) if hasattr(v, 'links') else setattr(n.inputs[i], 'default_value', v)) for i, v in enumerate((a, c))]; return n.outputs[0]
     dx = mth('MULTIPLY', mth('SUBTRACT', sp.outputs[0], .5), 1.0); dz = mth('MULTIPLY', mth('SUBTRACT', sp.outputs[2], .30), 1.35); r = mth('SQRT', mth('ADD', mth('MULTIPLY', dx, dx), mth('MULTIPLY', dz, dz))); nz = bl.node(m, 'ShaderNodeTexNoise', Scale=16.0, Detail=8.0, Roughness=.6); L(Q.rest(m), nz.inputs['Vector']); r = mth('ADD', r, mth('MULTIPLY', mth('SUBTRACT', nz.outputs[0], .5), .16)); mr = bl.node(m, 'ShaderNodeMapRange'); mr.name = 'BREATH'; L(r, mr.inputs[0]); mr.inputs[1].default_value = .30; mr.inputs[2].default_value = .10
-    fg = bl.node(m, 'ShaderNodeBsdfPrincipled'); fg.inputs['Base Color'].default_value = (.60, .66, .72, 1); fg.inputs['Roughness'].default_value = .75; mx = bl.node(m, 'ShaderNodeMixShader'); L(mth('MULTIPLY', mr.outputs[0], .78), mx.inputs[0]); L(src, mx.inputs[1]); L(fg.outputs[0], mx.inputs[2]); L(mx.outputs[0], out.inputs[0])
+    fg = bl.node(m, 'ShaderNodeBsdfPrincipled'); fg.inputs['Base Color'].default_value = (.60, .66, .72, 1); fg.inputs['Roughness'].default_value = .75; mx = bl.node(m, 'ShaderNodeMixShader'); L(mth('MULTIPLY', mr.outputs[0], .62), mx.inputs[0]); L(src, mx.inputs[1]); L(fg.outputs[0], mx.inputs[2]); L(mx.outputs[0], out.inputs[0])
 def tubes():
     """скафандр стає прозорим за хвилею згори донизу (WAVE), під ним — костюм охолодження з трубками води"""
     from scipy.spatial import cKDTree
@@ -48,9 +48,9 @@ def main(shot, spp, res, t0, t1, step):
         P, rot, fr = C['pos'](t); E_ = Euler([math.radians(v) for v in rot]); Q.pose(js, C['pose'](t)); R.rotation_euler = E_; R.location = Vector(P) - E_.to_matrix() @ Vector([float(v) for v in Q.VIS['c']])
         if shot != 'vody': Q.frost(fr)
         Sv = tlo.cam(shot, t)[2]; sun.rotation_euler = Vector([float(v) for v in Sv]).to_track_quat('Z', 'Y').to_euler(); day = 1.0
-        if shot == 'noch': al = 90 - math.degrees(math.acos(max(-1, min(1, float(Sv @ np.array([0, -math.sin(math.radians(-27)), math.cos(math.radians(-27))])))))); day = sm((al + 21) / 14); mix.inputs[0].default_value = 1 - sm((al + 14) / 18); sun.data.energy = C['sun'] * day; sun.data.color = (1, .94 - .25 * (1 - day), .86 - .45 * (1 - day)); W.nodes['Background'].inputs[1].default_value = .55 + 1.6 * (1 - sm((al + 14) / 18))
+        if shot == 'noch': al = 90 - math.degrees(math.acos(max(-1, min(1, float(Sv @ np.array([0, math.sin(math.radians(-27)), math.cos(math.radians(-27))])))))); day = sm((al + 21) / 14); mix.inputs[0].default_value = 1 - sm((al + 14) / 18); sun.data.energy = C['sun'] * day; sun.data.color = (1, .94 - .25 * (1 - day), .86 - .45 * (1 - day)); W.nodes['Background'].inputs[1].default_value = .55 + 1.6 * (1 - sm((al + 14) / 18))
         if shot == 'gachok' and f1: k = max(1, P[1] / 2.2); f1.data.energy = C['fill'] * k * k; f2.data.energy = C['fill'] / 2 * k * k; f1.location = Vector((-2.2, -.6, 1.2)) + Vector((P[0], P[1] - 2.1, P[2])) ; f2.location = Vector((1.6, .2, -2.2)) + Vector((P[0], P[1] - 2.1, P[2])); f1.data.energy = C['fill']; f2.data.energy = C['fill'] / 2
-        if shot == 'podykh': b = math.exp(-max(0, t - 43.0) / .9) if t > 43.0 else .55 + .45 * math.sin((t - 41) * 2.6 - .6); n = bpy.data.materials['a25'].node_tree.nodes['BREATH']; n.inputs[1].default_value = .02 + .33 * b; n.inputs[2].default_value = -.16 + .28 * b
+        if shot == 'podykh': b = math.exp(-max(0, t - 43.0) / .9) if t > 43.0 else .55 + .45 * math.sin((t - 41) * 2.6 - .6); n = bpy.data.materials['a25'].node_tree.nodes['BREATH']; n.inputs[1].default_value = .02 + .25 * b; n.inputs[2].default_value = -.16 + .24 * b
         if shot == 'vody':
             z = 1.0 - 2.15 * ez((t - 61.1) / 2.6)
             for m in bpy.data.materials:
