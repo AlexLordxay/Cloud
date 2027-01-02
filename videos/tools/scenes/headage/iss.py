@@ -60,4 +60,4 @@ def shoot(p): bl.S.render.filepath = p + '.part.exr'; bpy.ops.render.render(writ
 if __name__ == '__main__':
     a = sys.argv; U = init(int(a[-2]), int(a[-1]))
     if a[1] == 'test': [(pose(float(t), *U), shoot(os.path.join(K, f'iss_{t}.exr'))) for t in a[2:-2]]
-    else: D = os.path.join(K, 'exr', 'iss'); os.makedirs(D, exist_ok=True); [(pose(f / 30, *U), shoot(f'{D}/f_{f:05d}.exr')) for f in range(round(float(a[2]) * 30), round(float(a[3]) * 30) + 1) if not os.path.exists(f'{D}/f_{f:05d}.exr')]
+    else: D = os.path.join(K, 'exr', 'iss'); os.makedirs(D, exist_ok=True); [(pose(f / 30, *U), shoot(f'{D}/f_{f:05d}.exr')) for f in range(round(float(a[2]) * 30), round(float(a[3]) * 30) + 1, 2) if not os.path.exists(f'{D}/f_{f:05d}.exr')]
