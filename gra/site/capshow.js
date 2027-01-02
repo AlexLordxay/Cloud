@@ -59,7 +59,7 @@ function nextCap() {
 }
 // якість картинки могла впасти через важку сцену — політ її повертає
 function closeCaps() { mode = CP.back; $("caps").classList.remove("open"); if (q !== CP.q0) { q = CP.q0; size(); } home(); show(mode); }
-const lootPic = q => { if (q.k === "met") return metPic(METS.findIndex(m => m.id === q.id), 92); if (q.k === "frag") return picture("skin_auro", 92); if (q.k === "tail") { const d = el("i", "tl"); d.style.background = TAILS.find(l => l.id === q.id).css; return d; } const d = el("i", "ic " + q.k); if (q.k === "boost") d.innerHTML = svg(BOOST[q.id].i); else d.textContent = q.k === "dust" ? "✦" : "◆"; return d; };
+const lootPic = q => { if (q.k === "met") return metPic(METS.findIndex(m => m.id === q.id), 92); if (q.k === "frag") return picture("skin_auro", 92); if (q.k === "tail") { const d = el("i", "tl"); d.style.background = TAILS.find(l => l.id === q.id).css; return d; } return ico(q.k === "boost" ? BOOST[q.id].i : q.k, 92); };
 function tapCap() {
   const C = CP; if (!C || C.st > 1) return; const D = SHOW[C.tier]; if (C.st === 0) { C.T = Math.max(C.T, D.end - .4); return; } if (C.T < D.rdy - .3) return;
   if (++C.tap < D.taps) { C.kick = 1; SND.play("crack", { step: C.tap * 2 - 2 }); if (navigator.vibrate) try { navigator.vibrate(25 * C.tap); } catch {} capRing(TIER.g.g, 9 + 5 * C.tap, 1.5); $("cH").textContent = D.taps - C.tap > 1 ? `Сяє! Ще ${D.taps - C.tap}` : "Ще раз!"; return; }

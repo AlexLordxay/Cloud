@@ -1,7 +1,7 @@
 # Музика й звуки гри «Політ зорі» — усе синтезовано тут, без семплів і чужих мелодій.
 #   python3 gra/tools/sound.py [sfx]       -> gra/site/snd/*.mp3, snd.json (sfx — лише звуки подій)
 # Смак автора (MUSIC.md): орган у дусі «Інтерстеллара», «годинник» вісімками по три, хвилі динаміки; без басового дрону й барабанів.
-# Музика — шари однакової довжини, які звучать разом: figure (годинник), chords (акорди), melody (мелодія), danger (тривога).
+# Музика — шари, що звучать разом і завжди в такт: chords (акорди), figure (годинник), run (розгін), melody (мелодія), crown (фінал), danger (тривога), boss (велетень, удвічі коротший).
 import json, math, os, subprocess, sys
 import numpy as np
 from scipy.io import wavfile
@@ -33,12 +33,12 @@ B = .6; BAR = 4 * B; NB = 16; L = int(NB * BAR * SR)
 
 
 class Loop:
-    def __init__(s): s.dry, s.wet = np.zeros((L, 2)), np.zeros((L, 2))
+    def __init__(s, n=None): s.n = n or L; s.dry, s.wet = np.zeros((s.n, 2)), np.zeros((s.n, 2))
     def put(s, y, t, g, pan=0., send=.5):
-        a = (pan + 1) * math.pi / 4; i = (int(t * SR) + np.arange(len(y))) % L; st = np.stack([y * math.cos(a), y * math.sin(a)], 1) * g
+        a = (pan + 1) * math.pi / 4; i = (int(t * SR) + np.arange(len(y))) % s.n; st = np.stack([y * math.cos(a), y * math.sin(a)], 1) * g
         np.add.at(s.dry, i, st); np.add.at(s.wet, i, st * send)
     def mix(s, ir):
-        h = np.zeros((L, 2)); m = min(L, len(ir)); h[:m] = ir[:m]; w = np.fft.irfft(np.fft.rfft(s.wet, axis=0) * np.fft.rfft(h, axis=0), L, axis=0); return s.dry + w
+        h = np.zeros((s.n, 2)); m = min(s.n, len(ir)); h[:m] = ir[:m]; w = np.fft.irfft(np.fft.rfft(s.wet, axis=0) * np.fft.rfft(h, axis=0), s.n, axis=0); return s.dry + w
 
 
 def pipe(m, dur, ranks, at=.03, rel=.25, chiff=.05, trem=0., bend=0.):
@@ -73,21 +73,39 @@ DN = [((57, 64, 69), (60, 64, 69, 76)), ((57, 65, 69), (60, 65, 69, 77)), ((57, 
 wave = lambda t: .72 + .28 * math.sin(2 * math.pi * (t / (NB * BAR) * 2 - .25))      # хвилі динаміки: два подихи на петлю
 
 
+# ---- простір: ліве й праве вухо чують різні труби (окреме розладнання), тому звук не «в голові», а довкола
+def duo(s, m, dur, ranks, t, g, pan=0., width=.8, send=.6, **k):
+    for q in (-1, 1): s.put(pipe(m, dur, ranks, **k), t + (q > 0) * .009, g * .74, max(-1, min(1, pan + q * width)), send)
+
+
+def echo(x, sec, k, n=3):
+    """відлуння, що стрибає з вуха у вухо"""
+    o = x.copy(); y = x
+    for i in range(n): y = np.roll(y[:, ::-1], int(sec * SR), 0) * k; o += y
+    return o
+
+
 def figure():
+    """годинник вісімками, по три проти такту; відповідь летить у друге вухо"""
     s = Loop()
     for i in range(NB * 8):
-        t = i * B / 2; f = CH[int(t / BAR) // 2][0]; m = f[i % 3] + (12 if i % 6 == 5 else 0); acc = 1.0 if i % 3 == 0 else .72
-        s.put(pipe(m + 12, .16, FLUTE, .006, .22, .10), t + rng.normal(0, .003), .10 * acc * wave(t), -.35 + .35 * (i % 3), .55)
-        if i % 3 == 0: s.put(celesta(m + 24, 1.6), t, .020 * wave(t), .4, .7)
-    return s.mix(hall(3.4, 6000, 1))
+        t = i * B / 2; f = CH[int(t / BAR) // 2][0]; m = f[i % 3] + (12 if i % 6 == 5 else 0); acc = 1.0 if i % 3 == 0 else .62
+        s.put(pipe(m + 12, .16, FLUTE, .006, .22, .10), t + rng.normal(0, .003), .10 * acc * wave(t), -.55 + .55 * (i % 3), .6)
+        if i % 3 == 0: s.put(celesta(m + 24, 1.6), t, .020 * wave(t), .6 if i % 2 else -.6, .8)
+    return echo(s.mix(hall(3.8, 6500, 1)), B * .75, .34)
+
+
+SWELL = PRINC + [(4, .17, (1, .2)), (6, .07, (1,))]
 
 
 def chords():
+    """акорди, що дихають: чотири голоси на всю ширину й тихий верхній ореол"""
     s = Loop()
     for k, (_, v) in enumerate(CH):
         t0 = k * 2 * BAR
-        for j, m in enumerate(v): s.put(pipe(m, 2 * BAR - .5, PRINC if j < 3 else FLUTE, 1.5, 1.5, .0, .10), t0 - .3, .040 * wave(t0 + BAR), (-.6, .2, -.2, .6)[j], .9)
-    return s.mix(hall(5.0, 4200, 2))
+        for j, m in enumerate(v): duo(s, m, 2 * BAR - .5, SWELL if j < 3 else FLUTE, t0 - .3, .040 * wave(t0 + BAR), (-.35, .1, -.1, .35)[j], .65, 1.0, at=1.5, rel=1.6, chiff=0, trem=.10)
+        for j, m in enumerate(v[1:]): duo(s, m + 12, 2 * BAR - 1.4, [(1, 1, (1, .06))], t0 + .5, .012 * wave(t0 + BAR), 0, 1., 1.3, at=2.0, rel=1.8, chiff=0, trem=.2)
+    return s.mix(hall(6.0, 5200, 2))
 
 
 MEL = [(0, 3, 76), (3, 1, 74), (4, 4, 72), (8, 2, 69), (10, 2, 72), (12, 3, 74), (15, 1, 72), (16, 3, 76), (19, 1, 79), (20, 4, 79), (24, 3, 74), (27, 1, 76), (28, 4, 74),
@@ -97,23 +115,71 @@ MEL = [(0, 3, 76), (3, 1, 74), (4, 4, 72), (8, 2, 69), (10, 2, 72), (12, 3, 74),
 def melody():
     s = Loop()
     for b, d, m in MEL:
-        s.put(pipe(m, d * B - .06, HIGH, .09, .5, .06, .16), b * B, .085, -.15, .9); s.put(pipe(m - 12, d * B - .06, FLUTE, .12, .5, .03, .10), b * B, .040, .25, .9)
-        s.put(celesta(m + 12), b * B, .045, .45, 1.0); s.put(celesta(m + 12, 1.8), b * B + 1.5 * B, .016, -.5, 1.0)
+        duo(s, m, d * B - .06, HIGH, b * B, .085, -.1, .45, .95, at=.09, rel=.55, chiff=.06, trem=.16); duo(s, m - 12, d * B - .06, FLUTE, b * B, .040, .2, .7, .95, at=.12, rel=.5, chiff=.03, trem=.10)
+        s.put(celesta(m + 12), b * B, .045, .6, 1.0); s.put(celesta(m + 12, 1.8), b * B + 1.5 * B, .018, -.7, 1.0)
     for i in range(NB * 8):
-        if i % 8 in (2, 5, 7): s.put(celesta(CH[i // 16][1][i % 4] + 24, 1.4), i * B / 2, .014, rng.uniform(-.7, .7), 1.0)
-    return s.mix(hall(4.4, 7000, 3))
+        if i % 8 in (2, 5, 7): s.put(celesta(CH[i // 16][1][i % 4] + 24, 1.4), i * B / 2, .014, rng.uniform(-.9, .9), 1.0)
+    return s.mix(hall(5.0, 7600, 3))
+
+
+def run():
+    """розгін: шістнадцятки дугою вгору й униз, що перелітають з вуха у вухо; чим швидше летиш, тим їх чутніше"""
+    s = Loop(); ARC = (0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1, 2, 1)
+    for i in range(NB * 16):
+        t = i * B / 4; v = CH[int(t / BAR) // 2][1]; n = [m + 12 * o for o in (0, 1, 2) for m in v]; m = n[ARC[i % 16]]; acc = 1.0 if i % 8 in (0, 3, 6) else .5
+        s.put(pipe(m + 12, .07, HIGH, .004, .16, .14), t + rng.normal(0, .002), .070 * acc * wave(t), .85 * math.sin(2 * math.pi * i / 16), .5)
+        if i % 8 in (0, 3, 6): s.put(celesta(m + 12, .9), t, .020, -.85 * math.sin(2 * math.pi * i / 16), .9)
+    return echo(s.mix(hall(2.8, 8000, 5)), B * .75, .28, 2)
+
+
+WIDE = 1.25      # ширина: у скільки разів підсилити різницю між вухами (у моно нічого не губиться)
+AIR = dict(chords=2.6, melody=1.5, figure=.9, run=.5, crown=1.0, danger=1.2, boss=.5)      # скільки верхів додати шарові
+FULL = [(1, 1, (1, .5, .34, .2, .12, .07)), (2, .62, (1, .32, .16, .08)), (3, .30, (1, .2, .08)), (4, .24, (1, .14)), (6, .08, (1,))]      # повний орган із мікстурами
+TOP = [76, 77, 79, 79, 81, 84, 88, 86]
+
+
+def crown():
+    """фінал: орган розкривається на всю залу, згори — довгий голос, що підіймається до вершини; вступає хвилею, не ударом"""
+    s = Loop()
+    for k, (f, v) in enumerate(CH):
+        t0 = k * 2 * BAR; lift = .78 + .32 * k / 7
+        for j, m in enumerate(v): duo(s, m, 2 * BAR - .35, FULL, t0 - .15, .030 * lift, (-.4, .15, -.15, .4)[j], .6, .9, at=.8, rel=1.3, chiff=0, trem=.08)
+        duo(s, f[1] + 12, 2 * BAR - .35, PRINC, t0 - .1, .018 * lift, 0, .9, .9, at=.9, rel=1.2, chiff=0)
+        duo(s, TOP[k], 2 * BAR - .2, HIGH, t0, .070 * lift, 0, .5, 1.1, at=.5, rel=1.0, chiff=.03, trem=.2); duo(s, TOP[k] - 12, 2 * BAR - .2, PRINC, t0, .030 * lift, 0, .8, 1.0, at=.6, rel=1.0, chiff=0, trem=.1)
+        for i in range(16):
+            if i % 8 in (0, 3, 6): s.put(celesta((v[i % 4]) + 24, 2.0), t0 + i * B / 2, .028 * lift, .9 * (-1) ** i, 1.2)
+    return s.mix(hall(6.2, 7200, 6))
 
 
 def danger():
     s = Loop(); G = (0, 1, 2, 1, 2, 0, 1, 2)
     for i in range(NB * 16):
-        t = i * B / 4; f = DN[int(t / BAR) // 2][0]; m = f[G[i % 8]]; acc = 1.0 if i % 8 in (0, 3, 6) else .6; up = .7 + .5 * ((t / BAR) % 4) / 4
-        s.put(pipe(m + 12, .075, PRINC, .004, .13, .12), t, .058 * acc * up, -.4 if i % 2 else .4, .45)
+        t = i * B / 4; f = DN[int(t / BAR) // 2][0]; m = f[G[i % 8]]; acc = 1.0 if i % 8 in (0, 3, 6) else .5; up = .62 + .6 * ((t / BAR) % 4) / 4
+        s.put(pipe(m + 12, .075, PRINC, .004, .13, .12), t, .058 * acc * up, -.75 if i % 2 else .75, .5)
         if i % 4 == 0: s.put(pipe(88 if int(t / BAR) // 2 % 4 != 1 else 89, .10, HIGH, .005, .2, .05), t, .026 * up, 0, 1.0)
     for k, (_, v) in enumerate(DN):
         t0 = k * 2 * BAR
-        for j, m in enumerate(v): s.put(pipe(m, 2 * BAR - .7, PRINC, 1.9, .9, 0, .14), t0 - .2, .036, (-.6, .2, -.2, .6)[j], .8)
-    return s.mix(hall(3.6, 5200, 4))
+        for j, m in enumerate(v): duo(s, m, 2 * BAR - .7, PRINC, t0 - .2, .036, (-.3, .1, -.1, .3)[j], .7, .9, at=1.9, rel=.9, chiff=0, trem=.14)
+    return s.mix(hall(4.2, 5600, 4))
+
+
+REED = [(1, 1, (1, .82, .66, .5, .4, .3, .22, .16, .11, .07)), (2, .35, (1, .6, .4, .25, .15))]      # язичкові труби: грізні, мідні
+BN = [((57, 64, 69), (57, 60, 64, 69)), ((57, 65, 70), (58, 62, 65, 70)), ((57, 63, 69), (57, 60, 63, 66)), ((56, 64, 68), (56, 59, 62, 68))]      # ля мінор, сі-бемоль, зменшений, домінанта: вихід щоразу відсувається
+RISE = [76, 77, 78, 79, 80, 81, 82, 83]
+
+
+def boss():
+    """велетень: уперта шістнадцяткова хода язичкових труб, акорди-удари по 3+3+2 і голос, що повзе вгору півтонами. Вісім тактів"""
+    s = Loop(L // 2); PAT = (0, 0, 2, 0, 1, 0, 2, 0, 0, 1, 2, 0, 1, 2, 1, 0)
+    for i in range(NB * 8):
+        t = i * B / 4; k = int(t / BAR) // 2 % 4; f, v = BN[k]; acc = 1.0 if i % 8 in (0, 3, 6) else .42; up = .7 + .45 * ((t / BAR) % 8) / 8
+        s.put(pipe(f[PAT[i % 16]], .085, REED, .004, .11, .16), t, .046 * acc * up, -.7 if i % 2 else .7, .42)
+        if i % 8 in (0, 3, 6) and i % 32 < 16:
+            for j, m in enumerate(v): s.put(pipe(m + (12 if j == 0 else 0), .13, FULL, .006, .32, .2), t, .026 * up, (-.9, .3, -.3, .9)[j], .8)
+        if i % 4 == 0: s.put(celesta(93 if i % 8 else 88, .5), t, .030, .9 if i % 8 else -.9, .9)
+    for b in range(NB // 2):
+        m = RISE[b % 8]; duo(s, m, BAR - .05, HIGH, b * BAR, .030 + .006 * (b % 8), 0, .7, 1.0, at=.35, rel=.5, chiff=0, trem=.5); duo(s, m - 12, BAR - .05, REED, b * BAR, .007 + .002 * (b % 8), 0, .9, 1.0, at=.5, rel=.5, chiff=0, trem=.2)
+    return s.mix(hall(3.4, 6200, 8))
 
 
 # ---------------------------------------------------------------- звуки подій
@@ -243,9 +309,10 @@ def mp3(name, x, rate):
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); only = sys.argv[1:]; meta = os.path.join(OUT, 'snd.json'); J = json.load(open(meta)) if os.path.exists(meta) else {}
     PRE = .25      # запас із кожного боку: петля періодична, тож зсув кодека не чути
-    for name, f, rms in (('figure', figure, .070), ('chords', chords, .075), ('melody', melody, .070), ('danger', danger, .085)):
+    for name, f, rms in (('figure', figure, .068), ('chords', chords, .078), ('melody', melody, .070), ('run', run, .060), ('crown', crown, .115), ('danger', danger, .085), ('boss', boss, .105)):
         if only and name not in only: continue
-        x = f(); x = filt(np.concatenate([x[-SR:], x]), 70, 'highpass')[SR:]; x *= rms / np.sqrt((x ** 2).mean()); pk = np.abs(x).max(); x = np.tanh(x / .8) * .8 if pk > .8 else x; k = int(PRE * SR)
+        # AIR — більше повітря вгорі: динамік телефона низів не грає
+        x = f(); x = filt(np.concatenate([x[-SR:], x]), 70, 'highpass')[SR:]; x += AIR.get(name, 1.1) * filt(np.concatenate([x[-SR:], x]), 1500, 'highpass', 1)[SR:]; md = x.mean(1, keepdims=True); x = md + (x - md) * WIDE; x *= rms / np.sqrt((x ** 2).mean()); pk = np.abs(x).max(); x = np.tanh(x / .8) * .8 if pk > .8 else x; k = int(PRE * SR)
         mp3(name, np.concatenate([x[-k:], x, x[:k]]), '96k'); print(name, 'пік', round(float(pk), 2), 'шов', round(float(np.abs(x[0] - x[-1]).max()), 4))
     J.update(pre=PRE, loop=L / SR)
     if not only or 'sfx' in only:
