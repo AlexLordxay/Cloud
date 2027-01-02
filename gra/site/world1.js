@@ -21,10 +21,11 @@ function field(path, mk, a, b, g0, g1, free, r0 = .7, r1 = 1.5, o = {}) { const 
 // каміння, що перетинає саме слід пилу: хто летить, не дивлячись, — уріжеться. Новачкові (помічник) трапляється рідко
 const dgGap = g => g * (1 + 2.6 * sv.aid) / HT(), DGK = { ice: { ice: true }, met: { met: 1 }, sat: { sat: true } };
 function danger(T, a, b, g0, g1, kind) {
-  const o = [], skip = s => T.gate.some(q => Math.abs(q.s - s) < (q.ice ? 13 : 9));
+  const o = [], skip = s => T.gate.some(q => Math.abs(q.s - s) < (q.ice ? 13 : 9)) || (T.skip || []).some(q => s > q[0] && s < q[1]);
   for (let s = a + rnd(.3, .9) * dgGap(g0); s < b; s += dgGap(mix(g0, g1, clamp((s - a) / (b - a), 0, 1))) * rnd(.7, 1.3)) { let v = s, n = 0; while (skip(v) && n++ < 30) v += 6; if (v > b || n > 29) continue; const p = T.path(v), w = rnd(0, 6.283), k = rnd(.09, .2); o.push(T.mk(v, clamp(p[0] + rnd(-.5, .5), -4.6, 4.6), clamp(p[1] + rnd(-.4, .4), -3.9, 3.9), rnd(.8, 1.25), Object.assign({ evt: 1, dgr: 1, vx: Math.cos(w) * k, vy: Math.sin(w) * k }, DGK[kind]))); } return o;
 }
 function oneBuild(T, o) {
+  if (o.w2) return worldBuild(T, o);
   const { dust, rock, gate, gem, bub, path, mk, wall } = T, F = END * o.fin; for (const [u, t] of o.ab || []) { const s = END * u, p = path(s); bub.push({ s, x: clamp(p[0] + pick([-1, 1]) * 1.9, -4.4, 4.4), y: clamp(p[1] + rnd(-.8, .8), -3.3, 3.3), t, evt: 1 }); }
   if (o.w === "light") { cutFrom(dust, F); cutFrom(rock, F); dust.push(...river(path, F + 6, END + 30)); }
   if (o.w === "gems") { gem.length = 0; cutFrom(rock, F); cutFrom(dust, F); dust.push(...trail(path, F, END, 9)); const add1 = (s, k) => { const p = path(s); gem.push({ s, x: clamp(p[0] + rnd(-k, k), -4.6, 4.6), y: clamp(p[1] + rnd(-k * .6, k * .6), -3.4, 3.4), v: rnd(.02, .06) }); }; for (let s = 150; s < F; s += mix(30, 14, s / F)) { const a = END * o.mid; add1(s, 2.6); const g = gem[gem.length - 1]; if (s > a && Math.random() < .6) { const w = rnd(0, 3.14); for (const q of [-1, 1]) { const r = rnd(.7, 1.05); rock.push(mk(s + q * 2, g.x + Math.cos(w) * q * (r + 1.3), g.y + Math.sin(w) * q * (r + 1.3), r, { ice: true, evt: 1 })); } } } for (let s = F + 14; s < END - 40; s += 4.4) add1(s, 3.2); const p = path(END - 12); gem.push({ s: END - 12, x: p[0] * .3, y: p[1] * .3, v: 0, big: 1 }); }
@@ -49,7 +50,7 @@ let G1 = {};      // стан рівня першого світу: де фін�
 function oneGo(len, f) { G1.F = G.s + 46; for (const k of ["dust", "rock", "gem", "bub"]) W[k] = W[k].filter(q => q.s < G.s + 34 || q.far); END = G1.F + len;
   // ще не зустрінуті зорі переїжджають на нову дорогу
   const L = W.star.filter(q => !q.done && !q.on && q.s > G.s + 20 && q.s < 1e8); L.forEach((q, i) => q.s = G1.F + 50 + i * (len - 250) / Math.max(1, L.length - 1)); f(G1.F); const p = PL.find(p => p.set && p.set.d !== undefined); if (p) { G1.ps = p.s; G1.pe = END + p.set.d; } }
-function oneStart() { G1 = { F: 0, cl: 0, lit: 1, disc: G.lvl > 1 ? 1 : 0, wl: G1.wl }; const o = one(); if (!o) return; G1.F = END * o.fin; if (o.w === "giant" && !nightM) setTimeout(() => nightM || nightMake(), 1200); }      // нічну Землю готуємо заздалегідь
+function oneStart() { G1 = { F: 0, cl: 0, lit: 1, disc: G.lvl > 1 && G.lvl < 10 ? 1 : 0, wl: G1.wl }; const o = one(); if (!o) return; G1.F = END * o.fin; if (o.w === "giant" && (G.lvl === 9 || G.lvl === 39) && !nightM) setTimeout(() => nightM || nightMake(), 1200); }      // нічну Землю готуємо заздалегідь
 function oneRules(dt) {
   const o = one(); if (!o || G.tun > 0) return; const path = W.path, mk = (s, x, y, r, q) => Object.assign({ s, x, y, r, k: Math.random() * RK | 0, ax: new T3.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), w: rnd(-1.2, 1.2), vx: 0, vy: 0 }, q);
   if (o.w === "probe" && !G1.go && G.probes) { G1.go = 1; oneGo(860, F => { putIn(W.dust, trail(path, F - 20, END)); putIn(W.rock, field(path, mk, F, F + 330, 3.8 / HT(), 2.4 / HT(), 2.1)); putIn(W.rock, field(path, mk, F + 400, END - 40, 2.9 / HT(), 1.8 / HT(), 1.85, .7, 1.6, { vx: rnd(-.05, .05) })); putIn(W.rock, danger({ mk, gate: W.gate, path }, F + 20, END - 50, 120, 74)); W.prb = W.prb.filter(p => p.got); }); }
@@ -60,6 +61,7 @@ function oneRules(dt) {
   if (o.w === "light") { G1.lit = mix(G1.lit, .2 + .55 * smooth(G.eaten / 40) + .35 * G1.cl, 1 - Math.exp(-dt * 2)); if (on && (G1.fl = (G1.fl || 0) - dt) <= 0) { G1.fl = 1.5; G.shk.push({ z: 0, x: G.x, y: G.y, end: -60 }); G.pulse = 1.5; } }
   // велетень не тікає: дорога довшає, поки його не розколото
   if (o.w === "giant" && G.boss === 1 && G.s > END - 330) { const a = END - 30, b = a + 220, B = []; END += 220; LEG += 220; for (const p of PL) if (p.set && p.s !== null) p.s += 220; for (let s = a + 20; s < b; s += 46) { const p = path(s); B.push({ s, x: p[0], y: p[1], t: "bolt" }); } putIn(W.bub, B); putIn(W.dust, trail(path, a, b)); putIn(W.rock, field(path, mk, a, b, 26, 24, 1.9)); }
+  worldRules(dt);
   if (o.w === "storm") { G.fogC = 1; G.fog = .62 * smooth((G.s - 130) / 120) * smooth((END - 40 - G.s) / 70); G1.flash = Math.max(0, (G1.flash || 0) - dt * 3); }
 }
 // гроза: блискавки частішають, у фіналі б'ють парами — одна в героя, друга поруч
@@ -77,8 +79,8 @@ const disc = new T3.Group(), groove = canvasTex(256, 256, (g, w) => { const c = 
 // далеке Сонце й блакитна цятка біля нього
 const farSun = new T3.Mesh(new T3.PlaneGeometry(1, 1), shader({}, "void main(){vec2 q=(u-.5)*2.;float r=length(q),a=atan(q.y,q.x);float c=exp(-r*r*900.)*1.6+exp(-r*17.)*.9+exp(-r*5.)*.16;float y=(pow(abs(cos(a+.3)),240.)+pow(abs(sin(a+.3)),240.)*.8+pow(abs(cos(a*1.+1.08)),300.)*.5)*exp(-r*5.5)*.55;gl_FragColor=vec4((vec3(1.,.93,.80)*c+vec3(1.,.86,.66)*y)*k*smoothstep(1.,.7,r),1.);}", { blending: T3.AdditiveBlending })), dot = glowS(0x6fb4ff, 7, 0); farSun.visible = dot.visible = false; S.add(farSun, dot);
 function oneDraw(dt, t) {
-  const o = one(), live = o && mode !== "start", lit = live ? CN.k === "in" ? CN.lit : G1.lit : 1, fl = live ? G1.flash || 0 : 0; sun.intensity = SUN0 * lit + 2.2 * fl; amb.intensity = AMB0 * (.45 + .55 * lit) + .8 * fl; farSun.visible = dot.visible = false;
-  if (live && o.sun) { farSun.visible = true; farSun.position.set(cam.position.x * .9 + o.sun[0], cam.position.y * .9 + o.sun[1], -760); farSun.quaternion.copy(cam.quaternion); farSun.scale.setScalar(620); farSun.material.uniforms.k.value = .9; const k = CN.k === "out" && o.w === "probe" ? smooth((CN.t - .8) / 1.6) : 0; if (k) { dot.visible = true; dot.position.set(farSun.position.x - 58, farSun.position.y - 20, -740); dot.material.opacity = k; dot.scale.setScalar(34 + 6 * Math.sin(t * 3)); } }
+  const o = one(), live = o && mode !== "start", lit = live ? CN.k === "in" ? CN.lit : G1.lit : 1, fl = live ? G1.flash || 0 : 0; sun.intensity = SUN0 * lit + 2.2 * fl; amb.intensity = AMB0 * (.45 + .55 * lit) + .8 * fl; if (!(CN.k === "w1" && CN.wd === 3)) farSun.visible = dot.visible = false;
+  if (live && o.sun && CN.k !== "w1") { farSun.visible = true; farSun.position.set(cam.position.x * .9 + o.sun[0], cam.position.y * .9 + o.sun[1], -760); farSun.quaternion.copy(cam.quaternion); farSun.scale.setScalar(o.sz || 620); farSun.material.uniforms.k.value = .9 * (G.fogC === 2 ? 1 : 1 - .96 * G.fog); const k = CN.k === "out" && o.w === "probe" ? smooth((CN.t - .8) / 1.6) : 0; if (k) { dot.visible = true; dot.position.set(farSun.position.x - 58, farSun.position.y - 20, -740); dot.material.opacity = k; dot.scale.setScalar(34 + 6 * Math.sin(t * 3)); } }
   // платівка пливе поруч і хилиться на поворотах
   const has = live && G1.disc && !G.ride && (mode !== "end" || CN.k === "out") && G.tun <= 0; disc.visible = !!has; if (!has) { DP[0] = G.x + 1.6; DP[1] = G.y - 1; } else { const e = 1 - Math.exp(-dt * 5.5), q = mode === "fly" ? 1 : 0; DP[0] = mix(DP[0], G.x + 1.6 + .12 * Math.sin(t * .9), e); DP[1] = mix(DP[1], G.y - .95 + .18 * Math.sin(t * 1.3), e); disc.position.set(DP[0], DP[1], .3); disc.rotation.set(.35 + .25 * Math.sin(t * 1.1) - (G.ty - G.y) * .2, .5 * Math.sin(t * .8) + (G.tx - G.x) * .25 * q, t * .9); }
   // Земля сходить над краєм Місяця
