@@ -2,15 +2,15 @@
 "use strict";
 // need — скільки пилинок на заряд, t — скільки секунд діє, i — значок, d — що робить (видно в майстерні)
 const POWER = {
-  soul: { n: "Тепло душі", d: "Повертає третину світла", need: 44, i: "M12 21C5 16 3 12 4 8.5c1.5-4 6-4 8-.5 2-3.5 6.5-3.5 8 .5 1 3.5-1 7.5-8 12.5z" },
-  comet: { n: "Крижаний подих", d: "Уповільнює все довкола на 4 секунди", need: 42, t: 4, i: "M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9 4l3 3 3-3M9 20l3-3 3 3" },
-  meteor: { n: "Таран", d: "3 секунди трощить каміння собою", need: 48, i: "M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-6 1-10z" },
-  saturn: { n: "Кільця", d: "5 секунд кільця нищать каміння довкола", need: 46, t: 5, i: "M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8M4 15c-2 2-1.5 3.5 1 3.2 3-.3 8-3 12-6.2s5.5-6 4-7c-1.2-.7-3 0-4 .6" },
-  voyager: { n: "Гравітаційний маневр", d: "Вмикає форсаж без балона", need: 42, i: "M4 5l7 7-7 7M12 5l7 7-7 7" },
-  astro: { n: "Скафандр", d: "Дає щит на один удар", need: 46, i: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" },
-  pulsar: { n: "Залп", d: "П'ять спалахів поспіль", need: 44, t: .8, i: "M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6M12 1v5M12 18v5M1 12h5M18 12h5M4.5 4.5l3 3M16.5 16.5l3 3" },
-  hole: { n: "Поглинання", d: "Втягує все каміння попереду", need: 46, t: .9, i: "M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M4 12a8 8 0 0 1 8-8M20 12a8 8 0 0 1-8 8M7.5 5l4.5-1-1-3.5M16.5 19L12 20l1 3.5" },
-  auro: { n: "Полярне сяйво", d: "Миттєво запалює зоряний вогонь", need: 50, i: "M3 18c2-9 4-9 5-5s3 4 4-3 3-7 4 0 3 5 5-3" } };
+  soul: { n: "Тепло душі", d: "Повертає третину світла", need: 44, i: "heal" },
+  comet: { n: "Крижаний подих", d: "Уповільнює все довкола на 4 секунди", need: 42, t: 4, i: "ice" },
+  meteor: { n: "Таран", d: "3 секунди трощить каміння собою", need: 48, i: "fire" },
+  saturn: { n: "Кільця", d: "5 секунд кільця нищать каміння довкола", need: 46, t: 5, i: "saturn" },
+  voyager: { n: "Гравітаційний маневр", d: "Вмикає форсаж без балона", need: 42, i: "sling" },
+  astro: { n: "Скафандр", d: "Дає щит на один удар", need: 46, i: "helm" },
+  pulsar: { n: "Залп", d: "П'ять спалахів поспіль", need: 44, t: .8, i: "pulsar" },
+  hole: { n: "Поглинання", d: "Втягує все каміння попереду", need: 46, t: .9, i: "hole" },
+  auro: { n: "Полярне сяйво", d: "Миттєво запалює зоряний вогонь", need: 50, i: "aurora" } };
 const powId = () => dayOn ? "soul" : sv.skin, powOf = () => POWER[powId()] || POWER.soul;
 function powCharge(n) { if (G.tut || G.pwT > 0 || G.pw >= 1) return; G.pw = Math.min(1, G.pw + n / powOf().need); if (G.pw < 1) return; SND.play("mul", { step: 2, vol: .8 }); if (!sv.pwSeen) { const P = powOf(); $("pw").classList.add("hint"); card("Сила героя готова!", `${P.n}: ${P.d[0].toLowerCase() + P.d.slice(1)}. Кнопка ліворуч унизу`, ""); } }
 function power() {
@@ -38,5 +38,5 @@ function powDraw(dt, t) {
   const fly = mode === "fly" || mode === "pick", id = powId(), P = powOf(), on = fly && G.pwT > 0 && G.tun <= 0; G.pk = mix(G.pk || 0, on ? 1 : 0, 1 - Math.exp(-dt * 7)); const k = G.pk; ringP.visible = icePl.visible = gulp.visible = false;
   if (k > .02 && fly) { if (id === "saturn") { ringP.visible = true; ringP.position.set(G.x, G.y, 0); ringP.rotation.set(-1.15 + .15 * Math.sin(t * 2), .25 * Math.sin(t * 1.3), t * 5); ringP.scale.setScalar(k * (1 + .03 * Math.sin(t * 9))); ringP.material.opacity = k; } if (id === "comet") { icePl.visible = true; icePl.position.set(G.x, G.y, -.3); icePl.quaternion.copy(cam.quaternion); icePl.scale.setScalar(9 * k); icePl.material.uniforms.t.value = t; icePl.material.uniforms.k.value = k; } }
   if (id === "hole" && fly && (G.pwT > 0 || G.sk.length)) { gulp.visible = true; gulp.position.set(G.x, G.y, .3); gulp.quaternion.copy(cam.quaternion); gulp.scale.setScalar(4.6 + 4.2 * k); gulp.material.uniforms.t.value = t * 2; }
-  const b = $("pw"), v = fly && !G.tut && (G.mode !== "lvl" || G.lvl > 0 || sv.pwSeen); b.classList.toggle("on", v); if (!v) return; if (pwIc !== id) { pwIc = id; $("pwI").innerHTML = svg(P.i); b.setAttribute("aria-label", "Сила героя: " + P.n); } css("pw", "--p", (G.pwT > 0 && P.t ? G.pwT / P.t : G.pw).toFixed(2)); b.classList.toggle("rdy", G.pw >= 1); b.classList.toggle("go", G.pwT > 0);
+  const b = $("pw"), v = fly && !CN.k && !G.tut && (G.mode !== "lvl" || G.lvl > 0 || sv.pwSeen); b.classList.toggle("on", v); if (!v) return; if (pwIc !== id) { pwIc = id; $("pwI").replaceChildren(ico(P.i, 60)); b.setAttribute("aria-label", "Сила героя: " + P.n); } css("pw", "--p", (G.pwT > 0 && P.t ? G.pwT / P.t : G.pw).toFixed(2)); b.classList.toggle("rdy", G.pw >= 1); b.classList.toggle("go", G.pwT > 0);
 }

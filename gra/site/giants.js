@@ -25,7 +25,7 @@ function giantStep(dt, u, zi) {
   else if (B.k === "split") { B.sh = mix(1.5, 1.05, low) / hd; const b = L[(B.turn = (B.turn || 0) + 1) % L.length]; for (const q of B.split ? [0] : [-1, 1]) giantShot(b, G.x + q * 1.9, G.y + q * rnd(-1, 1), rnd(.8, 1.1)); }
   else if (B.k === "pull") { if (B.in) { B.sh = .3; return; } B.sh = mix(1.15, .85, low) / hd; giantShot(b0, G.x + rnd(-.6, .6), G.y + rnd(-.6, .6), rnd(.8, 1.05)); }
   else { B.sh = mix(1.8, 1.2, low) / hd; giantShot(b0, G.x, G.y, rnd(.85, 1.15)); }
-  SND.play("bosshit", { vol: .28, semi: 7 });
+  SND.play("throw", { pan: clamp(b0.x / 6, -.6, .6), far: .25 }); if ((B.gr = (B.gr || 0) + 1) % 4 === 0) SND.play("growl", { vol: .6 + .5 * low, far: .2 });
 }
 // хвиля спалаху долетіла: куди влучила
 function giantWave(w) {
@@ -35,7 +35,7 @@ function giantWave(w) {
 }
 function giantWound(n, b = bodies()[0]) {
   const B = G.B, K = GIANT[B.k]; if (!b) return; b.hp -= n; B.hp = B.b.reduce((a, q) => a + Math.max(0, q.hp), 0); B.red = b.red = Math.max(b.red, n > .5 ? 1 : .25); if (n > .5) { G.shake = .5; burst(b.x, b.y, 40, K.ice ? 0x9fdcff : 0xffa050, 16, B.z + 7); SND.play("bosshit"); }
-  if (B.k === "split" && !B.split && B.hp <= B.max / 2 && B.hp > .01) { B.split = true; const h = Math.max(1, Math.ceil(B.hp / 2)); B.b = [{ x: b.x, y: b.y, hp: h, r: .68, red: 1 }, { x: b.x, y: b.y, hp: h, r: .68, red: 1 }]; B.hp = h * 2; for (let j = 0; j < 3; j++) burst(b.x + rnd(-3, 3), b.y + rnd(-3, 3), 44, 0x9fdcff, 20, B.z + 6); G.shake = 1; SND.play("frost"); SND.play("bosshit"); return pop("Розколовся надвоє! Добий обох", 0, 4, true); }
+  if (B.k === "split" && !B.split && B.hp <= B.max / 2 && B.hp > .01) { B.split = true; const h = Math.max(1, Math.ceil(B.hp / 2)); B.b = [{ x: b.x, y: b.y, hp: h, r: .68, red: 1 }, { x: b.x, y: b.y, hp: h, r: .68, red: 1 }]; B.hp = h * 2; for (let j = 0; j < 3; j++) burst(b.x + rnd(-3, 3), b.y + rnd(-3, 3), 44, 0x9fdcff, 20, B.z + 6); G.shake = 1; SND.play("frost"); SND.play("bosshit"); SND.play("growl", { semi: 4 }); return pop("Розколовся надвоє! Добий обох", 0, 4, true); }
   if (B.hp > .01) { if (b.hp <= .01) { for (let j = 0; j < 3; j++) burst(b.x + rnd(-3, 3), b.y + rnd(-3, 3), 40, 0x9fdcff, 20, B.z + 6); pop("Одного немає! Лишився ще один", 0, 4, true); } else if (n > .5) pop("Влучно! Ще " + Math.ceil(B.hp), b.x * .4, 4.5, true); return; }
   G.boss = 2; G.bosses++; G.z.slain = true; B.x = b.x; B.y = b.y; if (K.ice) st1("ice"); if (Math.random() < .5) { const t = Math.random() < .4 ? "s" : "b"; setTimeout(() => { if (mode === "fly") giveCap(t, "Велетень ховав капсулу!"); }, 1500); } sv.cores++; save(); boss.visible = false; for (let j = 0; j < 5; j++) burst(B.x + rnd(-4, 4), B.y + rnd(-4, 4), 46, [K.ice ? 0x9fdcff : 0xffa050, 0xfff0c8, 0x9a8672][j % 3], 24, B.z + 6); const v = gain(60); pop(`${K.end} +1 ◆ +${v}`, 0, 4, true); G.shake = 1; SND.play("bossdie"); $("flash").style.cssText = "background:#ffe9c4;opacity:.5"; requestAnimationFrame(() => $("flash").style.cssText = "background:#ffe9c4;opacity:0;transition:opacity .7s");
 }

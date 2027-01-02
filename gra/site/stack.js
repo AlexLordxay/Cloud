@@ -12,7 +12,7 @@ function cardDeal() {
   while (l.length < n && neu.length) l.push(neu.shift()); while (l.length < n && own.length) l.push(own.shift()); const r = mixed(l); if (r.length < 3) r.push(heal); return r;      // усе інше вже взято — завжди лишається «Повне світло»
 }
 function cardBtn(c, done) {
-  const n = card1(c.id), top = topCard(c, n + 1), b = el("button", "pcard" + (top ? " top" : n && c.x ? " up" : "")), t = el("div"), h = el("b", "", top ? c.x : c.n); b.innerHTML = svg(c.i);
+  const n = card1(c.id), top = topCard(c, n + 1), b = el("button", "pcard" + (top ? " top" : n && c.x ? " up" : "")), t = el("div"), h = el("b", "", top ? c.x : c.n); b.append(ico(c.id, 64));
   if (c.x) { const p = el("i", "pip"); for (let i = 0; i < c.m; i++) p.append(el("i", i < n ? "on" : i === n ? "new" : "")); h.append(p); } if (n && c.x) t.append(el("small", "", top ? `${c.n}: найвищий щабель` : "Візьми ще раз — буде сильніше")); t.append(h, el("span", "", c.l[Math.min(n, c.l.length - 1)])); if (n && c.x && !top) t.prepend(h); b.append(t); b.onclick = () => { cardTake(c); done(c, top); }; return b;
 }
 function cardTake(c) {

@@ -14,8 +14,8 @@ float fb(vec2 a){return ns(a)*.5+ns(a*2.1+3.)*.27+ns(a*4.3+7.)*.15+ns(a*8.7)*.08
 
 /* ---------- діаманти, супутники, велетень ---------- */
 const gemG = new T3.CylinderGeometry(.42, .75, .34, 8, 1).toNonIndexed(); { const l = new T3.ConeGeometry(.75, .95, 8, 1).toNonIndexed(); l.rotateX(Math.PI); l.translate(0, -.645, 0); const a = gemG.attributes.position.array, b = l.attributes.position.array, c = new Float32Array(a.length + b.length); c.set(a); c.set(b, a.length); gemG.deleteAttribute("uv"); gemG.deleteAttribute("normal"); gemG.setAttribute("position", new T3.BufferAttribute(c, 3)); gemG.clearGroups(); gemG.computeVertexNormals(); }
-const gems = new T3.InstancedMesh(gemG, std({ color: 0xcdf3ff, emissive: 0x3f9fd0, emissiveIntensity: .55, roughness: .08, metalness: .25, flatShading: true }), 24); gems.frustumCulled = false; S.add(gems);
-const gemGlow = cloud(24, 3.6);
+const gems = new T3.InstancedMesh(gemG, std({ color: 0xcdf3ff, emissive: 0x3f9fd0, emissiveIntensity: .55, roughness: .08, metalness: .25, flatShading: true }), 60); gems.frustumCulled = false; S.add(gems);
+const gemGlow = cloud(60, 3.6);
 function merged(parts) {
   const P = [], N = [], C = []; for (const [g0, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0] of parts) { const g = g0.index ? g0.toNonIndexed() : g0.clone(); g.applyMatrix4(new T3.Matrix4().compose(new T3.Vector3(x, y, z), new T3.Quaternion().setFromEuler(new T3.Euler(rx, ry, rz)), new T3.Vector3(1, 1, 1))); const k = new T3.Color(c); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) C.push(k.r, k.g, k.b); }
   const g = new T3.BufferGeometry(); g.setAttribute("position", new T3.Float32BufferAttribute(P, 3)); g.setAttribute("normal", new T3.Float32BufferAttribute(N, 3)); g.setAttribute("color", new T3.Float32BufferAttribute(C, 3)); return g;
@@ -34,15 +34,11 @@ const boss = new T3.Mesh(geos[2], std({ map: moonT, bumpMap: moonT, bumpScale: .
   g.position.set(p.side * (p.r + 12), 10, 0); g.visible = false; S.add(g);
 }
 
-/* ---------- бонуси: кульки зі значками ---------- */
-const icon = draw => canvasTex(128, 128, g => { const a = g.createRadialGradient(64, 64, 20, 64, 64, 62); a.addColorStop(0, "rgba(16,26,54,.9)"); a.addColorStop(.78, "rgba(24,40,84,.85)"); a.addColorStop(.86, "rgba(190,215,255,1)"); a.addColorStop(1, "rgba(120,170,255,0)"); g.fillStyle = a; g.fillRect(0, 0, 128, 128); g.lineCap = "butt"; g.lineJoin = "round"; draw(g); });
-const poly = (g, p, c) => { g.fillStyle = c; g.beginPath(); p.forEach(q => g.lineTo(...q)); g.closePath(); g.fill(); };
-const BT = { magnet: icon(g => { g.lineWidth = 15; g.strokeStyle = "#ff6a5a"; g.beginPath(); g.arc(64, 60, 21, Math.PI, 0, true); g.stroke(); g.beginPath(); g.moveTo(43, 61); g.lineTo(43, 46); g.moveTo(85, 61); g.lineTo(85, 46); g.stroke(); g.strokeStyle = "#fff"; g.beginPath(); g.moveTo(43, 46); g.lineTo(43, 35); g.moveTo(85, 46); g.lineTo(85, 35); g.stroke(); }),
-  shield: icon(g => poly(g, [[64, 30], [92, 40], [90, 66], [80, 84], [64, 97], [48, 84], [38, 66], [36, 40]], "#9cc2ff")),
-  star: icon(g => poly(g, Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 15 : 36; return [64 + r * Math.cos(a), 66 + r * Math.sin(a)]; }), "#ffd68c")),
-  exo: canvasTex(128, 128, g => { const a = g.createRadialGradient(64, 64, 8, 64, 64, 62); a.addColorStop(0, "rgba(190,90,255,.75)"); a.addColorStop(1, "rgba(90,40,255,0)"); g.fillStyle = a; g.fillRect(0, 0, 128, 128); poly(g, [[64, 20], [88, 60], [64, 108], [40, 60]], "#d9b0ff"); poly(g, [[64, 20], [88, 60], [64, 66]], "#f6eaff"); poly(g, [[40, 60], [64, 66], [64, 108]], "#9a62e8"); }),
-  rec: canvasTex(128, 128, g => { const a = g.createRadialGradient(64, 64, 10, 64, 64, 62); a.addColorStop(0, "#fff0b8"); a.addColorStop(.75, "#e0a83a"); a.addColorStop(.86, "#b87c1c"); a.addColorStop(.88, "rgba(255,200,90,.5)"); a.addColorStop(1, "rgba(255,190,80,0)"); g.fillStyle = a; g.fillRect(0, 0, 128, 128); g.strokeStyle = "rgba(120,74,10,.6)"; g.lineWidth = 1.5; for (let r = 18; r < 52; r += 4) { g.beginPath(); g.arc(64, 64, r, 0, 7); g.stroke(); } g.fillStyle = "#4a2c06"; g.beginPath(); g.arc(64, 64, 5, 0, 7); g.fill(); }),
-  bolt: icon(g => poly(g, [[72, 28], [42, 70], [61, 70], [54, 100], [86, 56], [67, 56]], "#ffd68c")) };
+/* ---------- значки підсилень: tex/icons.webp, 8 у рядку, у цьому самому порядку; робить tools/icons.js ---------- */
+const ICO = "magnet shield star bolt zap moons wind pair twin thirst drone chain risk echo warm edge spark wave pack hole pull slow heal guard ice fire saturn sling helm pulsar aurora dust core exo rec".split(" ");
+// балони на дорозі: ті самі значки; поки аркуш вантажиться — порожня скляна кулька
+const BT = Object.fromEntries(["magnet", "shield", "star", "bolt", "zap", "moons", "wind", "pair", "exo", "rec"].map(k => [k, canvasTex(192, 192, g => { const a = g.createRadialGradient(96, 96, 30, 96, 96, 93); a.addColorStop(0, "rgba(16,26,54,.9)"); a.addColorStop(.86, "rgba(40,64,120,.85)"); a.addColorStop(.92, "rgba(190,215,255,1)"); a.addColorStop(1, "rgba(120,170,255,0)"); g.fillStyle = a; g.fillRect(0, 0, 192, 192); })]));
+function icoReady(i) { for (const k in BT) { const n = ICO.indexOf(k), g = BT[k].image.getContext("2d"); g.clearRect(0, 0, 192, 192); g.drawImage(i, n % 8 * 192, (n / 8 | 0) * 192, 192, 192, 0, 0, 192, 192); BT[k].needsUpdate = true; } }
 const bubs = Array.from({ length: 6 }, () => { const s = new T3.Sprite(new T3.SpriteMaterial({ transparent: true, depthWrite: false, fog: false })); s.visible = false; S.add(s); return s; });
 const shieldM = new T3.Mesh(new T3.RingGeometry(1.12, 1.19, 64), add(0x5f9cff, .8)); S.add(shieldM);
 
