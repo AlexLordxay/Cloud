@@ -1,5 +1,5 @@
-// «Політ зорі»: навчання, яке не заважає летіти. Після рівня — одна коротка новина про місце, де щойно був; у дорозі — дві брами: пролети крізь ту, яку вважаєш правильною.
-// Питаємо лише про те, що вже розказали. Помилка нічого не забирає: гра покаже відповідь і спитає колись ще раз. Джерела — facts.md.
+// «Політ зорі»: навчання, яке не заважає летіти. Після рівня — одна коротка новина про місце, де щойно був; а під нею — запитання про щось розказане раніше.
+// У польоті нічого не питаємо (прохання автора). Питаємо лише про те, що вже розказали. Помилка нічого не забирає: гра покаже відповідь і спитає колись ще раз. Джерела — facts.md.
 "use strict";
 const KPL = { neptune: "Нептун", vg: "«Вояджери»", uranus: "Уран", comet: "Комети", saturn: "Сатурн", jupiter: "Юпітер", belt: "Пояс астероїдів", mars: "Марс", moon: "Місяць", earth: "Земля" };
 // [ключ, місце, новина, запитання, правильна відповідь, хибна]; від простого до глибшого
@@ -59,28 +59,17 @@ const KB = Object.fromEntries(KNOW.map(k => [k[0], k])), kAll = z => KNOW.filter
 // sv.know: 1 — розказано, 2 — відповідь уже була правильна; sv.knowL — у якому порядку; sv.hot — наскільки сміливішими стали рівні для того, хто летить легко
 function knowSave() { if (!sv.know) { sv.know = {}; sv.knowL = []; } if (sv.hot === undefined) sv.hot = sv.aid ? 0 : .35; }
 function knowTell(z) { const k = kAll(z).find(k => !sv.know[k[0]]); if (!k) return null; sv.know[k[0]] = 1; sv.knowL.push(k[0]); save(); return k; }
-function knowEnd(win) { const o = one(), b = $("enF"), k = win && o && o.k ? knowTell(o.k) : null; b.style.display = k ? "" : "none"; if (k) b.replaceChildren(el("b", "", `${KPL[k[1]]} · ${kHas(k[1])} з ${kAll(k[1]).length}`), el("p", "", k[2])); }
-// що спитати: найчастіше — найсвіжіше розказане; якщо все вже знайоме — інколи повторити, а коли не розказано нічого — дати здогадатися
-function askId(lv) { const L = sv.knowL.filter(i => sv.know[i] === 1 && KB[i]); if (L.length) return Math.random() < .65 ? L[L.length - 1] : pick(L); if (!lv) return null; const p = LEVELS[lv - 1].one, k = p && kAll(p.k).find(k => !sv.know[k[0]]); return k ? k[0] : pick(KNOW)[0]; }
-
-/* ---------- брами ---------- */
-const AX = 2.75, AR = 2.5, askNew = (s, lv) => { const id = sv.noAsk ? null : askId(lv); return id ? { s, id, d: pick([-1, 1]) } : null; };
-// спокійна ділянка перед брамами, щоб устигнути прочитати; два сліди пилу ведуть до обох однаково
-const askDust = s => { const o = []; for (let i = 0; i < 9; i++) for (const q of [-1, 1]) { const k = smooth(i / 7); o.push({ s: s - 46 + i * 5.2, x: q * mix(.7, AX, k), y: .25 * Math.sin(i), fk: 1 }); } return o; };
-const askFree = (o, s) => o.far || o.s < s - 150 || o.s > s + 14 || o.s < s - 34 && !o.wall && o.k % 4 === 0;
-const askNow = () => W.ask && W.ask.find(a => a.on && !a.off);
-function askRules(dt) {
-  for (const a of W.ask || []) { if (a.off) continue; const z = G.s - a.s, K = KB[a.id]; if (!a.on) { if (z < -G.v * 6.6 || G.boss === 1) continue; a.on = true; a.T = 0; $("askQ").textContent = K[3]; $("askL").textContent = a.d < 0 ? K[4] : K[5]; $("askR").textContent = a.d > 0 ? K[4] : K[5]; $("ask").className = "on"; $("hud").classList.add("asking"); SND.play("zone", { vol: .6, semi: 4 }); }
-    if (!a.done) { const s = Math.abs(G.x) < .4 ? 0 : Math.sign(G.x); if (s !== a.sd) { a.sd = s; $("askL").classList.toggle("sel", s < 0); $("askR").classList.toggle("sel", s > 0); } if (z >= 0) askEnd(a, K); } else if ((a.T -= dt) <= 0) { a.off = true; askHide(); } }
+// підсумок рівня: нова новина, а під нею — запитання про щось розказане раніше. Відповідати не обов'язково
+function knowEnd(win) {
+  const o = one(), F = $("enF"), Q = $("enQ"), old = win && o && !sv.noAsk ? askId() : null, k = win && o && o.k ? knowTell(o.k) : null; F.style.display = k ? "" : "none"; if (k) F.replaceChildren(el("b", "", `${KPL[k[1]]} · ${kHas(k[1])} з ${kAll(k[1]).length}`), el("p", "", k[2]));
+  Q.style.display = old ? "" : "none"; if (!old) return; const K = KB[old], p = el("p", "", K[3]), d = el("div"), L = mixed([4, 5]).map(j => { const e = el("button", "alt", K[j]); e.onclick = () => askDone(K, j, e, L, p); return e; }); d.append(...L); Q.replaceChildren(el("b", "", "Пам'ятаєш?"), p, d);
 }
-function askHide() { $("ask").className = ""; for (const i of ["askL", "askR"]) $(i).className = ""; $("hud").classList.remove("asking"); }
-function askEnd(a, K) {
-  a.done = true; const s = a.sd, ok = s === a.d, good = $(a.d < 0 ? "askL" : "askR"), bad = $(a.d < 0 ? "askR" : "askL"); for (const e of [good, bad]) e.classList.remove("sel"); st1("asked"); if (!s) { a.T = 2.6; good.classList.add("ok"); $("askQ").textContent = K[2]; if (!sv.know[a.id]) { sv.know[a.id] = 1; sv.knowL.push(a.id); save(); } return; }
-  good.classList.add("ok"); if (ok) { a.T = 1.7; bad.classList.add("dim"); const nw = sv.know[a.id] !== 2; if (!sv.know[a.id]) sv.knowL.push(a.id); sv.know[a.id] = 2; if (nw) sv.cores++; G.knowC++; st1("known"); save(); const v = gain(15); num(v); $("askQ").textContent = nw ? "Так! +1 ◆" : "Так!"; heal(12); G.pulse = 1.8; G.boost = Math.max(G.boost, 1.6); burst(s * AX, 0, 70, s < 0 ? 0x7fbcff : 0xffce5c, 15); SND.play("gate", { step: 3 }); SND.play("gem", { semi: 5 }); }
-  else { a.T = 4; bad.classList.add("no"); if (!sv.know[a.id]) sv.know[a.id] = 1; sv.knowL = sv.knowL.filter(i => i !== a.id).concat(a.id); save(); $("askQ").textContent = K[2]; SND.play("zone", { semi: -4, vol: .6 }); }
+// що спитати: найчастіше — найсвіжіше; коли все вже відгадано — зрідка повторити
+function askId() { const L = sv.knowL.filter(i => sv.know[i] === 1 && KB[i]); if (L.length) return Math.random() < .65 ? L[L.length - 1] : pick(L); const R = KNOW.filter(k => sv.know[k[0]] === 2); return R.length && Math.random() < .4 ? pick(R)[0] : null; }
+function askDone(K, j, e, L, p) {
+  const ok = j === 4; for (const b of L) { b.disabled = true; b.classList.add(b.textContent === K[4] ? "ok" : b === e ? "no" : "dim"); } st1("asked"); if (ok) { const nw = sv.know[K[0]] !== 2; sv.know[K[0]] = 2; if (nw) sv.cores++; st1("known"); p.textContent = nw ? "Так! +1 ◆" : "Так!"; SND.play("gem", { semi: 5 }); SND.play("bonus", { step: 1 }); }
+  else { sv.know[K[0]] = 1; sv.knowL = sv.knowL.filter(i => i !== K[0]).concat(K[0]); p.textContent = K[2]; SND.play("click", { step: 1 }); } save();      // помилка нічого не забирає: колись спитаємо ще раз
 }
-const askM = [0x6fb4ff, 0xffc44a].map(c => { const m = new T3.Mesh(new T3.PlaneGeometry(1, 1), shader({ c: { value: new T3.Color(c) }, on: { value: 0 } }, "uniform vec3 c;uniform float on;void main(){vec2 q=(u-.5)*2.;float r=length(q),a=atan(q.y,q.x);float n=fb(vec2(cos(a)*3.,sin(a)*3.)+vec2(t*.5,-t*.3));float l=exp(-pow((r-.84)/(.022+.02*n),2.))*(1.1+.9*n);float h=exp(-abs(r-.84)*13.)*.5;float f=step(r,.84)*(.05+.22*on)*(.35+fb(q*2.6+vec2(t*.3,t*.5)))*smoothstep(0.,.84,r);gl_FragColor=vec4((mix(c,vec3(1.),.35)*l+c*(h+f))*k*(.75+.5*on)*smoothstep(1.,.95,r),1.);}", { blending: T3.AdditiveBlending })); m.visible = false; m.renderOrder = 4; S.add(m); return m; });
-function askDraw(t, X, Y) { const a = (mode === "fly" || mode === "pick") && G.tun <= 0 && (W.ask || []).find(a => G.s - a.s < 8 && G.s - a.s > -210); askM.forEach((m, i) => { m.visible = !!a; if (!a) return; const z = G.s - a.s, s = i ? 1 : -1; m.position.set(X(s * AX, z), Y(0, z), z); m.scale.setScalar(AR * 2.38); m.material.uniforms.t.value = t + i * 9; m.material.uniforms.k.value = smooth((z + 210) / 60) * (a.done && a.sd !== s ? .3 : 1); m.material.uniforms.on.value = mix(m.material.uniforms.on.value, a.sd === s ? 1 : 0, .12); }); }
 
 /* ---------- скільки ще летіти: справжні відстані ---------- */
 const dec = (x, n) => x.toFixed(n).replace(".", ","), lightT = s => s < 60 ? `${dec(s, 1)} с` : s < 3600 ? `${Math.round(s / 60)} хв` : `${Math.floor(s / 3600)} год ${Math.round(s % 3600 / 60)} хв`;
@@ -90,4 +79,4 @@ function odoHud() {
 }
 
 /* ---------- зошит: усе, що вже розказано ---------- */
-function knowShop() { $("know2").replaceChildren(el("p", "sum", `Розказано ${kSum()} з ${KNOW.length}. Нове чекає після кожного рівня першого світу, а ✓ — те, що вже відгадано в дорозі.`), ...Object.keys(KPL).map(z => { const d = el("section", "kn"), n = kHas(z), L = kAll(z), h = el("h3", "", KPL[z]); h.append(el("small", "", `${n} з ${L.length}`)); d.append(h); for (const k of L) if (sv.know[k[0]]) d.append(el("p", sv.know[k[0]] === 2 ? "ok" : "", k[2])); if (n < L.length) d.append(el("p", "no", n ? "Далі буде…" : "Ще не розказано")); return d; })); }
+function knowShop() { $("know2").replaceChildren(el("p", "sum", `Розказано ${kSum()} з ${KNOW.length}. Нове чекає після кожного рівня першого світу, а ✓ — те, що вже відгадано.`), ...Object.keys(KPL).map(z => { const d = el("section", "kn"), n = kHas(z), L = kAll(z), h = el("h3", "", KPL[z]); h.append(el("small", "", `${n} з ${L.length}`)); d.append(h); for (const k of L) if (sv.know[k[0]]) d.append(el("p", sv.know[k[0]] === 2 ? "ok" : "", k[2])); if (n < L.length) d.append(el("p", "no", n ? "Далі буде…" : "Ще не розказано")); return d; })); }
