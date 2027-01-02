@@ -45,6 +45,7 @@ def scene(spp, res):
     U = []
     for z, s0 in ((ZL, 0.0), (ZU, 0.0)): r, u = HD.make(10, 9); r.scale = (RC,) * 3; r.location = (PX, PY, z); U.append((u, s0))
     sd = (math.sin(math.radians(-7)), math.cos(math.radians(-7)), math.tan(math.radians(3.2))); bl.sun(sd, 5.0, (1, .62, .32), .6); bl.sun((.5, -1, .55), .55, (1, .80, .66), 50)      # Сонце й м'який відсвіт неба за спиною
+    for m_ in (cm, sm): m_.cycles.emission_sampling = 'NONE'
     bake(); bl.S.world.cycles.sampling_method = 'NONE'; return U
 def cam(t):
     z = pk(t, ((0, .255), (.75, .30), (2.35, 1.63), (3.2, 1.66), (6.4, 1.52), (15, 1.60))); d = pk(t, ((0, .46), (.8, .54), (1.6, 1.15), (2.5, 1.25), (3.3, 1.75), (6.4, 5.0), (15, 5.9))); x = pk(t, ((0, PX - .01), (.9, PX - .03), (2.5, .30), (3.4, .28), (6.4, .22), (15, .20))); yaw = pk(t, ((0, 3), (.9, 0), (2.5, 1), (6.4, -1.0), (15, -1.0))); p = pk(t, ((0, 1), (1.4, 1), (2.5, 0), (4, -2), (6.4, -3.2), (15, -3.4)))

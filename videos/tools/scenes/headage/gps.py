@@ -5,7 +5,10 @@ import bpy, bl, iss, gcam as I
 def build():
     R = bpy.data.objects.new('gps', None); bl.S.collection.objects.link(R); P = lambda o: (setattr(o, 'parent', R), o)[1]; g = np.random.default_rng(3)
     gold = iss.foil('gold', (.86, .56, .20), .24, 5.5, 1.0, .95); gold.node_tree.nodes['Bump'].inputs['Distance'].default_value = .09; wh = iss.foil('wh', (.80, .80, .78), .4, 3., .15); gr = bl.mat('gr', (.36, .37, .39), .35, .8); dk = bl.mat('dk', (.02, .02, .022), .35); osr = bl.mat('osr', (.80, .84, .90), .08, .85)
-    P(bl.box('body', (1.52, 1.93, 1.91), (0, 0, 0), gold, None, .03)); P(bl.box('nad', (1.66, 2.05, .06), (0, 0, -.98), wh, None, .015)); P(bl.box('top', (1.56, 1.97, .05), (0, 0, .97), gr, None, .01))
+    P(bl.box('body', (1.52, 1.93, 1.91), (0, 0, 0), gold, None, .03)); P(bl.box('nad', (1.66, 2.05, .06), (0, 0, -.98), wh, None, .015)); P(bl.box('top', (1.50, 1.91, .05), (0, 0, .965), gold, None, .015))
+    for q in range(9): w, h_, d = g.uniform(.14, .42), g.uniform(.14, .40), g.uniform(.05, .20); P(bl.box('tq', (w, h_, d), (-.50 + .5 * (q % 3) + g.uniform(-.06, .06), -.62 + .62 * (q // 3) + g.uniform(-.06, .06), .99 + d / 2), (wh, gr, gold, dk)[q % 4], None, .012))
+    for sx, sy in ((-.45, .30), (.22, -.30)): P(bl.cyl('st', (sx, sy, 1.0), (sx + .10, sy - .05, 1.34), .085, wh, 32, .115)); P(bl.cyl('sg', (sx + .1, sy - .05, 1.335), (sx + .102, sy - .051, 1.342), .10, dk, 32))
+    for a0, b0 in (((-.72, -.9), (.72, -.9)), ((-.72, .9), (.72, .9)), ((-.72, -.9), (-.72, .9)), ((.72, -.9), (.72, .9))): P(bl.cyl('ed', (*a0, 1.0), (*b0, 1.0), .018, gr, 8))
     for s in (-1, 1):
         for i in range(3):
             for j in range(4): P(bl.box('o', (.018, .40, .36), (s * .775, -.66 + .44 * i + .22, -.62 + .41 * j), osr, None, .004))
@@ -23,4 +26,4 @@ def init(spp, res): bl.init(spp, res); bl.S.cycles.max_bounces = 5; bl.sun(I.SUN
 if __name__ == '__main__':
     a = sys.argv; U = init(int(a[-2]), int(a[-1])); K = iss.K
     if a[1] == 'test': [(pose(float(t), *U), iss.shoot(os.path.join(K, f'gps_{t}.exr'))) for t in a[2:-2]]
-    else: D = os.path.join(K, 'exr', 'gps'); os.makedirs(D, exist_ok=True); [(pose(f / 30, *U), iss.shoot(f'{D}/f_{f:05d}.exr')) for f in range(round(float(a[2]) * 30), round(float(a[3]) * 30) + 1) if not os.path.exists(f'{D}/f_{f:05d}.exr')]
+    else: D = os.path.join(K, 'exr', 'gps'); os.makedirs(D, exist_ok=True); [(pose(f / 30, *U), iss.shoot(f'{D}/f_{f:05d}.exr')) for f in range(round(float(a[2]) * 30), round(float(a[3]) * 30) + 1, 2) if not os.path.exists(f'{D}/f_{f:05d}.exr')]
