@@ -11,20 +11,23 @@ def seq(n, t, al=False):
     """кадр рендера; непарні — за оптичним потоком із двох сусідніх"""
     p = lambda f: os.path.join(K, 'exr', n, f'f_{f:05d}.exr'); f = int(round(t * 30))
     if os.path.exists(p(f)): return fit(rd(p(f), al))
-    f0, f1 = f - 1, f + 1
-    if not os.path.exists(p(f1)): return fit(rd(p(f0), al))
-    a, b = np.minimum(rd(p(f0), al), 40), np.minimum(rd(p(f1), al), 40); g = lambda q: (np.clip(q[..., :3].mean(-1) / (1 + q[..., :3].mean(-1)) * 1.3, 0, 1) ** .45 * 255).astype(np.uint8); d = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); d.setFinestScale(1); ga, gb = g(a), g(b); fw, bw = d.calc(ga, gb, None), d.calc(gb, ga, None); h, w = ga.shape; X, Y = np.meshgrid(np.arange(w, dtype=F3), np.arange(h, dtype=F3)); rm = lambda q, fl: cv2.remap(q, X - .5 * fl[..., 0], Y - .5 * fl[..., 1], cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-    return fit(np.maximum(.5 * rm(a, fw) + .5 * rm(b, bw), 0))
+    f0 = next(q for q in range(f - 1, f - 4, -1) if os.path.exists(p(q))); f1 = next((q for q in range(f + 1, f + 4) if os.path.exists(p(q))), None)
+    if f1 is None: return fit(rd(p(f0), al))
+    k = (f - f0) / (f1 - f0)
+    a, b = np.minimum(rd(p(f0), al), 40), np.minimum(rd(p(f1), al), 40); g = lambda q: (np.clip(q[..., :3].mean(-1) / (1 + q[..., :3].mean(-1)) * 1.3, 0, 1) ** .45 * 255).astype(np.uint8); d = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); d.setFinestScale(1); ga, gb = g(a), g(b); fw, bw = d.calc(ga, gb, None), d.calc(gb, ga, None); h, w = ga.shape; X, Y = np.meshgrid(np.arange(w, dtype=F3), np.arange(h, dtype=F3)); rm = lambda q, fl, k: cv2.remap(q, X - k * fl[..., 0], Y - k * fl[..., 1], cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    return fit(np.maximum((1 - k) * rm(a, fw, k) + k * rm(b, bw, 1 - k), 0))
 def prj(c, P): x, y, _ = E.project(c, np.array(P, float)); return [[round(float(a), 1), round(float(b), 1)] for a, b in zip(x, y)]
 def vcam(t): import vcam as V; o, f, fv = V.cam(t); return E.cam_dir(o, f, (0, 0, 1), fv)
 CL = [(.50, -.05, .235), (.50, -.05, 1.665)]
 def grade(a, t, **k): return N.post(np.minimum(a, 40), t, **k)
-def ver(t): return grade(seq('ver', t), t), {'cl': prj(vcam(t), CL)}
+def iskry(img, t, v=1.0):
+    """іскри снігу в повітрі"""
+    g = np.random.default_rng(5); n = 130; z = g.uniform(.4, 1.6, n); x = (g.random(n) * 1300 + (t - 6) * 34 * z + 26 * np.sin(t * g.uniform(.4, 1.1, n) + g.uniform(0, 6, n))) % 1300 - 110; y = (g.random(n) * 2100 + (t - 6) * 46 * z) % 2100 - 90; tw = .35 + .65 * np.clip(np.sin(t * g.uniform(2, 6, n) + g.uniform(0, 6, n)), 0, 1) ** 2; E.points(img, x, y, 1.1 * z + .5, (tw * z * 5 * v)[:, None] * np.array([1.0, .78, .55])); return img
+def ver(t): a = np.ascontiguousarray(np.minimum(seq('ver', t), 40)).astype(F3); return grade(iskry(a, t, float(sm(2.6, 6.0, t))) if t > 2.6 else a, t), {'cl': prj(vcam(t), CL)}
 def plate(t, s0, s1, t0, t1, cy=.50):
     """повільний рух по великій пластині вершини (камера t = 15)"""
     a = memo('pl', lambda: rd(os.path.join(K, 'plate_15.exr'))); h, w = a.shape[:2]; u = ease((t - t0) / (t1 - t0)) if t1 > t0 else 0; s = s0 + (s1 - s0) * u; k = s * H / h; M = F3([[k, 0, W / 2 - k * w * .5], [0, k, H * cy - k * h * cy]]); img = np.maximum(cv2.warpAffine(a, M, (W, H), flags=cv2.INTER_CUBIC if k > .8 else cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE), 0); q = prj(vcam(15.0), CL); q = [[W / 2 + (x - W / 2) * s, H * cy + (y - H * cy) * s] for x, y in q]
-    g = np.random.default_rng(5); n = 130; z = g.uniform(.4, 1.6, n); x = (g.random(n) * 1300 + (t - 6) * 34 * z + 26 * np.sin(t * g.uniform(.4, 1.1, n) + g.uniform(0, 6, n))) % 1300 - 110; y = (g.random(n) * 2100 + (t - 6) * 46 * z) % 2100 - 90; tw = .35 + .65 * np.clip(np.sin(t * g.uniform(2, 6, n) + g.uniform(0, 6, n)), 0, 1) ** 2; E.points(img, x, y, 1.1 * z + .5, (tw * z * 5)[:, None] * np.array([1.0, .78, .55])); return img, {'cl': q}      # іскри снігу в повітрі
-def talk(t): a, L = plate(t, 1.18, 1.0, 6.0, 15.5); return grade(a, t), L
+    return iskry(img, t), {'cl': q}
 def lab(t):
     import labcam as LC; o, f, u, fv, d = LC.cam(t); return grade(seq('lab', t), t, expo=1.02), {'io': prj(E.cam_dir(o, f, u, fv), [(LC.XA, -.16, LC.Z0), (LC.XB, -.16, LC.Z0 + LC.DZ)])}
 def orb(lat, lon, az):
@@ -52,7 +55,7 @@ def screen(t):
 def avto(t):
     a = memo('av', lambda: rd(os.path.join(K, 'avto.exr'))).copy(); h, w = a.shape[:2]; C = np.array(json.load(open(os.path.join(K, 'ekran.json')))) * (w, h); s = screen(t) ** 2.2; M = cv2.getPerspectiveTransform(F3([[0, 0], [SW, 0], [SW, SH], [0, SH]]), F3(C)); m0 = np.zeros((SH, SW), F3); cv2.rectangle(m0, (40, 0), (SW - 40, SH), 1, -1); cv2.rectangle(m0, (0, 40), (SW, SH - 40), 1, -1); [cv2.circle(m0, q, 40, 1, -1) for q in ((40, 40), (SW - 40, 40), (40, SH - 40), (SW - 40, SH - 40))]; kk = max(1, int(round(SW / np.linalg.norm(C[1] - C[0])))); s = cv2.GaussianBlur(s, (0, 0), .45 * SW / np.linalg.norm(C[1] - C[0])) if SW > np.linalg.norm(C[1] - C[0]) else s; q = cv2.warpPerspective(s, M, (w, h), flags=cv2.INTER_LINEAR); m = cv2.warpPerspective(m0, M, (w, h), flags=cv2.INTER_LINEAR)[..., None]; a = a * (1 - m) + (q * 1.15 + .010) * m; u = ease((t - 41.6) / 8.2); z = (1.0 + .09 * u) * H / h; cx, cy = C.mean(0); bx, by = 3.0 * math.sin(t * 5.1) + 1.6 * math.sin(t * 11.3), 3.4 * math.sin(t * 6.7 + 1) + 1.5 * math.sin(t * 13.9); X = W / 2 + (cx - w / 2) * H / h * (1 - .8 * u) + bx; Y = H * .485 + (cy - h / 2) * H / h * (1 - .2 * u) + by; A = F3([[z, 0, X - z * cx], [0, z, Y - z * cy]]); return grade(np.maximum(cv2.warpAffine(a, A, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE), 0), t, expo=1.05), {}
 def fin(t): a, L = plate(t, 1.02, 1.17, 49.0, 57.6); return grade(a, t), L
-S = [(0, 6.30, ver), (6.30, 14.95, talk), (14.95, 20.72, lab), (20.72, 34.75, iss), (34.75, 42.1, gps), (42.1, 49.35, avto), (49.35, 99, fin)]
+S = [(0, 14.95, ver), (14.95, 20.72, lab), (20.72, 34.75, iss), (34.75, 42.1, gps), (42.1, 49.35, avto), (49.35, 99, fin)]
 def frame(t):
     for i, (a, b, f) in enumerate(S):
         if a <= t < b:
