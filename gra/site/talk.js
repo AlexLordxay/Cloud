@@ -9,7 +9,7 @@ const SAID = 3, TALK = [
 let sayQ = null, sayN = { t: 0, pr: 0, s: "" }, numV = 0, numT = 0, cardN = { t: 0, on: 0 }, cardQ = null;
 function talkSave() { if (!sv.said) { sv.said = {}; if (Object.keys(sv.win).length >= 8 || sv.surv.wave >= 8) for (const [, k] of TALK) if (k) sv.said[k] = SAID; } }      // хто вже награв чимало, слів про буденне не потребує
 // у першому світі космос важливіший за слова: з буденного лишається тільки це
-const ONEOK = /^(Обігнав|«.*вмикає|Щит урят|Ти на кораблі|Рятівна|Друге дих|Охоронець|Лід роз|Втомилася|Упіймано|Сигнал|Спершу|Збирай|Корабель|Влучно|Щит!)|зоря твоя|Лови зорю|з \d$/;
+const ONEOK = /^(Обігнав|«.*вмикає|Щит урят|Ти на кораблі|Рятівна|Друге дих|Охоронець|Лід роз|Втомилася|Упіймано|Сигнал|Спершу|Збирай|Корабель|Влучно|Щит!)|зоря твоя|Лови зорю|з \d$|^Кротовин|^Упав|Ідеальна/;
 const talkClear = () => { sayQ = cardQ = null; sayN = { t: 0, pr: 0, s: "" }; numT = numV = cardN.t = 0; $("say").className = $("num").className = ""; $("card").classList.remove("on"); };
 // число біля героя: сусідні нагороди складаються в одне
 function num(v) { numV = numT > .35 ? numV + v : v; numT = 1; const e = $("num"); e.textContent = "+" + numV; e.className = ""; void e.offsetWidth; e.className = "on"; }

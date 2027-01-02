@@ -24,7 +24,7 @@ function questHud() {
   const l = lvNow(), run = G.run; css("rv", "display", run ? "block" : "none"); $("wave").classList.toggle("bad", l && l.a === "escape" && G.gap < 24 || l && l.a === "race" && G.s < G.rv); if (!l) return put("wave", ""); const A = AIM[l.a];
   if (l.a === "race") { const d = Math.round(G.s - G.rv); css("rv", "left", clamp(G.rv / END, 0, 1) * 100 + "%"); return put("wave", d >= 0 ? `Ти попереду на ${d}` : `«${shName(l.rv)}» попереду на ${-d}`); }
   if (l.a === "escape") { css("rv", "left", clamp(G.s / END - G.gap / 75 * .16, 0, 1) * 100 + "%"); return put("wave", `Відрив ${Math.max(0, Math.round(G.gap))}`); }
-  if (A.bars) { const n = Math.max(0, A.bars(l, G)); return put("wave", `${l.one ? "Лист" : A.s} ${"▮".repeat(n)}${"▯".repeat(l.k - n)}`); }
+  if (A.bars) { const n = Math.max(0, A.bars(l, G)); return put("wave", `${l.one && l.a === "cargo" ? l.one.hud || "Лист" : A.s} ${"▮".repeat(n)}${"▯".repeat(l.k - n)}`); }
   put("wave", `${A.s} ${Math.min(A.g(G), l.k)} з ${l.k}${G.aimed ? " ✓" : ""}`);
 }
 /* ---------- малюнок ---------- */

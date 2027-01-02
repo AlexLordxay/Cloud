@@ -7,7 +7,7 @@ const aidOf = m => m === "surv" || sv.noAid ? 0 : sv.aid;      // рекорд �
 // вітер, мороз і тяжіння на перших рівнях не заважають вчитися: повна сила — з дев'ятого
 const ramp = () => (G.mode === "lvl" ? G.lvl < 2 ? 0 : Math.min(1, .3 + .1 * (G.lvl - 1)) : 1) * (1 - .6 * G.aid);
 // палець: повільний рух точний, швидкий веде далі
-function drag(dx, dy, ms = 16) { const v = Math.hypot(dx, dy) / Math.max(4, ms), u = 21 / innerHeight * CT.g * SENS[sv.sens][1] * (1 + .4 * smooth((v - .4) / 1.1)); G.tx += dx * u * flip(); G.ty -= dy * u; G.dragY = (G.dragY || 0) + Math.abs(dy); G.dragN = (G.dragN || 0) + Math.hypot(dx, dy); bound(); }
+function drag(dx, dy, ms = 16) { const v = Math.hypot(dx, dy) / Math.max(4, ms), u = 21 / innerHeight * CT.g * SENS[sv.sens][1] * (1 + .4 * smooth((v - .4) / 1.1)); const q = turn2(dx * u * flip(), -dy * u); G.tx += q[0]; G.ty += q[1]; G.dragY = (G.dragY || 0) + Math.abs(dy); G.dragN = (G.dragN || 0) + Math.hypot(dx, dy); bound(); }
 // після польоту: зібрано багато пилу — допомоги менше; невдача чи майже порожні руки — більше
 function aidLearn(win) {
   if (G.mode === "surv" || sv.noAid) return ""; const d = G.eatN / Math.max(1, G.dustAll * Math.min(1, G.s / END)), a0 = sv.aid; if (win) { sv.fail = 0; if (d > .85) sv.aid -= .17; else if (d > .65) sv.aid -= .08; else if (d < .38 && !["gems", "sling", "guard"].includes(G.mode === "lvl" ? LEVELS[G.lvl].a : "")) sv.aid += .12; } else sv.aid += ++sv.fail >= 2 ? .25 : d < .5 ? .15 : 0;
