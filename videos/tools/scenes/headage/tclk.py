@@ -1,0 +1,4 @@
+import os, sys, math; H = os.path.dirname(os.path.abspath(__file__)); [sys.path.insert(0, os.path.join(H, *p)) for p in (('..', 'events2026', 'd3'), ('.',))]
+import bpy, bl, hodynnyk as HD, numpy as np
+bl.init(24, 60); bl.S.render.resolution_y = 1080; bl.S.render.film_transparent = False; R, u = HD.make(); u(23.4); im = bpy.data.images.load(os.path.join(H, '..', '..', 'work', 'threesuns', 'env_p.jpg')); N = bl.S.world.node_tree; t = N.nodes.new('ShaderNodeTexEnvironment'); t.image = im; N.links.new(t.outputs[0], N.nodes['Background'].inputs[0]); N.nodes['Background'].inputs[1].default_value = 1.2
+bl.sun((-.6, -.7, .6), 4, (1, .8, .6), 1); bl.setcam((.5, -3.4, .25), (-.15, 1, -.07), (0, 0, 1), 42); bl.S.render.filepath = os.path.join(H, '..', '..', 'work', 'headage', 'clk.exr'); bpy.ops.render.render(write_still=True)
