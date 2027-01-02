@@ -23,10 +23,12 @@ def _line(img, P, al, w=3):
 def DRAW(img, t, C):
     B = C['draw_block']; L = _lab(t); k = max([_f(t, a, b, .5) * g for a, b, g in BRIGHT] + [0])
     if k > 0: import numpy as np; y = np.arange(1920) / 1920.0; m = np.clip((y - .70) / .22, 0, 1) ** 1.2 * .42 + np.clip((.26 - y) / .26, 0, 1) * .22; img.alpha_composite(Image.merge('RGBA', [Image.new('L', img.size, v) for v in (8, 10, 18)] + [Image.fromarray(np.repeat((m * k * 255).astype(np.uint8)[:, None], img.size[0], 1))]))
+    g = _f(t, 37.2, 42.0, 1.2)
+    if g > 0: import numpy as np; y = np.arange(1920); m = np.clip((470 - y) / 130, 0, 1) * np.clip(y / 60, 0, 1) * .58; img.alpha_composite(Image.merge('RGBA', [Image.new('L', img.size, v) for v in (6, 8, 16)] + [Image.fromarray(np.repeat((m * g * 255).astype(np.uint8)[:, None], img.size[0], 1))]))
     for a, b, s in NOTES: al = _f(t, a, b, .4); B(img, s, C['f_small'], 1830, al * .92, fill=(222, 228, 238))
     for a, b, m, s in HD: al = _f(t, a, b); B(img, m, C['f_name'], 318, al, fill=GOLD); B(img, s, C['f_end3'], 402, al, fill=WHITE)
     if 'cl' in L and t < 14.8:
-        al = _f(t, 6.9, 14.5); (x0, y0), (x1, y1) = L['cl']; _txt(img, x1 + 74, y1, 'швидше', C['f_cap'], al, 'lm'); _txt(img, x0 + 74, y0, 'повільніше', C['f_cap'], al, 'lm') if x0 + 74 < 780 else _txt(img, x0 + 70, y0, 'повільніше', C['f_small'], al, 'lm')
+        al = _f(t, 6.9, 14.5); (x0, y0), (x1, y1) = L['cl']; _txt(img, x1 + 74, y1, 'швидше', C['f_cap'], al, 'lm'); _txt(img, min(x0 + 74, 808), y0, 'повільніше', C['f_cap'], al, 'lm')
     if 'io' in L:
         al = _f(t, 17.0, 20.4); (xa, ya), (xb, yb) = L['io']; x = xa + 150; _line(img, [(xa + 60, ya), (x + 22, ya)], al); _line(img, [(x - 22, yb), (xb - 120, yb)], al); _line(img, [(x, ya), (x, yb)], al); _txt(img, x - 18, (ya + yb) / 2 - 10, '33 см', C['f_cap'], al, 'rm')
     a, b, s = QUESTION; al = _f(t, a, b, .35); al > 0 and B(img, s, C['hook_font'](types.SimpleNamespace(HOOK_SIZE=56)), 400, al, spacing=18)
