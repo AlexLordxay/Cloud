@@ -14,8 +14,8 @@ float fb(vec2 a){return ns(a)*.5+ns(a*2.1+3.)*.27+ns(a*4.3+7.)*.15+ns(a*8.7)*.08
 
 /* ---------- діаманти, супутники, велетень ---------- */
 const gemG = new T3.CylinderGeometry(.42, .75, .34, 8, 1).toNonIndexed(); { const l = new T3.ConeGeometry(.75, .95, 8, 1).toNonIndexed(); l.rotateX(Math.PI); l.translate(0, -.645, 0); const a = gemG.attributes.position.array, b = l.attributes.position.array, c = new Float32Array(a.length + b.length); c.set(a); c.set(b, a.length); gemG.deleteAttribute("uv"); gemG.deleteAttribute("normal"); gemG.setAttribute("position", new T3.BufferAttribute(c, 3)); gemG.clearGroups(); gemG.computeVertexNormals(); }
-const gems = new T3.InstancedMesh(gemG, std({ color: 0xcdf3ff, emissive: 0x3f9fd0, emissiveIntensity: .55, roughness: .08, metalness: .25, flatShading: true }), 24); gems.frustumCulled = false; S.add(gems);
-const gemGlow = cloud(24, 3.6);
+const gems = new T3.InstancedMesh(gemG, std({ color: 0xcdf3ff, emissive: 0x3f9fd0, emissiveIntensity: .55, roughness: .08, metalness: .25, flatShading: true }), 60); gems.frustumCulled = false; S.add(gems);
+const gemGlow = cloud(60, 3.6);
 function merged(parts) {
   const P = [], N = [], C = []; for (const [g0, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0] of parts) { const g = g0.index ? g0.toNonIndexed() : g0.clone(); g.applyMatrix4(new T3.Matrix4().compose(new T3.Vector3(x, y, z), new T3.Quaternion().setFromEuler(new T3.Euler(rx, ry, rz)), new T3.Vector3(1, 1, 1))); const k = new T3.Color(c); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) C.push(k.r, k.g, k.b); }
   const g = new T3.BufferGeometry(); g.setAttribute("position", new T3.Float32BufferAttribute(P, 3)); g.setAttribute("normal", new T3.Float32BufferAttribute(N, 3)); g.setAttribute("color", new T3.Float32BufferAttribute(C, 3)); return g;

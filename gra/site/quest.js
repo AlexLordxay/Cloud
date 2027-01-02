@@ -14,11 +14,11 @@ function questRules(dt, s0) {
   if (l.a === "escape" && G.s > 60) { G.gap = Math.min(75, G.gap + (G.v - RB() - CHASE - clamp((G.gap - 38) * .05, -1.6, 2.8)) * dt); if (G.gap < 24 && (G.gw = (G.gw || 0) - dt) <= 0) { G.gw = 2.6; pop("Наздоганяє! Лови пил", G.x, G.y + 2.2, true); SND.play("jet", { semi: -6 }); G.shake = Math.max(G.shake, .4); } if (G.gap <= 0) return lose(`Не втік від ${l.name}. Лови більше пилу: він розганяє.`); }
   if (G.guard) for (const q of W.rock) { if (q.s > G.s + 15) break; if (!q.grd || q.hit) continue; const r1 = G.s - q.s; if (r1 >= -13) { q.hit = true; if (!G.gWarn) { G.gWarn = 1; card("Зонд ледь витримав!", "Наведися на палаючий камінь і тисни «Спалах»"); } else G.gHit++; const [x, y] = guardAt(G.s + 13); burst(x, y, 40, 0xff8a40, 13, -13); G.shake = .7; SND.play("hit", { semi: 3 }); if (G.gHit && G.gHit < l.k) pop("Зонд ушкоджено!"); } }
   if (A.bars && A.bars(l, G) <= 0) return lose(A.bad);
-  const v = A.g(G); if (!A.bars && !A.run && !G.aimed && v >= l.k) { G.aimed = true; pop(l.a === "boss" ? "Перемога!" : "Є! Тепер долети до фінішу", G.x, G.y + 2, true); SND.play("bonus"); if (l.a === "boss") G.winT = 2.6; }
+  const v = A.g(G); if (!A.bars && !A.run && !G.aimed && v >= l.k) { G.aimed = true; if (!one()) pop(l.a === "boss" ? "Перемога!" : "Є! Тепер долети до фінішу", G.x, G.y + 2, true); SND.play("bonus"); if (l.a === "boss") G.winT = 2.6; }
   if (G.winT && (G.winT -= dt) <= 0) return finish(true);
   // за кілька секунд нагадуємо про місце або зміну правил, а на півдорозі — як виконати ціль
-  if (!G.tip1 && G.t > 8 && cardN.t <= 0) { G.tip1 = 1; const m = z.mut.map(m => MUT[m]); if (!passed(G.lvl) && !G.tut) { if (m.length) card(m.map(q => q.n).join(" + "), m.map(q => q.d).join(". ")); else if (l.z[0] !== "belt" && G.lvl > 1) say(z.do); } }
-  if (!G.tip2 && !A.bars && !A.run && l.a !== "boss" && !v && G.s > END * .42) { G.tip2 = 1; card(aimOf(G.lvl), aimH(l)); }
+  if (!G.tip1 && G.t > 8 && cardN.t <= 0) { G.tip1 = 1; const m = z.mut.map(m => MUT[m]); if (!passed(G.lvl) && !G.tut && !one()) { if (m.length) card(m.map(q => q.n).join(" + "), m.map(q => q.d).join(". ")); else if (l.z[0] !== "belt" && G.lvl > 1) say(z.do); } }
+  if (!G.tip2 && !A.bars && !A.run && l.a !== "boss" && !v && G.s > END * (one() ? .55 : .42)) { G.tip2 = 1; card(aimOf(G.lvl), aimH(l)); }
 }
 function questHud() {
   const l = lvNow(), run = G.run; css("rv", "display", run ? "block" : "none"); $("wave").classList.toggle("bad", l && l.a === "escape" && G.gap < 24 || l && l.a === "race" && G.s < G.rv); if (!l) return put("wave", ""); const A = AIM[l.a];

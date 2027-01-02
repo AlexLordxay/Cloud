@@ -8,6 +8,8 @@ const SAID = 3, TALK = [
   [/^Спека|^Мороз|^Кислота|^Радіація|^Геть від|^Затягує|^Наздоганяє|^Зонд ушкоджено|^Промінь|^Щит! Чекай|^Втомилася|^Закрутило|^Ліворуч|^Є! Тепер|^Корабель/, "", "!"] ];
 let sayQ = null, sayN = { t: 0, pr: 0, s: "" }, numV = 0, numT = 0, cardN = { t: 0, on: 0 }, cardQ = null;
 function talkSave() { if (!sv.said) { sv.said = {}; if (Object.keys(sv.win).length >= 8 || sv.surv.wave >= 8) for (const [, k] of TALK) if (k) sv.said[k] = SAID; } }      // хто вже награв чимало, слів про буденне не потребує
+// у першому світі космос важливіший за слова: з буденного лишається тільки це
+const ONEOK = /^(Обігнав|«.*вмикає|Щит урят|Ти на кораблі|Рятівна|Друге дих|Охоронець|Лід роз|Втомилася|Упіймано|Сигнал|Спершу|Збирай|Корабель|Влучно|Щит!)|зоря твоя|Лови зорю|з \d$/;
 const talkClear = () => { sayQ = cardQ = null; sayN = { t: 0, pr: 0, s: "" }; numT = numV = cardN.t = 0; $("say").className = $("num").className = ""; $("card").classList.remove("on"); };
 // число біля героя: сусідні нагороди складаються в одне
 function num(v) { numV = numT > .35 ? numV + v : v; numT = 1; const e = $("num"); e.textContent = "+" + numV; e.className = ""; void e.offsetWidth; e.className = "on"; }
@@ -15,7 +17,7 @@ function sayShow(s, pr) { sayN = { s, pr, t: clamp(.75 + s.length * .036, 1.2, 2
 const sayAt = {}; function say(s, pr = 2) { const t = G ? G.t : 0; if (sayAt[s] !== undefined && t - sayAt[s] < 6 && t >= sayAt[s]) return; sayAt[s] = t; if (sayN.t <= 0 || pr > sayN.pr || pr === 3 || pr === sayN.pr && sayN.t < .5) return sayShow(s, pr); if (pr > 1 && (!sayQ || sayQ.pr <= pr)) sayQ = { s, pr, t: 1.7 }; }
 // усі старі виклики йдуть сюди: сама вирішує, казати словами, показати число чи промовчати
 function pop(txt) {
-  if (/^\+\d+$/.test(txt)) return num(+txt.slice(1)); const r = TALK.find(q => q[0].test(txt)), k = r && r[1], m = / ?\+(\d+)$/.exec(txt); if (r && r[2] === "!") return say(txt, 3); if (!r) return say(txt, 2);
+  if (/^\+\d+$/.test(txt)) return num(+txt.slice(1)); const r = TALK.find(q => q[0].test(txt)), k = r && r[1], m = / ?\+(\d+)$/.exec(txt); if (r && r[2] === "!") return say(txt, 3); if (one() && !ONEOK.test(txt)) { if (m) num(+m[1]); return; } if (!r) return say(txt, 2);
   if (r[2] === "n" && m) { num(+m[1]); txt = txt.slice(0, m.index).replace(/!?$/, "!"); } if ((sv.said[k] = (sv.said[k] || 0) + 1) <= SAID) say(txt, 1);
 }
 // картка: назва й одна порада. Науковий факт у польоті не прочитати, тому він чекає на паузі та на станції

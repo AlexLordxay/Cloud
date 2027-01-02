@@ -10,7 +10,7 @@ const SK = {
   t: { n: "сузір'я", h: "Пролети крізь блакитні іскри одну за одною. Складеш обрис — засяє зоря.", len: 135 },
   v: { n: "серце велетня", h: "Вилетить, коли велетень розколеться. Не проґав.", len: 0 } };
 // які зорі на якому рівні: по літері на зорю
-const LSTAR = "dti dgt drt dig drb tgr dgi dtb dbr div tgb dir dtg gib dtr igr dtb gtd drb grv tbr dgi itr dgt drb dtg gir dgt dbr tiv gtr dbt gib dtr dgi gbt drt dgb dtr bgv".split(" ");
+const LSTAR = "ddd ddg dtd ddi dgb dtg dbd dtb dbr div tgb dir dtg gib dtr igr dtb gtd drb grv tbr dgi itr dgt drb dtg gir dgt dbr tiv gtr dbt gib dtr dgi gbt drt dgb dtr bgv".split(" ");
 // справжні обриси за координатами зір (каталог J2000), повернуті, щоб уміститися на дорозі
 const CONST = [{ n: "Великий Віз", p: [[-3.9, 2.45], [-1.68, 2.11], [-.69, 1.07], [.63, -.11], [.52, -1.58], [2.98, -2.45], [3.9, -.93]] }, { n: "Кассіопея", p: [[-3.9, -2.17], [-.63, -2.4], [.76, -.38], [3.89, -.95], [3.9, 2.4]] }, { n: "Дельфін", p: [[-3.71, -2.5], [1.35, -.85], [3.37, -.07], [3.71, 2.5], [2.09, 1.33]] }, { n: "Оріон", p: [[3.33, -1.19], [3.87, 2.5], [-.75, .72], [-.39, .17], [.05, -.35], [-3.87, -2.5]] }, { n: "Північна Корона", p: [[3.16, 2.31], [3.76, -.36], [1.56, -2.5], [-.45, -2.45], [-2.13, -2.25], [-3.76, -.87], [-3.71, 2.5]] }];
 
@@ -25,7 +25,7 @@ const figLen = (i, c) => c.p.reduce((a, v, j) => j ? a + sparkGap(i, Math.hypot(
 // простір стискається — і зоря тримається в межах, куди можна долетіти
 const roomAt = s => { const p = pressAt(ZS.find(z => s >= z.a && s < z.a + LEG), s); return [FX - 2 * p, FY - 1.5 * p]; };
 function placeStars(T, ev, prb, busy) {
-  const out = []; if (T.plan.mode !== "lvl") return out; const L = LSTAR[T.plan.lvl], last = Math.min(END - 40, T.zs[T.zs.length - 1].a + LEG - 40), bossAt = T.zs.find(z => z.boss), lim = bossAt ? bossAt.a - 10 : last, lo = Math.min(215, lim * .25);
+  const out = []; if (T.plan.mode !== "lvl") return out; const L = LSTAR[T.plan.lvl], O1 = oneOf(T.plan), last = O1 ? O1.sl || (O1.dyn ? END * .6 : END * O1.fin - 10) : Math.min(END - 40, T.zs[T.zs.length - 1].a + LEG - 40), bossAt = T.zs.find(z => z.boss), lim = bossAt && !O1 ? bossAt.a - 10 : last, lo = O1 ? 116 : Math.min(215, lim * .25);
   const again = LEVELS[T.plan.lvl].a === "rescue" && prb[1] ? prb[1].s : -99, P1 = prb.filter(p => p.s !== again), free1 = busy.filter(b => b[0] !== again - 10), hard = ev.filter(e => e.k === "tun" || e.k === "wre" || e.k === "frk").map(e => [e.s - 20, e.e + 12]).concat(P1.map(p => [p.s - 6, p.e]), T.ship.map(h => [h.s - 6, h.s + 285]), T.hole.map(h => [h.s - 90, h.s + 20]), T.worm.map(h => [h.s - 40, h.s + 20])), walls = T.gate.filter(g => g.ice || g.moon).concat(T.loop, T.front).map(g => [g.s - 8, g.s + 6]), took = [];
   [...L].forEach((k, i) => {
     if (k === "v") { out.push({ i, k, s: 1e9, x: 0, y: 0 }); return; } const roam = k === "r" || k === "b", fig = k === "t" ? pickFig(T.plan.lvl, (lim - lo) * .24) : null, off = []; if (fig) fig.p.reduce((a, v, j) => { const w = fig.p[j - 1], o = w ? a + sparkGap(T.plan.lvl, Math.hypot(v[0] - w[0], v[1] - w[1])) : 0; off.push(o); return o; }, 0); const n = fig ? off[off.length - 1] + starV(T.plan.lvl) * .7 + 10 : SK[k].len, u0 = [.14, .50, .84][i]; let best = null;
@@ -54,8 +54,8 @@ function catchStar(q, z = 0) {
   if (sv.mask[l] === 7) { sv.caps[LEVELS[l].a === "boss" ? "g" : "b"]++; G.capN++; setTimeout(() => mode === "fly" && pop("Усі три зорі! Тримай капсулу", G.x, G.y + 2.4, true), 1400); } save();
 }
 // зоря попереду: першого разу пояснюємо, як її впіймати, далі — короткий напис
-function meet(q, z = -99) { if (G.tut) return; const kn = sv.seen.includes(q.k); if (z < -28 && z !== -99 && $("card").classList.contains("on")) return; if (kn && $("card").classList.contains("on")) { q.met = true; return; } q.met = true; if (maskOf(G.lvl) & 1 << q.i) return; const n = `${SCOL[q.i].n} зоря: ${SK[q.k].n}`; SND.play("bonus", { semi: 7, vol: .7 }); if (kn) return pop(n + "!", 0, 12, true); sv.seen.push(q.k); save(); card(n, SK[q.k].h, ""); }
-const lostStar = q => { q.done = true; if (!(maskOf(G.lvl) & 1 << q.i)) pop(q.k === "t" ? "Обрис не склався" : "Зоря втекла", G.x, G.y + 2); };
+function meet(q, z = -99) { if (G.tut) return; const kn = sv.seen.includes(q.k); if (z < -28 && z !== -99 && $("card").classList.contains("on")) return; if (kn && $("card").classList.contains("on")) { q.met = true; return; } q.met = true; if (maskOf(G.lvl) & 1 << q.i) return; const n = `${SCOL[q.i].n} зоря: ${SK[q.k].n}`; SND.play("bonus", { semi: 7, vol: .7 }); if (one() && kn) return; if (kn) return pop(n + "!", 0, 12, true); sv.seen.push(q.k); save(); card(n, SK[q.k].h, ""); }
+const lostStar = q => { q.done = true; if (!one() && !(maskOf(G.lvl) & 1 << q.i)) pop(q.k === "t" ? "Обрис не склався" : "Зоря втекла", G.x, G.y + 2); };
 function starRules(dt, s0) {
   for (const q of W.star) { if (q.done) continue; const z = G.s - q.s;
     if (q.k === "r" || q.k === "b") {
@@ -106,6 +106,7 @@ function starChips(i) {
   const box = el("div", "chips"), tip = el("p", "chtip"); [...LSTAR[i]].forEach((k, j) => { const has = maskOf(i) & 1 << j, b = el("button", "chip" + (has ? " has" : "")); b.style.setProperty("--c", SCOL[j].css); b.append(starIcon(j, has)); const t = el("b", "", SK[k].n[0].toUpperCase() + SK[k].n.slice(1)); b.append(t, el("small", "", has ? "упіймано" : "схована")); b.setAttribute("aria-label", `${SCOL[j].n} зоря, ${SK[k].n}. ${SK[k].h}`); b.onclick = () => { const on = b.classList.contains("sel"); box.querySelectorAll(".chip").forEach(c => c.classList.remove("sel")); tip.textContent = ""; if (!on) { b.classList.add("sel"); tip.textContent = SK[k].h; } }; box.append(b); });
   const first = [...LSTAR[i]].findIndex((k, j) => !(maskOf(i) & 1 << j)), w = el("div", "chw"); const h = el("p", "chh", "Три сховані зорі"); h.append(el("small", "", "упіймана — твоя назавжди")); w.append(h, box, tip); if (first >= 0) { box.children[first].classList.add("sel"); tip.textContent = SK[LSTAR[i][first]].h; } return w;
 }
+const starRow = i => { const d = el("div", "strow"); d.append(...[0, 1, 2].map(j => starIcon(j, maskOf(i) & 1 << j)), el("span", "", maskOf(i) === 7 ? "Усі три зорі твої" : "Тут сховано три зорі")); return d; };
 const starEnd = i => [0, 1, 2].map(j => starIcon(j, maskOf(i) & 1 << j));
 const starLeft = i => [...LSTAR[i]].map((k, j) => maskOf(i) & 1 << j ? null : `${SCOL[j].n.toLowerCase()}, ${SK[k].n}`).filter(Boolean);
 function starHud() { const lv = G.mode === "lvl", e = $("st3h"); css("st3h", "display", lv ? "flex" : "none"); if (!lv) return; const k = `${G.lvl}|${maskOf(G.lvl)}|${G.stGot}`; if (TX.st3h === k) return; TX.st3h = k; e.replaceChildren(...[0, 1, 2].map(j => { const s = starIcon(j, maskOf(G.lvl) & 1 << j); if (G.stGot & 1 << j) s.classList.add("now"); return s; })); }
